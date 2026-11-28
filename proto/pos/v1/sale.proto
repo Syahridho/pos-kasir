@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+package pos.v1;
+
+message SaleItemInput {
+  string product_id = 1;
+  int64 qty = 2;
+}
+
+message CreateSaleRequest {
+  string id = 1;           // UUID dari klien (kunci idempotensi)
+  string receipt_no = 2;
+  repeated SaleItemInput items = 3;
+  int64 cash_received = 4;
+}
+
+message CreateSaleResponse {
+  string id = 1;
+  string receipt_no = 2;
+  int64 total = 3;
+  int64 cash_received = 4;
+  int64 change = 5;
+  bool duplicate = 6;      // true jika transaksi ini sudah pernah masuk
+}
+
+service SaleService {
+  rpc CreateSale(CreateSaleRequest) returns (CreateSaleResponse);
+}

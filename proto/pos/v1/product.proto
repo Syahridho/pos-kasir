@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+package pos.v1;
+
+message Product {
+  string id = 1;
+  string name = 2;
+  int64 price = 3;
+  bool is_active = 4;
+}
+
+message CreateProductRequest {
+  string name = 1;
+  int64 price = 2;
+}
+message CreateProductResponse {
+  Product product = 1;
+}
+
+message ListProductsRequest {}
+message ListProductsResponse {
+  repeated Product products = 1;
+}
+
+service ProductService {
+  rpc CreateProduct(CreateProductRequest) returns (CreateProductResponse);
+  rpc ListProducts(ListProductsRequest) returns (ListProductsResponse);
+}
