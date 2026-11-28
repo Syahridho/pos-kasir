@@ -9,6 +9,8 @@ export default defineConfig({
   server: {
     proxy: {
       "/pos.v1.": "http://localhost:8080",
+      "/upload": "http://localhost:8080",
+      "/uploads": "http://localhost:8080",
     },
   },
 });

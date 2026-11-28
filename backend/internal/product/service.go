@@ -33,8 +33,9 @@ func (s *Service) CreateProduct(
 	}
 
 	p, err := s.q.CreateProduct(ctx, db.CreateProductParams{
-		Name:  name,
-		Price: req.Msg.Price,
+		Name:     name,
+		Price:    req.Msg.Price,
+		ImageUrl: strings.TrimSpace(req.Msg.ImageUrl),
 	})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
@@ -69,5 +70,6 @@ func toProto(p db.Product) *posv1.Product {
 		Name:     p.Name,
 		Price:    p.Price,
 		IsActive: p.IsActive,
+		ImageUrl: p.ImageUrl,
 	}
 }

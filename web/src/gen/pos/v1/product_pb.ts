@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file pos/v1/product.proto.
  */
 export const file_pos_v1_product: GenFile = /*@__PURE__*/
-  fileDesc("ChRwb3MvdjEvcHJvZHVjdC5wcm90bxIGcG9zLnYxIkUKB1Byb2R1Y3QSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVwcmljZRgDIAEoAxIRCglpc19hY3RpdmUYBCABKAgiMwoUQ3JlYXRlUHJvZHVjdFJlcXVlc3QSDAoEbmFtZRgBIAEoCRINCgVwcmljZRgCIAEoAyI5ChVDcmVhdGVQcm9kdWN0UmVzcG9uc2USIAoHcHJvZHVjdBgBIAEoCzIPLnBvcy52MS5Qcm9kdWN0IhUKE0xpc3RQcm9kdWN0c1JlcXVlc3QiOQoUTGlzdFByb2R1Y3RzUmVzcG9uc2USIQoIcHJvZHVjdHMYASADKAsyDy5wb3MudjEuUHJvZHVjdDKpAQoOUHJvZHVjdFNlcnZpY2USTAoNQ3JlYXRlUHJvZHVjdBIcLnBvcy52MS5DcmVhdGVQcm9kdWN0UmVxdWVzdBodLnBvcy52MS5DcmVhdGVQcm9kdWN0UmVzcG9uc2USSQoMTGlzdFByb2R1Y3RzEhsucG9zLnYxLkxpc3RQcm9kdWN0c1JlcXVlc3QaHC5wb3MudjEuTGlzdFByb2R1Y3RzUmVzcG9uc2ViBnByb3RvMw");
+  fileDesc("ChRwb3MvdjEvcHJvZHVjdC5wcm90bxIGcG9zLnYxIlgKB1Byb2R1Y3QSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVwcmljZRgDIAEoAxIRCglpc19hY3RpdmUYBCABKAgSEQoJaW1hZ2VfdXJsGAUgASgJIkYKFENyZWF0ZVByb2R1Y3RSZXF1ZXN0EgwKBG5hbWUYASABKAkSDQoFcHJpY2UYAiABKAMSEQoJaW1hZ2VfdXJsGAMgASgJIjkKFUNyZWF0ZVByb2R1Y3RSZXNwb25zZRIgCgdwcm9kdWN0GAEgASgLMg8ucG9zLnYxLlByb2R1Y3QiFQoTTGlzdFByb2R1Y3RzUmVxdWVzdCI5ChRMaXN0UHJvZHVjdHNSZXNwb25zZRIhCghwcm9kdWN0cxgBIAMoCzIPLnBvcy52MS5Qcm9kdWN0MqkBCg5Qcm9kdWN0U2VydmljZRJMCg1DcmVhdGVQcm9kdWN0EhwucG9zLnYxLkNyZWF0ZVByb2R1Y3RSZXF1ZXN0Gh0ucG9zLnYxLkNyZWF0ZVByb2R1Y3RSZXNwb25zZRJJCgxMaXN0UHJvZHVjdHMSGy5wb3MudjEuTGlzdFByb2R1Y3RzUmVxdWVzdBocLnBvcy52MS5MaXN0UHJvZHVjdHNSZXNwb25zZWIGcHJvdG8z");
 
 /**
  * @generated from message pos.v1.Product
@@ -35,6 +35,11 @@ export type Product = Message<"pos.v1.Product"> & {
    * @generated from field: bool is_active = 4;
    */
   isActive: boolean;
+
+  /**
+   * @generated from field: string image_url = 5;
+   */
+  imageUrl: string;
 };
 
 /**
@@ -57,6 +62,11 @@ export type CreateProductRequest = Message<"pos.v1.CreateProductRequest"> & {
    * @generated from field: int64 price = 2;
    */
   price: bigint;
+
+  /**
+   * @generated from field: string image_url = 3;
+   */
+  imageUrl: string;
 };
 
 /**

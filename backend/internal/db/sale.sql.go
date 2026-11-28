@@ -12,7 +12,7 @@ import (
 )
 
 const getProduct = `-- name: GetProduct :one
-SELECT id, name, price, is_active, created_at, updated_at FROM products WHERE id = $1 AND is_active = true
+SELECT id, name, price, is_active, created_at, updated_at, image_url FROM products WHERE id = $1 AND is_active = true
 `
 
 func (q *Queries) GetProduct(ctx context.Context, id uuid.UUID) (Product, error) {
@@ -25,6 +25,7 @@ func (q *Queries) GetProduct(ctx context.Context, id uuid.UUID) (Product, error)
 		&i.IsActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ImageUrl,
 	)
 	return i, err
 }

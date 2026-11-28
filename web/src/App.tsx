@@ -1,32 +1,52 @@
-import { useEffect, useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import { ConnectError } from "@connectrpc/connect";
 import {
   AlertCircle,
   CheckCircle2,
+  Image as ImageIcon,
+  ImagePlus,
   Minus,
   Plus,
   ShoppingCart,
   Trash2,
 } from "lucide-react";
 
-import { productClient, saleClient } from "./api";
+import { imageSrc, productClient, saleClient, uploadImage } from "./api";
 import type { Product } from "./gen/pos/v1/product_pb";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button.tsx";
 import {
   Card,
+  CardAction,
   CardContent,
   CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 
 type CartItem = { product: Product; qty: number };
 type Notice = { type: "ok" | "error"; text: string } | null;
+
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 const rupiah = (n: number | bigint) => "Rp" + Number(n).toLocaleString("id-ID");
 
@@ -48,6 +68,46 @@ export default function App() {
   const [notice, setNotice] = useState<Notice>(null);
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [priceError, setPriceError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  function pickImage(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      setImageError("Format gambar harus JPG, PNG, atau WebP.");
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setImageError("Ukuran gambar maksimal 2 MB.");
+      return;
+    }
+
+    setImageError(null);
+    setImageFile(file);
+    setImagePreview((old) => {
+      if (old) URL.revokeObjectURL(old);
+      return URL.createObjectURL(file);
+    });
+  }
+
+  function clearImage() {
+    setImageFile(null);
+    setImageError(null);
+    setImagePreview((old) => {
+      if (old) URL.revokeObjectURL(old);
+      return null;
+    });
+  }
 
   async function loadProducts() {
     const res = await productClient.listProducts({});
@@ -58,14 +118,51 @@ export default function App() {
     loadProducts().catch((e) => setNotice({ type: "error", text: errText(e) }));
   }, []);
 
-  async function addProduct() {
+  async function addProduct(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const cleanName = name.trim();
+    const priceValue = Number(price);
+    const nextNameError =
+      cleanName === "" ? "Nama produk wajib diisi." : null;
+    const nextPriceError =
+      price.trim() === "" || !Number.isFinite(priceValue) || priceValue <= 0
+        ? "Harga harus berupa angka lebih dari 0."
+        : null;
+
+    setNameError(nextNameError);
+    setPriceError(nextPriceError);
+    setFormError(null);
+    if (nextNameError || nextPriceError) return;
+
+    setSaving(true);
     try {
-      await productClient.createProduct({ name, price: BigInt(price) });
+      let imageUrl = "";
+      if (imageFile) {
+        try {
+          imageUrl = await uploadImage(imageFile);
+        } catch (uploadErr) {
+          setFormError(
+            `Gambar gagal diunggah. ${uploadErr instanceof Error ? uploadErr.message : String(uploadErr)}`,
+          );
+          return;
+        }
+      }
+
+      await productClient.createProduct({
+        name: cleanName,
+        price: BigInt(price),
+        imageUrl,
+      });
       setName("");
       setPrice("");
+      clearImage();
+      setDialogOpen(false);
       await loadProducts();
-    } catch (e) {
-      setNotice({ type: "error", text: errText(e) });
+      setNotice({ type: "ok", text: `Produk "${cleanName}" berhasil disimpan.` });
+    } catch (err) {
+      setFormError(`Produk gagal disimpan. ${errText(err)}`);
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -125,11 +222,177 @@ export default function App() {
           <Card>
             <CardHeader>
               <CardTitle>Produk</CardTitle>
+              <CardAction>
+                <Dialog
+                  open={dialogOpen}
+                  onOpenChange={(open: boolean) => {
+                    setDialogOpen(open);
+                    if (!open) {
+                      setNameError(null);
+                      setPriceError(null);
+                      setFormError(null);
+                    }
+                  }}
+                >
+                  <DialogTrigger
+                    render={
+                      <Button size="sm" variant="outline" className="h-9 px-3">
+                        <Plus />
+                        Tambah produk
+                      </Button>
+                    }
+                  />
+                  <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                      <DialogTitle>Tambah produk</DialogTitle>
+                      <DialogDescription>
+                        Isi nama dan harga jual produk baru.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <form onSubmit={addProduct} className="space-y-4">
+                      {formError && (
+                        <p className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+                          <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                          {formError}
+                        </p>
+                      )}
+                      <div className="space-y-2">
+                        <Label htmlFor="product-name">Nama</Label>
+                        <Input
+                          id="product-name"
+                          autoFocus
+                          value={name}
+                          onChange={(e) => {
+                            setName(e.target.value);
+                            if (nameError) setNameError(null);
+                          }}
+                          placeholder="Kopi Susu"
+                          aria-invalid={nameError ? true : undefined}
+                          aria-describedby={
+                            nameError ? "product-name-error" : undefined
+                          }
+                          disabled={saving}
+                        />
+                        {nameError && (
+                          <p
+                            id="product-name-error"
+                            className="text-sm text-destructive"
+                          >
+                            {nameError}
+                          </p>
+                        )}
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="product-price">Harga</Label>
+                        <Input
+                          id="product-price"
+                          inputMode="numeric"
+                          value={price}
+                          onChange={(e) => {
+                            setPrice(e.target.value.replace(/\D/g, ""));
+                            if (priceError) setPriceError(null);
+                          }}
+                          placeholder="18000"
+                          aria-invalid={priceError ? true : undefined}
+                          aria-describedby={
+                            priceError ? "product-price-error" : undefined
+                          }
+                          disabled={saving}
+                        />
+                        {priceError && (
+                          <p
+                            id="product-price-error"
+                            className="text-sm text-destructive"
+                          >
+                            {priceError}
+                          </p>
+                        )}
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="product-image">Gambar (opsional)</Label>
+                        <input
+                          ref={fileInputRef}
+                          id="product-image"
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          className="sr-only"
+                          onChange={pickImage}
+                          disabled={saving}
+                        />
+                        {imagePreview ? (
+                          <div className="space-y-2">
+                            <img
+                              src={imagePreview}
+                              alt="Pratinjau gambar produk"
+                              className="h-32 w-full rounded-lg border object-cover"
+                            />
+                            <div className="flex gap-2">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                className="h-11 px-4"
+                                disabled={saving}
+                                onClick={() => fileInputRef.current?.click()}
+                              >
+                                Ganti gambar
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                className="h-11 px-4"
+                                disabled={saving}
+                                onClick={clearImage}
+                              >
+                                Hapus
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="h-11 w-full justify-start px-4"
+                            disabled={saving}
+                            onClick={() => fileInputRef.current?.click()}
+                          >
+                            <ImagePlus />
+                            Pilih gambar
+                          </Button>
+                        )}
+                        <p className="text-xs text-muted-foreground">
+                          JPG, PNG, atau WebP, maksimal 2 MB.
+                        </p>
+                        {imageError && (
+                          <p className="text-sm text-destructive">{imageError}</p>
+                        )}
+                      </div>
+                      <div className="flex justify-end gap-2 pt-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="h-11 px-4"
+                          disabled={saving}
+                          onClick={() => setDialogOpen(false)}
+                        >
+                          Batal
+                        </Button>
+                        <Button
+                          type="submit"
+                          className="h-11 px-4"
+                          disabled={saving}
+                        >
+                          {saving ? "Menyimpan…" : "Simpan"}
+                        </Button>
+                      </div>
+                    </form>
+                  </DialogContent>
+                </Dialog>
+              </CardAction>
             </CardHeader>
             <CardContent>
               {products.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  Belum ada produk. Tambahkan di bawah.
+                  Belum ada produk. Klik Tambah produk untuk mengisi daftar.
                 </p>
               ) : (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
@@ -137,8 +400,24 @@ export default function App() {
                     <button
                       key={p.id}
                       onClick={() => addToCart(p)}
-                      className="rounded-lg border bg-card p-4 text-left shadow-sm transition hover:border-primary hover:shadow-md active:scale-95"
+                      className="rounded-lg border bg-card p-3 text-left shadow-sm transition hover:border-primary hover:shadow-md active:scale-95"
                     >
+                      <div className="mb-2 flex aspect-[4/3] items-center justify-center overflow-hidden rounded-md bg-muted">
+                        {p.imageUrl ? (
+                          <img
+                            src={imageSrc(p.imageUrl)}
+                            alt={p.name}
+                            loading="lazy"
+                            className="size-full object-cover"
+                          />
+                        ) : (
+                          <ImageIcon
+                            className="size-4 text-muted-foreground"
+                            strokeWidth={1.5}
+                            aria-hidden="true"
+                          />
+                        )}
+                      </div>
                       <div className="font-medium leading-tight">{p.name}</div>
                       <div className="mt-1 text-sm text-muted-foreground">
                         {rupiah(p.price)}
@@ -147,38 +426,6 @@ export default function App() {
                   ))}
                 </div>
               )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Tambah produk</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-end">
-              <div className="flex-1 space-y-2">
-                <Label htmlFor="name">Nama</Label>
-                <Input
-                  id="name"
-                  value={name}
-                  onChange={(e: any) => setName(e.target.value)}
-                  placeholder="Kopi Susu"
-                />
-              </div>
-              <div className="space-y-2 sm:w-40">
-                <Label htmlFor="price">Harga</Label>
-                <Input
-                  id="price"
-                  inputMode="numeric"
-                  value={price}
-                  onChange={(e: any) =>
-                    setPrice(e.target.value.replace(/\D/g, ""))
-                  }
-                  placeholder="18000"
-                />
-              </div>
-              <Button onClick={addProduct} disabled={!name.trim() || !price}>
-                Simpan
-              </Button>
             </CardContent>
           </Card>
         </div>

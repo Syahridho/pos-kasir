@@ -10,18 +10,19 @@ import (
 )
 
 const createProduct = `-- name: CreateProduct :one
-INSERT INTO products (name, price)
-VALUES ($1, $2)
-RETURNING id, name, price, is_active, created_at, updated_at
+INSERT INTO products (name, price, image_url)
+VALUES ($1, $2, $3)
+RETURNING id, name, price, is_active, created_at, updated_at, image_url
 `
 
 type CreateProductParams struct {
-	Name  string
-	Price int64
+	Name     string
+	Price    int64
+	ImageUrl string
 }
 
 func (q *Queries) CreateProduct(ctx context.Context, arg CreateProductParams) (Product, error) {
-	row := q.db.QueryRow(ctx, createProduct, arg.Name, arg.Price)
+	row := q.db.QueryRow(ctx, createProduct, arg.Name, arg.Price, arg.ImageUrl)
 	var i Product
 	err := row.Scan(
 		&i.ID,
@@ -30,12 +31,13 @@ func (q *Queries) CreateProduct(ctx context.Context, arg CreateProductParams) (P
 		&i.IsActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ImageUrl,
 	)
 	return i, err
 }
 
 const listProducts = `-- name: ListProducts :many
-SELECT id, name, price, is_active, created_at, updated_at FROM products
+SELECT id, name, price, is_active, created_at, updated_at, image_url FROM products
 WHERE is_active = true
 ORDER BY name
 `
@@ -56,6 +58,7 @@ func (q *Queries) ListProducts(ctx context.Context) ([]Product, error) {
 			&i.IsActive,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ImageUrl,
 		); err != nil {
 			return nil, err
 		}

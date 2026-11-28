@@ -27,6 +27,7 @@ type Product struct {
 	IsActive  bool
 	CreatedAt pgtype.Timestamptz
 	UpdatedAt pgtype.Timestamptz
+	ImageUrl  string
 }
 
 type Sale struct {

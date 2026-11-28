@@ -27,6 +27,7 @@ type Product struct {
 	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	Price         int64                  `protobuf:"varint,3,opt,name=price,proto3" json:"price,omitempty"`
 	IsActive      bool                   `protobuf:"varint,4,opt,name=is_active,json=isActive,proto3" json:"is_active,omitempty"`
+	ImageUrl      string                 `protobuf:"bytes,5,opt,name=image_url,json=imageUrl,proto3" json:"image_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -89,10 +90,18 @@ func (x *Product) GetIsActive() bool {
 	return false
 }
 
+func (x *Product) GetImageUrl() string {
+	if x != nil {
+		return x.ImageUrl
+	}
+	return ""
+}
+
 type CreateProductRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	Price         int64                  `protobuf:"varint,2,opt,name=price,proto3" json:"price,omitempty"`
+	ImageUrl      string                 `protobuf:"bytes,3,opt,name=image_url,json=imageUrl,proto3" json:"image_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -139,6 +148,13 @@ func (x *CreateProductRequest) GetPrice() int64 {
 		return x.Price
 	}
 	return 0
+}
+
+func (x *CreateProductRequest) GetImageUrl() string {
+	if x != nil {
+		return x.ImageUrl
+	}
+	return ""
 }
 
 type CreateProductResponse struct {
@@ -269,15 +285,17 @@ var File_pos_v1_product_proto protoreflect.FileDescriptor
 
 const file_pos_v1_product_proto_rawDesc = "" +
 	"\n" +
-	"\x14pos/v1/product.proto\x12\x06pos.v1\"`\n" +
+	"\x14pos/v1/product.proto\x12\x06pos.v1\"}\n" +
 	"\aProduct\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
 	"\x05price\x18\x03 \x01(\x03R\x05price\x12\x1b\n" +
-	"\tis_active\x18\x04 \x01(\bR\bisActive\"@\n" +
+	"\tis_active\x18\x04 \x01(\bR\bisActive\x12\x1b\n" +
+	"\timage_url\x18\x05 \x01(\tR\bimageUrl\"]\n" +
 	"\x14CreateProductRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
-	"\x05price\x18\x02 \x01(\x03R\x05price\"B\n" +
+	"\x05price\x18\x02 \x01(\x03R\x05price\x12\x1b\n" +
+	"\timage_url\x18\x03 \x01(\tR\bimageUrl\"B\n" +
 	"\x15CreateProductResponse\x12)\n" +
 	"\aproduct\x18\x01 \x01(\v2\x0f.pos.v1.ProductR\aproduct\"\x15\n" +
 	"\x13ListProductsRequest\"C\n" +

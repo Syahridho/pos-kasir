@@ -16,7 +16,10 @@ import (
 	"github.com/syahridho/pos/internal/db"
 	"github.com/syahridho/pos/internal/product"
 	"github.com/syahridho/pos/internal/sale"
+	"github.com/syahridho/pos/internal/upload"
 )
+
+const uploadDir = "uploads"
 
 func main() {
 	ctx := context.Background()
@@ -45,15 +48,17 @@ func main() {
 	path, handler = posv1connect.NewSaleServiceHandler(sale.NewService(pool, queries))
 	mux.Handle(path, handler)
 
+	mux.Handle("POST /upload", upload.NewHandler(uploadDir))
+	mux.Handle("/uploads/", http.StripPrefix("/uploads/", http.FileServer(http.Dir(uploadDir))))
+
 	log.Println("server jalan di :8080")
-	log.Fatal(http.ListenAndServe(":8080", h2c.NewHandler(mux, &http2.Server{})))
 	log.Fatal(http.ListenAndServe(":8080", h2c.NewHandler(withCORS(mux), &http2.Server{})))
 }
 
 func withCORS(h http.Handler) http.Handler {
 	c := cors.New(cors.Options{
 		AllowedOrigins: []string{"http://localhost:5173", "http://127.0.0.1:5173"},
-		AllowedMethods: connectcors.AllowedMethods(),
+		AllowedMethods: []string{http.MethodGet, http.MethodPost, http.MethodOptions},
 		AllowedHeaders: connectcors.AllowedHeaders(),
 		ExposedHeaders: connectcors.ExposedHeaders(),
 		MaxAge:         7200,

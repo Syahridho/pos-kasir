@@ -1,6 +1,6 @@
 -- name: CreateProduct :one
-INSERT INTO products (name, price)
-VALUES ($1, $2)
+INSERT INTO products (name, price, image_url)
+VALUES ($1, $2, $3)
 RETURNING *;
 
 -- name: ListProducts :many
