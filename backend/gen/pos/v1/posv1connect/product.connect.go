@@ -39,12 +39,63 @@ const (
 	// ProductServiceListProductsProcedure is the fully-qualified name of the ProductService's
 	// ListProducts RPC.
 	ProductServiceListProductsProcedure = "/pos.v1.ProductService/ListProducts"
+	// ProductServiceUpdateProductProcedure is the fully-qualified name of the ProductService's
+	// UpdateProduct RPC.
+	ProductServiceUpdateProductProcedure = "/pos.v1.ProductService/UpdateProduct"
+	// ProductServiceArchiveProductProcedure is the fully-qualified name of the ProductService's
+	// ArchiveProduct RPC.
+	ProductServiceArchiveProductProcedure = "/pos.v1.ProductService/ArchiveProduct"
+	// ProductServiceRestoreProductProcedure is the fully-qualified name of the ProductService's
+	// RestoreProduct RPC.
+	ProductServiceRestoreProductProcedure = "/pos.v1.ProductService/RestoreProduct"
+	// ProductServiceListProductCategoriesProcedure is the fully-qualified name of the ProductService's
+	// ListProductCategories RPC.
+	ProductServiceListProductCategoriesProcedure = "/pos.v1.ProductService/ListProductCategories"
+	// ProductServiceCreateProductCategoryProcedure is the fully-qualified name of the ProductService's
+	// CreateProductCategory RPC.
+	ProductServiceCreateProductCategoryProcedure = "/pos.v1.ProductService/CreateProductCategory"
+	// ProductServiceUpdateProductCategoryProcedure is the fully-qualified name of the ProductService's
+	// UpdateProductCategory RPC.
+	ProductServiceUpdateProductCategoryProcedure = "/pos.v1.ProductService/UpdateProductCategory"
+	// ProductServicePreviewDeleteProductCategoryProcedure is the fully-qualified name of the
+	// ProductService's PreviewDeleteProductCategory RPC.
+	ProductServicePreviewDeleteProductCategoryProcedure = "/pos.v1.ProductService/PreviewDeleteProductCategory"
+	// ProductServiceDeleteProductCategoryProcedure is the fully-qualified name of the ProductService's
+	// DeleteProductCategory RPC.
+	ProductServiceDeleteProductCategoryProcedure = "/pos.v1.ProductService/DeleteProductCategory"
+	// ProductServiceReorderProductCategoriesProcedure is the fully-qualified name of the
+	// ProductService's ReorderProductCategories RPC.
+	ProductServiceReorderProductCategoriesProcedure = "/pos.v1.ProductService/ReorderProductCategories"
+	// ProductServiceAddStockProcedure is the fully-qualified name of the ProductService's AddStock RPC.
+	ProductServiceAddStockProcedure = "/pos.v1.ProductService/AddStock"
+	// ProductServiceAdjustStockProcedure is the fully-qualified name of the ProductService's
+	// AdjustStock RPC.
+	ProductServiceAdjustStockProcedure = "/pos.v1.ProductService/AdjustStock"
+	// ProductServiceUpdateStockSettingsProcedure is the fully-qualified name of the ProductService's
+	// UpdateStockSettings RPC.
+	ProductServiceUpdateStockSettingsProcedure = "/pos.v1.ProductService/UpdateStockSettings"
+	// ProductServiceListStockMovementsProcedure is the fully-qualified name of the ProductService's
+	// ListStockMovements RPC.
+	ProductServiceListStockMovementsProcedure = "/pos.v1.ProductService/ListStockMovements"
 )
 
 // ProductServiceClient is a client for the pos.v1.ProductService service.
 type ProductServiceClient interface {
 	CreateProduct(context.Context, *connect.Request[v1.CreateProductRequest]) (*connect.Response[v1.CreateProductResponse], error)
 	ListProducts(context.Context, *connect.Request[v1.ListProductsRequest]) (*connect.Response[v1.ListProductsResponse], error)
+	UpdateProduct(context.Context, *connect.Request[v1.UpdateProductRequest]) (*connect.Response[v1.UpdateProductResponse], error)
+	ArchiveProduct(context.Context, *connect.Request[v1.ArchiveProductRequest]) (*connect.Response[v1.ArchiveProductResponse], error)
+	RestoreProduct(context.Context, *connect.Request[v1.RestoreProductRequest]) (*connect.Response[v1.RestoreProductResponse], error)
+	ListProductCategories(context.Context, *connect.Request[v1.ListProductCategoriesRequest]) (*connect.Response[v1.ListProductCategoriesResponse], error)
+	CreateProductCategory(context.Context, *connect.Request[v1.CreateProductCategoryRequest]) (*connect.Response[v1.CreateProductCategoryResponse], error)
+	UpdateProductCategory(context.Context, *connect.Request[v1.UpdateProductCategoryRequest]) (*connect.Response[v1.UpdateProductCategoryResponse], error)
+	PreviewDeleteProductCategory(context.Context, *connect.Request[v1.PreviewDeleteProductCategoryRequest]) (*connect.Response[v1.PreviewDeleteProductCategoryResponse], error)
+	DeleteProductCategory(context.Context, *connect.Request[v1.DeleteProductCategoryRequest]) (*connect.Response[v1.DeleteProductCategoryResponse], error)
+	ReorderProductCategories(context.Context, *connect.Request[v1.ReorderProductCategoriesRequest]) (*connect.Response[v1.ReorderProductCategoriesResponse], error)
+	AddStock(context.Context, *connect.Request[v1.AddStockRequest]) (*connect.Response[v1.AddStockResponse], error)
+	AdjustStock(context.Context, *connect.Request[v1.AdjustStockRequest]) (*connect.Response[v1.AdjustStockResponse], error)
+	UpdateStockSettings(context.Context, *connect.Request[v1.UpdateStockSettingsRequest]) (*connect.Response[v1.UpdateStockSettingsResponse], error)
+	ListStockMovements(context.Context, *connect.Request[v1.ListStockMovementsRequest]) (*connect.Response[v1.ListStockMovementsResponse], error)
 }
 
 // NewProductServiceClient constructs a client for the pos.v1.ProductService service. By default, it
@@ -70,13 +121,104 @@ func NewProductServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(productServiceMethods.ByName("ListProducts")),
 			connect.WithClientOptions(opts...),
 		),
+		updateProduct: connect.NewClient[v1.UpdateProductRequest, v1.UpdateProductResponse](
+			httpClient,
+			baseURL+ProductServiceUpdateProductProcedure,
+			connect.WithSchema(productServiceMethods.ByName("UpdateProduct")),
+			connect.WithClientOptions(opts...),
+		),
+		archiveProduct: connect.NewClient[v1.ArchiveProductRequest, v1.ArchiveProductResponse](
+			httpClient,
+			baseURL+ProductServiceArchiveProductProcedure,
+			connect.WithSchema(productServiceMethods.ByName("ArchiveProduct")),
+			connect.WithClientOptions(opts...),
+		),
+		restoreProduct: connect.NewClient[v1.RestoreProductRequest, v1.RestoreProductResponse](
+			httpClient,
+			baseURL+ProductServiceRestoreProductProcedure,
+			connect.WithSchema(productServiceMethods.ByName("RestoreProduct")),
+			connect.WithClientOptions(opts...),
+		),
+		listProductCategories: connect.NewClient[v1.ListProductCategoriesRequest, v1.ListProductCategoriesResponse](
+			httpClient,
+			baseURL+ProductServiceListProductCategoriesProcedure,
+			connect.WithSchema(productServiceMethods.ByName("ListProductCategories")),
+			connect.WithClientOptions(opts...),
+		),
+		createProductCategory: connect.NewClient[v1.CreateProductCategoryRequest, v1.CreateProductCategoryResponse](
+			httpClient,
+			baseURL+ProductServiceCreateProductCategoryProcedure,
+			connect.WithSchema(productServiceMethods.ByName("CreateProductCategory")),
+			connect.WithClientOptions(opts...),
+		),
+		updateProductCategory: connect.NewClient[v1.UpdateProductCategoryRequest, v1.UpdateProductCategoryResponse](
+			httpClient,
+			baseURL+ProductServiceUpdateProductCategoryProcedure,
+			connect.WithSchema(productServiceMethods.ByName("UpdateProductCategory")),
+			connect.WithClientOptions(opts...),
+		),
+		previewDeleteProductCategory: connect.NewClient[v1.PreviewDeleteProductCategoryRequest, v1.PreviewDeleteProductCategoryResponse](
+			httpClient,
+			baseURL+ProductServicePreviewDeleteProductCategoryProcedure,
+			connect.WithSchema(productServiceMethods.ByName("PreviewDeleteProductCategory")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteProductCategory: connect.NewClient[v1.DeleteProductCategoryRequest, v1.DeleteProductCategoryResponse](
+			httpClient,
+			baseURL+ProductServiceDeleteProductCategoryProcedure,
+			connect.WithSchema(productServiceMethods.ByName("DeleteProductCategory")),
+			connect.WithClientOptions(opts...),
+		),
+		reorderProductCategories: connect.NewClient[v1.ReorderProductCategoriesRequest, v1.ReorderProductCategoriesResponse](
+			httpClient,
+			baseURL+ProductServiceReorderProductCategoriesProcedure,
+			connect.WithSchema(productServiceMethods.ByName("ReorderProductCategories")),
+			connect.WithClientOptions(opts...),
+		),
+		addStock: connect.NewClient[v1.AddStockRequest, v1.AddStockResponse](
+			httpClient,
+			baseURL+ProductServiceAddStockProcedure,
+			connect.WithSchema(productServiceMethods.ByName("AddStock")),
+			connect.WithClientOptions(opts...),
+		),
+		adjustStock: connect.NewClient[v1.AdjustStockRequest, v1.AdjustStockResponse](
+			httpClient,
+			baseURL+ProductServiceAdjustStockProcedure,
+			connect.WithSchema(productServiceMethods.ByName("AdjustStock")),
+			connect.WithClientOptions(opts...),
+		),
+		updateStockSettings: connect.NewClient[v1.UpdateStockSettingsRequest, v1.UpdateStockSettingsResponse](
+			httpClient,
+			baseURL+ProductServiceUpdateStockSettingsProcedure,
+			connect.WithSchema(productServiceMethods.ByName("UpdateStockSettings")),
+			connect.WithClientOptions(opts...),
+		),
+		listStockMovements: connect.NewClient[v1.ListStockMovementsRequest, v1.ListStockMovementsResponse](
+			httpClient,
+			baseURL+ProductServiceListStockMovementsProcedure,
+			connect.WithSchema(productServiceMethods.ByName("ListStockMovements")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // productServiceClient implements ProductServiceClient.
 type productServiceClient struct {
-	createProduct *connect.Client[v1.CreateProductRequest, v1.CreateProductResponse]
-	listProducts  *connect.Client[v1.ListProductsRequest, v1.ListProductsResponse]
+	createProduct                *connect.Client[v1.CreateProductRequest, v1.CreateProductResponse]
+	listProducts                 *connect.Client[v1.ListProductsRequest, v1.ListProductsResponse]
+	updateProduct                *connect.Client[v1.UpdateProductRequest, v1.UpdateProductResponse]
+	archiveProduct               *connect.Client[v1.ArchiveProductRequest, v1.ArchiveProductResponse]
+	restoreProduct               *connect.Client[v1.RestoreProductRequest, v1.RestoreProductResponse]
+	listProductCategories        *connect.Client[v1.ListProductCategoriesRequest, v1.ListProductCategoriesResponse]
+	createProductCategory        *connect.Client[v1.CreateProductCategoryRequest, v1.CreateProductCategoryResponse]
+	updateProductCategory        *connect.Client[v1.UpdateProductCategoryRequest, v1.UpdateProductCategoryResponse]
+	previewDeleteProductCategory *connect.Client[v1.PreviewDeleteProductCategoryRequest, v1.PreviewDeleteProductCategoryResponse]
+	deleteProductCategory        *connect.Client[v1.DeleteProductCategoryRequest, v1.DeleteProductCategoryResponse]
+	reorderProductCategories     *connect.Client[v1.ReorderProductCategoriesRequest, v1.ReorderProductCategoriesResponse]
+	addStock                     *connect.Client[v1.AddStockRequest, v1.AddStockResponse]
+	adjustStock                  *connect.Client[v1.AdjustStockRequest, v1.AdjustStockResponse]
+	updateStockSettings          *connect.Client[v1.UpdateStockSettingsRequest, v1.UpdateStockSettingsResponse]
+	listStockMovements           *connect.Client[v1.ListStockMovementsRequest, v1.ListStockMovementsResponse]
 }
 
 // CreateProduct calls pos.v1.ProductService.CreateProduct.
@@ -89,10 +231,88 @@ func (c *productServiceClient) ListProducts(ctx context.Context, req *connect.Re
 	return c.listProducts.CallUnary(ctx, req)
 }
 
+// UpdateProduct calls pos.v1.ProductService.UpdateProduct.
+func (c *productServiceClient) UpdateProduct(ctx context.Context, req *connect.Request[v1.UpdateProductRequest]) (*connect.Response[v1.UpdateProductResponse], error) {
+	return c.updateProduct.CallUnary(ctx, req)
+}
+
+// ArchiveProduct calls pos.v1.ProductService.ArchiveProduct.
+func (c *productServiceClient) ArchiveProduct(ctx context.Context, req *connect.Request[v1.ArchiveProductRequest]) (*connect.Response[v1.ArchiveProductResponse], error) {
+	return c.archiveProduct.CallUnary(ctx, req)
+}
+
+// RestoreProduct calls pos.v1.ProductService.RestoreProduct.
+func (c *productServiceClient) RestoreProduct(ctx context.Context, req *connect.Request[v1.RestoreProductRequest]) (*connect.Response[v1.RestoreProductResponse], error) {
+	return c.restoreProduct.CallUnary(ctx, req)
+}
+
+// ListProductCategories calls pos.v1.ProductService.ListProductCategories.
+func (c *productServiceClient) ListProductCategories(ctx context.Context, req *connect.Request[v1.ListProductCategoriesRequest]) (*connect.Response[v1.ListProductCategoriesResponse], error) {
+	return c.listProductCategories.CallUnary(ctx, req)
+}
+
+// CreateProductCategory calls pos.v1.ProductService.CreateProductCategory.
+func (c *productServiceClient) CreateProductCategory(ctx context.Context, req *connect.Request[v1.CreateProductCategoryRequest]) (*connect.Response[v1.CreateProductCategoryResponse], error) {
+	return c.createProductCategory.CallUnary(ctx, req)
+}
+
+// UpdateProductCategory calls pos.v1.ProductService.UpdateProductCategory.
+func (c *productServiceClient) UpdateProductCategory(ctx context.Context, req *connect.Request[v1.UpdateProductCategoryRequest]) (*connect.Response[v1.UpdateProductCategoryResponse], error) {
+	return c.updateProductCategory.CallUnary(ctx, req)
+}
+
+// PreviewDeleteProductCategory calls pos.v1.ProductService.PreviewDeleteProductCategory.
+func (c *productServiceClient) PreviewDeleteProductCategory(ctx context.Context, req *connect.Request[v1.PreviewDeleteProductCategoryRequest]) (*connect.Response[v1.PreviewDeleteProductCategoryResponse], error) {
+	return c.previewDeleteProductCategory.CallUnary(ctx, req)
+}
+
+// DeleteProductCategory calls pos.v1.ProductService.DeleteProductCategory.
+func (c *productServiceClient) DeleteProductCategory(ctx context.Context, req *connect.Request[v1.DeleteProductCategoryRequest]) (*connect.Response[v1.DeleteProductCategoryResponse], error) {
+	return c.deleteProductCategory.CallUnary(ctx, req)
+}
+
+// ReorderProductCategories calls pos.v1.ProductService.ReorderProductCategories.
+func (c *productServiceClient) ReorderProductCategories(ctx context.Context, req *connect.Request[v1.ReorderProductCategoriesRequest]) (*connect.Response[v1.ReorderProductCategoriesResponse], error) {
+	return c.reorderProductCategories.CallUnary(ctx, req)
+}
+
+// AddStock calls pos.v1.ProductService.AddStock.
+func (c *productServiceClient) AddStock(ctx context.Context, req *connect.Request[v1.AddStockRequest]) (*connect.Response[v1.AddStockResponse], error) {
+	return c.addStock.CallUnary(ctx, req)
+}
+
+// AdjustStock calls pos.v1.ProductService.AdjustStock.
+func (c *productServiceClient) AdjustStock(ctx context.Context, req *connect.Request[v1.AdjustStockRequest]) (*connect.Response[v1.AdjustStockResponse], error) {
+	return c.adjustStock.CallUnary(ctx, req)
+}
+
+// UpdateStockSettings calls pos.v1.ProductService.UpdateStockSettings.
+func (c *productServiceClient) UpdateStockSettings(ctx context.Context, req *connect.Request[v1.UpdateStockSettingsRequest]) (*connect.Response[v1.UpdateStockSettingsResponse], error) {
+	return c.updateStockSettings.CallUnary(ctx, req)
+}
+
+// ListStockMovements calls pos.v1.ProductService.ListStockMovements.
+func (c *productServiceClient) ListStockMovements(ctx context.Context, req *connect.Request[v1.ListStockMovementsRequest]) (*connect.Response[v1.ListStockMovementsResponse], error) {
+	return c.listStockMovements.CallUnary(ctx, req)
+}
+
 // ProductServiceHandler is an implementation of the pos.v1.ProductService service.
 type ProductServiceHandler interface {
 	CreateProduct(context.Context, *connect.Request[v1.CreateProductRequest]) (*connect.Response[v1.CreateProductResponse], error)
 	ListProducts(context.Context, *connect.Request[v1.ListProductsRequest]) (*connect.Response[v1.ListProductsResponse], error)
+	UpdateProduct(context.Context, *connect.Request[v1.UpdateProductRequest]) (*connect.Response[v1.UpdateProductResponse], error)
+	ArchiveProduct(context.Context, *connect.Request[v1.ArchiveProductRequest]) (*connect.Response[v1.ArchiveProductResponse], error)
+	RestoreProduct(context.Context, *connect.Request[v1.RestoreProductRequest]) (*connect.Response[v1.RestoreProductResponse], error)
+	ListProductCategories(context.Context, *connect.Request[v1.ListProductCategoriesRequest]) (*connect.Response[v1.ListProductCategoriesResponse], error)
+	CreateProductCategory(context.Context, *connect.Request[v1.CreateProductCategoryRequest]) (*connect.Response[v1.CreateProductCategoryResponse], error)
+	UpdateProductCategory(context.Context, *connect.Request[v1.UpdateProductCategoryRequest]) (*connect.Response[v1.UpdateProductCategoryResponse], error)
+	PreviewDeleteProductCategory(context.Context, *connect.Request[v1.PreviewDeleteProductCategoryRequest]) (*connect.Response[v1.PreviewDeleteProductCategoryResponse], error)
+	DeleteProductCategory(context.Context, *connect.Request[v1.DeleteProductCategoryRequest]) (*connect.Response[v1.DeleteProductCategoryResponse], error)
+	ReorderProductCategories(context.Context, *connect.Request[v1.ReorderProductCategoriesRequest]) (*connect.Response[v1.ReorderProductCategoriesResponse], error)
+	AddStock(context.Context, *connect.Request[v1.AddStockRequest]) (*connect.Response[v1.AddStockResponse], error)
+	AdjustStock(context.Context, *connect.Request[v1.AdjustStockRequest]) (*connect.Response[v1.AdjustStockResponse], error)
+	UpdateStockSettings(context.Context, *connect.Request[v1.UpdateStockSettingsRequest]) (*connect.Response[v1.UpdateStockSettingsResponse], error)
+	ListStockMovements(context.Context, *connect.Request[v1.ListStockMovementsRequest]) (*connect.Response[v1.ListStockMovementsResponse], error)
 }
 
 // NewProductServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -114,12 +334,116 @@ func NewProductServiceHandler(svc ProductServiceHandler, opts ...connect.Handler
 		connect.WithSchema(productServiceMethods.ByName("ListProducts")),
 		connect.WithHandlerOptions(opts...),
 	)
+	productServiceUpdateProductHandler := connect.NewUnaryHandler(
+		ProductServiceUpdateProductProcedure,
+		svc.UpdateProduct,
+		connect.WithSchema(productServiceMethods.ByName("UpdateProduct")),
+		connect.WithHandlerOptions(opts...),
+	)
+	productServiceArchiveProductHandler := connect.NewUnaryHandler(
+		ProductServiceArchiveProductProcedure,
+		svc.ArchiveProduct,
+		connect.WithSchema(productServiceMethods.ByName("ArchiveProduct")),
+		connect.WithHandlerOptions(opts...),
+	)
+	productServiceRestoreProductHandler := connect.NewUnaryHandler(
+		ProductServiceRestoreProductProcedure,
+		svc.RestoreProduct,
+		connect.WithSchema(productServiceMethods.ByName("RestoreProduct")),
+		connect.WithHandlerOptions(opts...),
+	)
+	productServiceListProductCategoriesHandler := connect.NewUnaryHandler(
+		ProductServiceListProductCategoriesProcedure,
+		svc.ListProductCategories,
+		connect.WithSchema(productServiceMethods.ByName("ListProductCategories")),
+		connect.WithHandlerOptions(opts...),
+	)
+	productServiceCreateProductCategoryHandler := connect.NewUnaryHandler(
+		ProductServiceCreateProductCategoryProcedure,
+		svc.CreateProductCategory,
+		connect.WithSchema(productServiceMethods.ByName("CreateProductCategory")),
+		connect.WithHandlerOptions(opts...),
+	)
+	productServiceUpdateProductCategoryHandler := connect.NewUnaryHandler(
+		ProductServiceUpdateProductCategoryProcedure,
+		svc.UpdateProductCategory,
+		connect.WithSchema(productServiceMethods.ByName("UpdateProductCategory")),
+		connect.WithHandlerOptions(opts...),
+	)
+	productServicePreviewDeleteProductCategoryHandler := connect.NewUnaryHandler(
+		ProductServicePreviewDeleteProductCategoryProcedure,
+		svc.PreviewDeleteProductCategory,
+		connect.WithSchema(productServiceMethods.ByName("PreviewDeleteProductCategory")),
+		connect.WithHandlerOptions(opts...),
+	)
+	productServiceDeleteProductCategoryHandler := connect.NewUnaryHandler(
+		ProductServiceDeleteProductCategoryProcedure,
+		svc.DeleteProductCategory,
+		connect.WithSchema(productServiceMethods.ByName("DeleteProductCategory")),
+		connect.WithHandlerOptions(opts...),
+	)
+	productServiceReorderProductCategoriesHandler := connect.NewUnaryHandler(
+		ProductServiceReorderProductCategoriesProcedure,
+		svc.ReorderProductCategories,
+		connect.WithSchema(productServiceMethods.ByName("ReorderProductCategories")),
+		connect.WithHandlerOptions(opts...),
+	)
+	productServiceAddStockHandler := connect.NewUnaryHandler(
+		ProductServiceAddStockProcedure,
+		svc.AddStock,
+		connect.WithSchema(productServiceMethods.ByName("AddStock")),
+		connect.WithHandlerOptions(opts...),
+	)
+	productServiceAdjustStockHandler := connect.NewUnaryHandler(
+		ProductServiceAdjustStockProcedure,
+		svc.AdjustStock,
+		connect.WithSchema(productServiceMethods.ByName("AdjustStock")),
+		connect.WithHandlerOptions(opts...),
+	)
+	productServiceUpdateStockSettingsHandler := connect.NewUnaryHandler(
+		ProductServiceUpdateStockSettingsProcedure,
+		svc.UpdateStockSettings,
+		connect.WithSchema(productServiceMethods.ByName("UpdateStockSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	productServiceListStockMovementsHandler := connect.NewUnaryHandler(
+		ProductServiceListStockMovementsProcedure,
+		svc.ListStockMovements,
+		connect.WithSchema(productServiceMethods.ByName("ListStockMovements")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/pos.v1.ProductService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ProductServiceCreateProductProcedure:
 			productServiceCreateProductHandler.ServeHTTP(w, r)
 		case ProductServiceListProductsProcedure:
 			productServiceListProductsHandler.ServeHTTP(w, r)
+		case ProductServiceUpdateProductProcedure:
+			productServiceUpdateProductHandler.ServeHTTP(w, r)
+		case ProductServiceArchiveProductProcedure:
+			productServiceArchiveProductHandler.ServeHTTP(w, r)
+		case ProductServiceRestoreProductProcedure:
+			productServiceRestoreProductHandler.ServeHTTP(w, r)
+		case ProductServiceListProductCategoriesProcedure:
+			productServiceListProductCategoriesHandler.ServeHTTP(w, r)
+		case ProductServiceCreateProductCategoryProcedure:
+			productServiceCreateProductCategoryHandler.ServeHTTP(w, r)
+		case ProductServiceUpdateProductCategoryProcedure:
+			productServiceUpdateProductCategoryHandler.ServeHTTP(w, r)
+		case ProductServicePreviewDeleteProductCategoryProcedure:
+			productServicePreviewDeleteProductCategoryHandler.ServeHTTP(w, r)
+		case ProductServiceDeleteProductCategoryProcedure:
+			productServiceDeleteProductCategoryHandler.ServeHTTP(w, r)
+		case ProductServiceReorderProductCategoriesProcedure:
+			productServiceReorderProductCategoriesHandler.ServeHTTP(w, r)
+		case ProductServiceAddStockProcedure:
+			productServiceAddStockHandler.ServeHTTP(w, r)
+		case ProductServiceAdjustStockProcedure:
+			productServiceAdjustStockHandler.ServeHTTP(w, r)
+		case ProductServiceUpdateStockSettingsProcedure:
+			productServiceUpdateStockSettingsHandler.ServeHTTP(w, r)
+		case ProductServiceListStockMovementsProcedure:
+			productServiceListStockMovementsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -135,4 +459,56 @@ func (UnimplementedProductServiceHandler) CreateProduct(context.Context, *connec
 
 func (UnimplementedProductServiceHandler) ListProducts(context.Context, *connect.Request[v1.ListProductsRequest]) (*connect.Response[v1.ListProductsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.ProductService.ListProducts is not implemented"))
+}
+
+func (UnimplementedProductServiceHandler) UpdateProduct(context.Context, *connect.Request[v1.UpdateProductRequest]) (*connect.Response[v1.UpdateProductResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.ProductService.UpdateProduct is not implemented"))
+}
+
+func (UnimplementedProductServiceHandler) ArchiveProduct(context.Context, *connect.Request[v1.ArchiveProductRequest]) (*connect.Response[v1.ArchiveProductResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.ProductService.ArchiveProduct is not implemented"))
+}
+
+func (UnimplementedProductServiceHandler) RestoreProduct(context.Context, *connect.Request[v1.RestoreProductRequest]) (*connect.Response[v1.RestoreProductResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.ProductService.RestoreProduct is not implemented"))
+}
+
+func (UnimplementedProductServiceHandler) ListProductCategories(context.Context, *connect.Request[v1.ListProductCategoriesRequest]) (*connect.Response[v1.ListProductCategoriesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.ProductService.ListProductCategories is not implemented"))
+}
+
+func (UnimplementedProductServiceHandler) CreateProductCategory(context.Context, *connect.Request[v1.CreateProductCategoryRequest]) (*connect.Response[v1.CreateProductCategoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.ProductService.CreateProductCategory is not implemented"))
+}
+
+func (UnimplementedProductServiceHandler) UpdateProductCategory(context.Context, *connect.Request[v1.UpdateProductCategoryRequest]) (*connect.Response[v1.UpdateProductCategoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.ProductService.UpdateProductCategory is not implemented"))
+}
+
+func (UnimplementedProductServiceHandler) PreviewDeleteProductCategory(context.Context, *connect.Request[v1.PreviewDeleteProductCategoryRequest]) (*connect.Response[v1.PreviewDeleteProductCategoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.ProductService.PreviewDeleteProductCategory is not implemented"))
+}
+
+func (UnimplementedProductServiceHandler) DeleteProductCategory(context.Context, *connect.Request[v1.DeleteProductCategoryRequest]) (*connect.Response[v1.DeleteProductCategoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.ProductService.DeleteProductCategory is not implemented"))
+}
+
+func (UnimplementedProductServiceHandler) ReorderProductCategories(context.Context, *connect.Request[v1.ReorderProductCategoriesRequest]) (*connect.Response[v1.ReorderProductCategoriesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.ProductService.ReorderProductCategories is not implemented"))
+}
+
+func (UnimplementedProductServiceHandler) AddStock(context.Context, *connect.Request[v1.AddStockRequest]) (*connect.Response[v1.AddStockResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.ProductService.AddStock is not implemented"))
+}
+
+func (UnimplementedProductServiceHandler) AdjustStock(context.Context, *connect.Request[v1.AdjustStockRequest]) (*connect.Response[v1.AdjustStockResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.ProductService.AdjustStock is not implemented"))
+}
+
+func (UnimplementedProductServiceHandler) UpdateStockSettings(context.Context, *connect.Request[v1.UpdateStockSettingsRequest]) (*connect.Response[v1.UpdateStockSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.ProductService.UpdateStockSettings is not implemented"))
+}
+
+func (UnimplementedProductServiceHandler) ListStockMovements(context.Context, *connect.Request[v1.ListStockMovementsRequest]) (*connect.Response[v1.ListStockMovementsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.ProductService.ListStockMovements is not implemented"))
 }

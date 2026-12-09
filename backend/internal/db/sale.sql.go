@@ -9,10 +9,61 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const confirmQrisPaymentRow = `-- name: ConfirmQrisPaymentRow :exec
+UPDATE payments
+SET status = 'paid',
+    paid_at = now()
+WHERE sale_id = $1
+`
+
+func (q *Queries) ConfirmQrisPaymentRow(ctx context.Context, saleID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, confirmQrisPaymentRow, saleID)
+	return err
+}
+
+const confirmQrisSale = `-- name: ConfirmQrisSale :one
+UPDATE sales
+SET status = 'paid'
+WHERE id = $1 AND payment_method = 'qris'
+RETURNING id, receipt_no, total, subtotal_amount, discount_amount, discount_id, discount_name, coupon_code, cashier_id, created_at
+`
+
+type ConfirmQrisSaleRow struct {
+	ID             uuid.UUID
+	ReceiptNo      string
+	Total          int64
+	SubtotalAmount int64
+	DiscountAmount int64
+	DiscountID     pgtype.UUID
+	DiscountName   string
+	CouponCode     string
+	CashierID      pgtype.UUID
+	CreatedAt      pgtype.Timestamptz
+}
+
+func (q *Queries) ConfirmQrisSale(ctx context.Context, id uuid.UUID) (ConfirmQrisSaleRow, error) {
+	row := q.db.QueryRow(ctx, confirmQrisSale, id)
+	var i ConfirmQrisSaleRow
+	err := row.Scan(
+		&i.ID,
+		&i.ReceiptNo,
+		&i.Total,
+		&i.SubtotalAmount,
+		&i.DiscountAmount,
+		&i.DiscountID,
+		&i.DiscountName,
+		&i.CouponCode,
+		&i.CashierID,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getProduct = `-- name: GetProduct :one
-SELECT id, name, price, is_active, created_at, updated_at, image_url FROM products WHERE id = $1 AND is_active = true
+SELECT id, name, price, is_active, created_at, updated_at, image_url, category_id, track_stock, stock_quantity, low_stock_threshold, archived_at, archived_by, updated_by FROM products WHERE id = $1 AND is_active = true
 `
 
 func (q *Queries) GetProduct(ctx context.Context, id uuid.UUID) (Product, error) {
@@ -26,23 +77,134 @@ func (q *Queries) GetProduct(ctx context.Context, id uuid.UUID) (Product, error)
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ImageUrl,
+		&i.CategoryID,
+		&i.TrackStock,
+		&i.StockQuantity,
+		&i.LowStockThreshold,
+		&i.ArchivedAt,
+		&i.ArchivedBy,
+		&i.UpdatedBy,
+	)
+	return i, err
+}
+
+const getReceiptSale = `-- name: GetReceiptSale :one
+SELECT
+    s.id,
+    s.receipt_no,
+    s.total,
+    s.subtotal_amount,
+    s.discount_amount,
+    s.discount_name,
+    s.coupon_code,
+    s.payment_method,
+    s.status,
+    s.voided_at,
+    s.void_reason_code,
+    s.void_note,
+    s.refund_amount,
+    s.refund_method,
+    s.source,
+    s.needs_review,
+    s.review_reason,
+    s.client_receipt_no,
+    s.occurred_at AS created_at,
+    p.cash_received,
+    p.change_amount,
+    COALESCE(s.cashier_id, '00000000-0000-0000-0000-000000000000'::uuid) AS cashier_id,
+    COALESCE(NULLIF(btrim(e.name), ''), e.email, 'Kasir') AS cashier_name,
+    COALESCE(NULLIF(btrim(ve.name), ''), ve.email, '') AS voided_by_name
+FROM sales s
+JOIN payments p ON p.sale_id = s.id
+LEFT JOIN employees e ON e.id = s.cashier_id
+LEFT JOIN employees ve ON ve.id = s.voided_by
+WHERE s.id = $1
+`
+
+type GetReceiptSaleRow struct {
+	ID              uuid.UUID
+	ReceiptNo       string
+	Total           int64
+	SubtotalAmount  int64
+	DiscountAmount  int64
+	DiscountName    string
+	CouponCode      string
+	PaymentMethod   string
+	Status          string
+	VoidedAt        pgtype.Timestamptz
+	VoidReasonCode  string
+	VoidNote        string
+	RefundAmount    int64
+	RefundMethod    string
+	Source          string
+	NeedsReview     bool
+	ReviewReason    string
+	ClientReceiptNo string
+	CreatedAt       pgtype.Timestamptz
+	CashReceived    int64
+	ChangeAmount    int64
+	CashierID       pgtype.UUID
+	CashierName     string
+	VoidedByName    string
+}
+
+func (q *Queries) GetReceiptSale(ctx context.Context, id uuid.UUID) (GetReceiptSaleRow, error) {
+	row := q.db.QueryRow(ctx, getReceiptSale, id)
+	var i GetReceiptSaleRow
+	err := row.Scan(
+		&i.ID,
+		&i.ReceiptNo,
+		&i.Total,
+		&i.SubtotalAmount,
+		&i.DiscountAmount,
+		&i.DiscountName,
+		&i.CouponCode,
+		&i.PaymentMethod,
+		&i.Status,
+		&i.VoidedAt,
+		&i.VoidReasonCode,
+		&i.VoidNote,
+		&i.RefundAmount,
+		&i.RefundMethod,
+		&i.Source,
+		&i.NeedsReview,
+		&i.ReviewReason,
+		&i.ClientReceiptNo,
+		&i.CreatedAt,
+		&i.CashReceived,
+		&i.ChangeAmount,
+		&i.CashierID,
+		&i.CashierName,
+		&i.VoidedByName,
 	)
 	return i, err
 }
 
 const getSaleResult = `-- name: GetSaleResult :one
-SELECT s.id, s.receipt_no, s.total, p.cash_received, p.change_amount
+SELECT s.id, s.receipt_no, s.total, s.payment_method,
+       s.subtotal_amount, s.discount_amount, s.discount_name, s.coupon_code,
+       p.cash_received, p.change_amount,
+       COALESCE(s.cashier_id, '00000000-0000-0000-0000-000000000000'::uuid) AS cashier_id,
+       COALESCE(e.name, '') AS cashier_name
 FROM sales s
 JOIN payments p ON p.sale_id = s.id
+LEFT JOIN employees e ON e.id = s.cashier_id
 WHERE s.id = $1
 `
 
 type GetSaleResultRow struct {
-	ID           uuid.UUID
-	ReceiptNo    string
-	Total        int64
-	CashReceived int64
-	ChangeAmount int64
+	ID             uuid.UUID
+	ReceiptNo      string
+	Total          int64
+	PaymentMethod  string
+	SubtotalAmount int64
+	DiscountAmount int64
+	DiscountName   string
+	CouponCode     string
+	CashReceived   int64
+	ChangeAmount   int64
+	CashierID      pgtype.UUID
+	CashierName    string
 }
 
 func (q *Queries) GetSaleResult(ctx context.Context, id uuid.UUID) (GetSaleResultRow, error) {
@@ -52,46 +214,336 @@ func (q *Queries) GetSaleResult(ctx context.Context, id uuid.UUID) (GetSaleResul
 		&i.ID,
 		&i.ReceiptNo,
 		&i.Total,
+		&i.PaymentMethod,
+		&i.SubtotalAmount,
+		&i.DiscountAmount,
+		&i.DiscountName,
+		&i.CouponCode,
 		&i.CashReceived,
 		&i.ChangeAmount,
+		&i.CashierID,
+		&i.CashierName,
 	)
 	return i, err
 }
 
+const getStockFeatureSetting = `-- name: GetStockFeatureSetting :one
+SELECT stock_feature_enabled
+FROM store_settings
+WHERE id = 1
+`
+
+func (q *Queries) GetStockFeatureSetting(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, getStockFeatureSetting)
+	var stock_feature_enabled bool
+	err := row.Scan(&stock_feature_enabled)
+	return stock_feature_enabled, err
+}
+
+const getStoreQrisPayload = `-- name: GetStoreQrisPayload :one
+SELECT qris_static_payload
+FROM store_settings
+WHERE id = 1
+`
+
+func (q *Queries) GetStoreQrisPayload(ctx context.Context) (string, error) {
+	row := q.db.QueryRow(ctx, getStoreQrisPayload)
+	var qris_static_payload string
+	err := row.Scan(&qris_static_payload)
+	return qris_static_payload, err
+}
+
+const getStoreReceiptSettings = `-- name: GetStoreReceiptSettings :one
+SELECT store_name, address, phone, footer_text
+FROM store_settings
+WHERE id = 1
+`
+
+type GetStoreReceiptSettingsRow struct {
+	StoreName  string
+	Address    string
+	Phone      string
+	FooterText string
+}
+
+func (q *Queries) GetStoreReceiptSettings(ctx context.Context) (GetStoreReceiptSettingsRow, error) {
+	row := q.db.QueryRow(ctx, getStoreReceiptSettings)
+	var i GetStoreReceiptSettingsRow
+	err := row.Scan(
+		&i.StoreName,
+		&i.Address,
+		&i.Phone,
+		&i.FooterText,
+	)
+	return i, err
+}
+
+const getTodayHourlySales = `-- name: GetTodayHourlySales :many
+SELECT
+    EXTRACT(HOUR FROM (occurred_at AT TIME ZONE 'Asia/Jakarta'))::int AS hour,
+    COUNT(*)::bigint AS transaction_count,
+    COALESCE(SUM(total), 0)::bigint AS total_revenue
+FROM sales
+WHERE status = 'paid'
+  AND occurred_at >= $1::timestamptz
+  AND occurred_at < $2::timestamptz
+GROUP BY hour
+ORDER BY hour ASC
+`
+
+type GetTodayHourlySalesParams struct {
+	DayStart pgtype.Timestamptz
+	DayEnd   pgtype.Timestamptz
+}
+
+type GetTodayHourlySalesRow struct {
+	Hour             int32
+	TransactionCount int64
+	TotalRevenue     int64
+}
+
+func (q *Queries) GetTodayHourlySales(ctx context.Context, arg GetTodayHourlySalesParams) ([]GetTodayHourlySalesRow, error) {
+	rows, err := q.db.Query(ctx, getTodayHourlySales, arg.DayStart, arg.DayEnd)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetTodayHourlySalesRow
+	for rows.Next() {
+		var i GetTodayHourlySalesRow
+		if err := rows.Scan(&i.Hour, &i.TransactionCount, &i.TotalRevenue); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getTodaySalesByCashier = `-- name: GetTodaySalesByCashier :many
+SELECT
+    COALESCE(s.cashier_id, '00000000-0000-0000-0000-000000000000'::uuid) AS cashier_id,
+    COALESCE(NULLIF(btrim(e.name), ''), e.email, 'Kasir') AS cashier_name,
+    COUNT(*)::bigint AS transaction_count,
+    COALESCE(SUM(s.total), 0)::bigint AS total_revenue
+FROM sales s
+LEFT JOIN employees e ON e.id = s.cashier_id
+WHERE s.status = 'paid'
+  AND s.occurred_at >= $1::timestamptz
+  AND s.occurred_at < $2::timestamptz
+GROUP BY s.cashier_id, e.name, e.email
+ORDER BY total_revenue DESC
+`
+
+type GetTodaySalesByCashierParams struct {
+	DayStart pgtype.Timestamptz
+	DayEnd   pgtype.Timestamptz
+}
+
+type GetTodaySalesByCashierRow struct {
+	CashierID        pgtype.UUID
+	CashierName      string
+	TransactionCount int64
+	TotalRevenue     int64
+}
+
+func (q *Queries) GetTodaySalesByCashier(ctx context.Context, arg GetTodaySalesByCashierParams) ([]GetTodaySalesByCashierRow, error) {
+	rows, err := q.db.Query(ctx, getTodaySalesByCashier, arg.DayStart, arg.DayEnd)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetTodaySalesByCashierRow
+	for rows.Next() {
+		var i GetTodaySalesByCashierRow
+		if err := rows.Scan(
+			&i.CashierID,
+			&i.CashierName,
+			&i.TransactionCount,
+			&i.TotalRevenue,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getTodaySalesTotals = `-- name: GetTodaySalesTotals :one
+SELECT
+    COALESCE(SUM(total), 0)::bigint AS total_revenue,
+    COALESCE(SUM(discount_amount), 0)::bigint AS total_discount,
+    COUNT(*)::bigint AS transaction_count
+FROM sales
+WHERE status = 'paid'
+  AND occurred_at >= $1::timestamptz
+  AND occurred_at < $2::timestamptz
+`
+
+type GetTodaySalesTotalsParams struct {
+	DayStart pgtype.Timestamptz
+	DayEnd   pgtype.Timestamptz
+}
+
+type GetTodaySalesTotalsRow struct {
+	TotalRevenue     int64
+	TotalDiscount    int64
+	TransactionCount int64
+}
+
+func (q *Queries) GetTodaySalesTotals(ctx context.Context, arg GetTodaySalesTotalsParams) (GetTodaySalesTotalsRow, error) {
+	row := q.db.QueryRow(ctx, getTodaySalesTotals, arg.DayStart, arg.DayEnd)
+	var i GetTodaySalesTotalsRow
+	err := row.Scan(&i.TotalRevenue, &i.TotalDiscount, &i.TransactionCount)
+	return i, err
+}
+
+const getTodayTopProducts = `-- name: GetTodayTopProducts :many
+SELECT
+    si.product_id,
+    si.name_snapshot AS product_name,
+    COALESCE(SUM(si.qty), 0)::bigint AS total_qty,
+    COALESCE(SUM(si.subtotal), 0)::bigint AS total_revenue
+FROM sale_items si
+JOIN sales s ON s.id = si.sale_id
+WHERE s.status = 'paid'
+  AND s.occurred_at >= $1::timestamptz
+  AND s.occurred_at < $2::timestamptz
+GROUP BY si.product_id, si.name_snapshot
+ORDER BY total_qty DESC, total_revenue DESC
+LIMIT 5
+`
+
+type GetTodayTopProductsParams struct {
+	DayStart pgtype.Timestamptz
+	DayEnd   pgtype.Timestamptz
+}
+
+type GetTodayTopProductsRow struct {
+	ProductID    uuid.UUID
+	ProductName  string
+	TotalQty     int64
+	TotalRevenue int64
+}
+
+func (q *Queries) GetTodayTopProducts(ctx context.Context, arg GetTodayTopProductsParams) ([]GetTodayTopProductsRow, error) {
+	rows, err := q.db.Query(ctx, getTodayTopProducts, arg.DayStart, arg.DayEnd)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetTodayTopProductsRow
+	for rows.Next() {
+		var i GetTodayTopProductsRow
+		if err := rows.Scan(
+			&i.ProductID,
+			&i.ProductName,
+			&i.TotalQty,
+			&i.TotalRevenue,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const insertPayment = `-- name: InsertPayment :exec
-INSERT INTO payments (sale_id, amount, cash_received, change_amount)
-VALUES ($1, $2, $3, $4)
+INSERT INTO payments (sale_id, method, amount, cash_received, change_amount, payment_reference)
+VALUES ($1, $2, $3, $4, $5, $6)
 `
 
 type InsertPaymentParams struct {
-	SaleID       uuid.UUID
-	Amount       int64
-	CashReceived int64
-	ChangeAmount int64
+	SaleID           uuid.UUID
+	Method           string
+	Amount           int64
+	CashReceived     int64
+	ChangeAmount     int64
+	PaymentReference pgtype.Text
 }
 
 func (q *Queries) InsertPayment(ctx context.Context, arg InsertPaymentParams) error {
 	_, err := q.db.Exec(ctx, insertPayment,
 		arg.SaleID,
+		arg.Method,
 		arg.Amount,
 		arg.CashReceived,
 		arg.ChangeAmount,
+		arg.PaymentReference,
+	)
+	return err
+}
+
+const insertPaymentWithStatus = `-- name: InsertPaymentWithStatus :exec
+INSERT INTO payments (sale_id, method, amount, cash_received, change_amount, status, payment_reference)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+`
+
+type InsertPaymentWithStatusParams struct {
+	SaleID           uuid.UUID
+	Method           string
+	Amount           int64
+	CashReceived     int64
+	ChangeAmount     int64
+	Status           string
+	PaymentReference pgtype.Text
+}
+
+func (q *Queries) InsertPaymentWithStatus(ctx context.Context, arg InsertPaymentWithStatusParams) error {
+	_, err := q.db.Exec(ctx, insertPaymentWithStatus,
+		arg.SaleID,
+		arg.Method,
+		arg.Amount,
+		arg.CashReceived,
+		arg.ChangeAmount,
+		arg.Status,
+		arg.PaymentReference,
 	)
 	return err
 }
 
 const insertSale = `-- name: InsertSale :exec
-INSERT INTO sales (id, receipt_no, total) VALUES ($1, $2, $3)
+INSERT INTO sales (
+    id, receipt_no, total, cashier_id, payment_method,
+    subtotal_amount, discount_amount, discount_id, discount_name, coupon_code
+)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 `
 
 type InsertSaleParams struct {
-	ID        uuid.UUID
-	ReceiptNo string
-	Total     int64
+	ID             uuid.UUID
+	ReceiptNo      string
+	Total          int64
+	CashierID      pgtype.UUID
+	PaymentMethod  string
+	SubtotalAmount int64
+	DiscountAmount int64
+	DiscountID     pgtype.UUID
+	DiscountName   string
+	CouponCode     string
 }
 
 func (q *Queries) InsertSale(ctx context.Context, arg InsertSaleParams) error {
-	_, err := q.db.Exec(ctx, insertSale, arg.ID, arg.ReceiptNo, arg.Total)
+	_, err := q.db.Exec(ctx, insertSale,
+		arg.ID,
+		arg.ReceiptNo,
+		arg.Total,
+		arg.CashierID,
+		arg.PaymentMethod,
+		arg.SubtotalAmount,
+		arg.DiscountAmount,
+		arg.DiscountID,
+		arg.DiscountName,
+		arg.CouponCode,
+	)
 	return err
 }
 
@@ -119,4 +571,239 @@ func (q *Queries) InsertSaleItem(ctx context.Context, arg InsertSaleItemParams) 
 		arg.Subtotal,
 	)
 	return err
+}
+
+const insertSaleWithStatus = `-- name: InsertSaleWithStatus :exec
+INSERT INTO sales (
+    id, receipt_no, total, cashier_id, payment_method, status,
+    subtotal_amount, discount_amount, discount_id, discount_name, coupon_code
+)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+`
+
+type InsertSaleWithStatusParams struct {
+	ID             uuid.UUID
+	ReceiptNo      string
+	Total          int64
+	CashierID      pgtype.UUID
+	PaymentMethod  string
+	Status         string
+	SubtotalAmount int64
+	DiscountAmount int64
+	DiscountID     pgtype.UUID
+	DiscountName   string
+	CouponCode     string
+}
+
+func (q *Queries) InsertSaleWithStatus(ctx context.Context, arg InsertSaleWithStatusParams) error {
+	_, err := q.db.Exec(ctx, insertSaleWithStatus,
+		arg.ID,
+		arg.ReceiptNo,
+		arg.Total,
+		arg.CashierID,
+		arg.PaymentMethod,
+		arg.Status,
+		arg.SubtotalAmount,
+		arg.DiscountAmount,
+		arg.DiscountID,
+		arg.DiscountName,
+		arg.CouponCode,
+	)
+	return err
+}
+
+const listRecentSales = `-- name: ListRecentSales :many
+SELECT
+    s.id,
+    s.receipt_no,
+    s.total,
+    s.subtotal_amount,
+    s.discount_amount,
+    s.discount_name,
+    s.coupon_code,
+    s.payment_method,
+    s.created_at,
+    p.cash_received,
+    p.change_amount,
+    COALESCE(s.cashier_id, '00000000-0000-0000-0000-000000000000'::uuid) AS cashier_id,
+    COALESCE(NULLIF(btrim(e.name), ''), e.email, 'Kasir') AS cashier_name
+FROM sales s
+JOIN payments p ON p.sale_id = s.id
+LEFT JOIN employees e ON e.id = s.cashier_id
+WHERE s.status = 'paid'
+  AND s.created_at > $1::timestamptz
+ORDER BY s.created_at DESC
+LIMIT $2
+`
+
+type ListRecentSalesParams struct {
+	SinceTime pgtype.Timestamptz
+	MaxRows   int32
+}
+
+type ListRecentSalesRow struct {
+	ID             uuid.UUID
+	ReceiptNo      string
+	Total          int64
+	SubtotalAmount int64
+	DiscountAmount int64
+	DiscountName   string
+	CouponCode     string
+	PaymentMethod  string
+	CreatedAt      pgtype.Timestamptz
+	CashReceived   int64
+	ChangeAmount   int64
+	CashierID      pgtype.UUID
+	CashierName    string
+}
+
+func (q *Queries) ListRecentSales(ctx context.Context, arg ListRecentSalesParams) ([]ListRecentSalesRow, error) {
+	rows, err := q.db.Query(ctx, listRecentSales, arg.SinceTime, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRecentSalesRow
+	for rows.Next() {
+		var i ListRecentSalesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ReceiptNo,
+			&i.Total,
+			&i.SubtotalAmount,
+			&i.DiscountAmount,
+			&i.DiscountName,
+			&i.CouponCode,
+			&i.PaymentMethod,
+			&i.CreatedAt,
+			&i.CashReceived,
+			&i.ChangeAmount,
+			&i.CashierID,
+			&i.CashierName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSaleItemsBySaleIDs = `-- name: ListSaleItemsBySaleIDs :many
+SELECT sale_id, product_id, name_snapshot, price_snapshot, qty, subtotal
+FROM sale_items
+WHERE sale_id = ANY($1::uuid[])
+ORDER BY id ASC
+`
+
+type ListSaleItemsBySaleIDsRow struct {
+	SaleID        uuid.UUID
+	ProductID     uuid.UUID
+	NameSnapshot  string
+	PriceSnapshot int64
+	Qty           int64
+	Subtotal      int64
+}
+
+func (q *Queries) ListSaleItemsBySaleIDs(ctx context.Context, saleIds []uuid.UUID) ([]ListSaleItemsBySaleIDsRow, error) {
+	rows, err := q.db.Query(ctx, listSaleItemsBySaleIDs, saleIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSaleItemsBySaleIDsRow
+	for rows.Next() {
+		var i ListSaleItemsBySaleIDsRow
+		if err := rows.Scan(
+			&i.SaleID,
+			&i.ProductID,
+			&i.NameSnapshot,
+			&i.PriceSnapshot,
+			&i.Qty,
+			&i.Subtotal,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const updateStockFeatureSetting = `-- name: UpdateStockFeatureSetting :one
+INSERT INTO store_settings (id, stock_feature_enabled, updated_at)
+VALUES (1, $1, now())
+ON CONFLICT (id) DO UPDATE
+SET stock_feature_enabled = EXCLUDED.stock_feature_enabled,
+    updated_at = now()
+RETURNING stock_feature_enabled
+`
+
+func (q *Queries) UpdateStockFeatureSetting(ctx context.Context, stockFeatureEnabled bool) (bool, error) {
+	row := q.db.QueryRow(ctx, updateStockFeatureSetting, stockFeatureEnabled)
+	var stock_feature_enabled bool
+	err := row.Scan(&stock_feature_enabled)
+	return stock_feature_enabled, err
+}
+
+const updateStoreQrisPayload = `-- name: UpdateStoreQrisPayload :one
+UPDATE store_settings
+SET qris_static_payload = $1,
+    updated_at = now()
+WHERE id = 1
+RETURNING qris_static_payload
+`
+
+func (q *Queries) UpdateStoreQrisPayload(ctx context.Context, qrisStaticPayload string) (string, error) {
+	row := q.db.QueryRow(ctx, updateStoreQrisPayload, qrisStaticPayload)
+	var qris_static_payload string
+	err := row.Scan(&qris_static_payload)
+	return qris_static_payload, err
+}
+
+const updateStoreReceiptSettings = `-- name: UpdateStoreReceiptSettings :one
+INSERT INTO store_settings (id, store_name, address, phone, footer_text, updated_at)
+VALUES (1, $1, $2, $3, $4, now())
+ON CONFLICT (id) DO UPDATE
+SET store_name = EXCLUDED.store_name,
+    address = EXCLUDED.address,
+    phone = EXCLUDED.phone,
+    footer_text = EXCLUDED.footer_text,
+    updated_at = now()
+RETURNING store_name, address, phone, footer_text
+`
+
+type UpdateStoreReceiptSettingsParams struct {
+	StoreName  string
+	Address    string
+	Phone      string
+	FooterText string
+}
+
+type UpdateStoreReceiptSettingsRow struct {
+	StoreName  string
+	Address    string
+	Phone      string
+	FooterText string
+}
+
+func (q *Queries) UpdateStoreReceiptSettings(ctx context.Context, arg UpdateStoreReceiptSettingsParams) (UpdateStoreReceiptSettingsRow, error) {
+	row := q.db.QueryRow(ctx, updateStoreReceiptSettings,
+		arg.StoreName,
+		arg.Address,
+		arg.Phone,
+		arg.FooterText,
+	)
+	var i UpdateStoreReceiptSettingsRow
+	err := row.Scan(
+		&i.StoreName,
+		&i.Address,
+		&i.Phone,
+		&i.FooterText,
+	)
+	return i, err
 }

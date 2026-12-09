@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 
 	"github.com/google/uuid"
+
+	"github.com/syahridho/pos/internal/auth"
 )
 
 // MaxImageSize adalah batas ukuran gambar yang diterima (2 MB).
@@ -36,6 +38,10 @@ func NewHandler(dir string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			writeError(w, http.StatusMethodNotAllowed, "Hanya metode POST yang didukung.")
+			return
+		}
+		if err := auth.RequireOwner(r.Context()); err != nil {
+			writeError(w, http.StatusForbidden, "Akses ditolak. Hanya pemilik yang dapat mengunggah gambar.")
 			return
 		}
 

@@ -9,33 +9,136 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AuditLog struct {
+	ID         uuid.UUID
+	StoreID    int32
+	ActorID    uuid.UUID
+	ActorRole  string
+	Action     string
+	EntityType string
+	EntityID   uuid.UUID
+	BeforeData []byte
+	AfterData  []byte
+	Ip         string
+	UserAgent  string
+	CreatedAt  pgtype.Timestamptz
+}
+
+type Discount struct {
+	ID                uuid.UUID
+	Name              string
+	Description       string
+	IsActive          bool
+	Type              string
+	Value             int64
+	MaxDiscountAmount pgtype.Int8
+	MinPurchaseAmount pgtype.Int8
+	Scope             string
+	Trigger           string
+	CouponCode        pgtype.Text
+	UsageLimit        pgtype.Int4
+	UsedCount         int32
+	StartsAt          pgtype.Timestamptz
+	EndsAt            pgtype.Timestamptz
+	DaysOfWeek        int16
+	TimeStart         string
+	TimeEnd           string
+	CreatedBy         pgtype.UUID
+	CreatedAt         pgtype.Timestamptz
+	UpdatedAt         pgtype.Timestamptz
+	DeletedAt         pgtype.Timestamptz
+	ShowInPos         bool
+}
+
+type DiscountCategory struct {
+	DiscountID uuid.UUID
+	CategoryID uuid.UUID
+}
+
+type DiscountProduct struct {
+	DiscountID uuid.UUID
+	ProductID  uuid.UUID
+}
+
+type Employee struct {
+	ID        uuid.UUID
+	Name      string
+	Email     string
+	Phone     string
+	Role      string
+	IsActive  bool
+	CreatedAt pgtype.Timestamptz
+	Status    string
+	AvatarUrl string
+	InvitedBy pgtype.UUID
+	DeletedAt pgtype.Timestamptz
+}
+
 type Payment struct {
-	ID           uuid.UUID
-	SaleID       uuid.UUID
-	Method       string
-	Amount       int64
-	CashReceived int64
-	ChangeAmount int64
-	Status       string
-	PaidAt       pgtype.Timestamptz
+	ID               uuid.UUID
+	SaleID           uuid.UUID
+	Method           string
+	Amount           int64
+	CashReceived     int64
+	ChangeAmount     int64
+	Status           string
+	PaidAt           pgtype.Timestamptz
+	PaymentReference pgtype.Text
 }
 
 type Product struct {
+	ID                uuid.UUID
+	Name              string
+	Price             int64
+	IsActive          bool
+	CreatedAt         pgtype.Timestamptz
+	UpdatedAt         pgtype.Timestamptz
+	ImageUrl          string
+	CategoryID        pgtype.UUID
+	TrackStock        bool
+	StockQuantity     int32
+	LowStockThreshold int32
+	ArchivedAt        pgtype.Timestamptz
+	ArchivedBy        pgtype.UUID
+	UpdatedBy         pgtype.UUID
+}
+
+type ProductCategory struct {
 	ID        uuid.UUID
 	Name      string
-	Price     int64
-	IsActive  bool
+	SortOrder int32
 	CreatedAt pgtype.Timestamptz
-	UpdatedAt pgtype.Timestamptz
-	ImageUrl  string
 }
 
 type Sale struct {
-	ID        uuid.UUID
-	ReceiptNo string
-	Total     int64
-	Status    string
-	CreatedAt pgtype.Timestamptz
+	ID              uuid.UUID
+	ReceiptNo       string
+	Total           int64
+	Status          string
+	CreatedAt       pgtype.Timestamptz
+	CashierID       pgtype.UUID
+	PaymentMethod   string
+	SubtotalAmount  int64
+	DiscountAmount  int64
+	DiscountID      pgtype.UUID
+	DiscountName    string
+	CouponCode      string
+	VoidedAt        pgtype.Timestamptz
+	VoidedBy        pgtype.UUID
+	AuthorizedBy    pgtype.UUID
+	VoidReasonCode  string
+	VoidNote        string
+	RefundAmount    int64
+	RefundMethod    string
+	ClientSaleID    pgtype.UUID
+	DeviceID        string
+	ClientReceiptNo string
+	OccurredAt      pgtype.Timestamptz
+	Source          string
+	NeedsReview     bool
+	ReviewReason    string
+	ReviewedBy      pgtype.UUID
+	ReviewedAt      pgtype.Timestamptz
 }
 
 type SaleItem struct {
@@ -46,4 +149,39 @@ type SaleItem struct {
 	PriceSnapshot int64
 	Qty           int64
 	Subtotal      int64
+}
+
+type Session struct {
+	ID         uuid.UUID
+	TokenHash  string
+	EmployeeID uuid.UUID
+	CreatedAt  pgtype.Timestamptz
+	ExpiresAt  pgtype.Timestamptz
+	LastSeenAt pgtype.Timestamptz
+}
+
+type StockMovement struct {
+	ID            uuid.UUID
+	ProductID     uuid.UUID
+	Type          string
+	QuantityDelta int32
+	QuantityAfter int32
+	Note          string
+	ReferenceID   pgtype.UUID
+	CreatedBy     pgtype.UUID
+	CreatedAt     pgtype.Timestamptz
+}
+
+type StoreSetting struct {
+	ID                        int32
+	StoreName                 string
+	Address                   string
+	Phone                     string
+	FooterText                string
+	UpdatedAt                 pgtype.Timestamptz
+	QrisStaticPayload         string
+	StockFeatureEnabled       bool
+	VoidPinHash               pgtype.Text
+	EmployeeVoidWindowMinutes int32
+	CategoriesSeeded          bool
 }

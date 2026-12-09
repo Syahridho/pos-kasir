@@ -21,6 +21,52 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type PaymentMethod int32
+
+const (
+	PaymentMethod_CASH PaymentMethod = 0
+	PaymentMethod_QRIS PaymentMethod = 1
+)
+
+// Enum value maps for PaymentMethod.
+var (
+	PaymentMethod_name = map[int32]string{
+		0: "CASH",
+		1: "QRIS",
+	}
+	PaymentMethod_value = map[string]int32{
+		"CASH": 0,
+		"QRIS": 1,
+	}
+)
+
+func (x PaymentMethod) Enum() *PaymentMethod {
+	p := new(PaymentMethod)
+	*p = x
+	return p
+}
+
+func (x PaymentMethod) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (PaymentMethod) Descriptor() protoreflect.EnumDescriptor {
+	return file_pos_v1_sale_proto_enumTypes[0].Descriptor()
+}
+
+func (PaymentMethod) Type() protoreflect.EnumType {
+	return &file_pos_v1_sale_proto_enumTypes[0]
+}
+
+func (x PaymentMethod) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use PaymentMethod.Descriptor instead.
+func (PaymentMethod) EnumDescriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{0}
+}
+
 type SaleItemInput struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ProductId     string                 `protobuf:"bytes,1,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
@@ -74,13 +120,16 @@ func (x *SaleItemInput) GetQty() int64 {
 }
 
 type CreateSaleRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"` // UUID dari klien (kunci idempotensi)
-	ReceiptNo     string                 `protobuf:"bytes,2,opt,name=receipt_no,json=receiptNo,proto3" json:"receipt_no,omitempty"`
-	Items         []*SaleItemInput       `protobuf:"bytes,3,rep,name=items,proto3" json:"items,omitempty"`
-	CashReceived  int64                  `protobuf:"varint,4,opt,name=cash_received,json=cashReceived,proto3" json:"cash_received,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Id                 string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"` // UUID dari klien (kunci idempotensi)
+	ReceiptNo          string                 `protobuf:"bytes,2,opt,name=receipt_no,json=receiptNo,proto3" json:"receipt_no,omitempty"`
+	Items              []*SaleItemInput       `protobuf:"bytes,3,rep,name=items,proto3" json:"items,omitempty"`
+	CashReceived       int64                  `protobuf:"varint,4,opt,name=cash_received,json=cashReceived,proto3" json:"cash_received,omitempty"`
+	PaymentMethod      PaymentMethod          `protobuf:"varint,5,opt,name=payment_method,json=paymentMethod,proto3,enum=pos.v1.PaymentMethod" json:"payment_method,omitempty"`
+	CouponCode         string                 `protobuf:"bytes,6,opt,name=coupon_code,json=couponCode,proto3" json:"coupon_code,omitempty"`
+	SelectedDiscountId string                 `protobuf:"bytes,7,opt,name=selected_discount_id,json=selectedDiscountId,proto3" json:"selected_discount_id,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *CreateSaleRequest) Reset() {
@@ -141,16 +190,44 @@ func (x *CreateSaleRequest) GetCashReceived() int64 {
 	return 0
 }
 
+func (x *CreateSaleRequest) GetPaymentMethod() PaymentMethod {
+	if x != nil {
+		return x.PaymentMethod
+	}
+	return PaymentMethod_CASH
+}
+
+func (x *CreateSaleRequest) GetCouponCode() string {
+	if x != nil {
+		return x.CouponCode
+	}
+	return ""
+}
+
+func (x *CreateSaleRequest) GetSelectedDiscountId() string {
+	if x != nil {
+		return x.SelectedDiscountId
+	}
+	return ""
+}
+
 type CreateSaleResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	ReceiptNo     string                 `protobuf:"bytes,2,opt,name=receipt_no,json=receiptNo,proto3" json:"receipt_no,omitempty"`
-	Total         int64                  `protobuf:"varint,3,opt,name=total,proto3" json:"total,omitempty"`
-	CashReceived  int64                  `protobuf:"varint,4,opt,name=cash_received,json=cashReceived,proto3" json:"cash_received,omitempty"`
-	Change        int64                  `protobuf:"varint,5,opt,name=change,proto3" json:"change,omitempty"`
-	Duplicate     bool                   `protobuf:"varint,6,opt,name=duplicate,proto3" json:"duplicate,omitempty"` // true jika transaksi ini sudah pernah masuk
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ReceiptNo      string                 `protobuf:"bytes,2,opt,name=receipt_no,json=receiptNo,proto3" json:"receipt_no,omitempty"`
+	Total          int64                  `protobuf:"varint,3,opt,name=total,proto3" json:"total,omitempty"`
+	CashReceived   int64                  `protobuf:"varint,4,opt,name=cash_received,json=cashReceived,proto3" json:"cash_received,omitempty"`
+	Change         int64                  `protobuf:"varint,5,opt,name=change,proto3" json:"change,omitempty"`
+	Duplicate      bool                   `protobuf:"varint,6,opt,name=duplicate,proto3" json:"duplicate,omitempty"`                 // true jika transaksi ini sudah pernah masuk
+	CashierId      string                 `protobuf:"bytes,7,opt,name=cashier_id,json=cashierId,proto3" json:"cashier_id,omitempty"` // diisi server dari sesi
+	CashierName    string                 `protobuf:"bytes,8,opt,name=cashier_name,json=cashierName,proto3" json:"cashier_name,omitempty"`
+	PaymentMethod  PaymentMethod          `protobuf:"varint,9,opt,name=payment_method,json=paymentMethod,proto3,enum=pos.v1.PaymentMethod" json:"payment_method,omitempty"`
+	Subtotal       int64                  `protobuf:"varint,10,opt,name=subtotal,proto3" json:"subtotal,omitempty"`
+	DiscountAmount int64                  `protobuf:"varint,11,opt,name=discount_amount,json=discountAmount,proto3" json:"discount_amount,omitempty"`
+	DiscountName   string                 `protobuf:"bytes,12,opt,name=discount_name,json=discountName,proto3" json:"discount_name,omitempty"`
+	CouponCode     string                 `protobuf:"bytes,13,opt,name=coupon_code,json=couponCode,proto3" json:"coupon_code,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *CreateSaleResponse) Reset() {
@@ -225,6 +302,2287 @@ func (x *CreateSaleResponse) GetDuplicate() bool {
 	return false
 }
 
+func (x *CreateSaleResponse) GetCashierId() string {
+	if x != nil {
+		return x.CashierId
+	}
+	return ""
+}
+
+func (x *CreateSaleResponse) GetCashierName() string {
+	if x != nil {
+		return x.CashierName
+	}
+	return ""
+}
+
+func (x *CreateSaleResponse) GetPaymentMethod() PaymentMethod {
+	if x != nil {
+		return x.PaymentMethod
+	}
+	return PaymentMethod_CASH
+}
+
+func (x *CreateSaleResponse) GetSubtotal() int64 {
+	if x != nil {
+		return x.Subtotal
+	}
+	return 0
+}
+
+func (x *CreateSaleResponse) GetDiscountAmount() int64 {
+	if x != nil {
+		return x.DiscountAmount
+	}
+	return 0
+}
+
+func (x *CreateSaleResponse) GetDiscountName() string {
+	if x != nil {
+		return x.DiscountName
+	}
+	return ""
+}
+
+func (x *CreateSaleResponse) GetCouponCode() string {
+	if x != nil {
+		return x.CouponCode
+	}
+	return ""
+}
+
+type StoreReceiptSettings struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	StoreName     string                 `protobuf:"bytes,1,opt,name=store_name,json=storeName,proto3" json:"store_name,omitempty"`
+	Address       string                 `protobuf:"bytes,2,opt,name=address,proto3" json:"address,omitempty"`
+	Phone         string                 `protobuf:"bytes,3,opt,name=phone,proto3" json:"phone,omitempty"`
+	FooterText    string                 `protobuf:"bytes,4,opt,name=footer_text,json=footerText,proto3" json:"footer_text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StoreReceiptSettings) Reset() {
+	*x = StoreReceiptSettings{}
+	mi := &file_pos_v1_sale_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StoreReceiptSettings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StoreReceiptSettings) ProtoMessage() {}
+
+func (x *StoreReceiptSettings) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StoreReceiptSettings.ProtoReflect.Descriptor instead.
+func (*StoreReceiptSettings) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *StoreReceiptSettings) GetStoreName() string {
+	if x != nil {
+		return x.StoreName
+	}
+	return ""
+}
+
+func (x *StoreReceiptSettings) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *StoreReceiptSettings) GetPhone() string {
+	if x != nil {
+		return x.Phone
+	}
+	return ""
+}
+
+func (x *StoreReceiptSettings) GetFooterText() string {
+	if x != nil {
+		return x.FooterText
+	}
+	return ""
+}
+
+type ReceiptItem struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Price         int64                  `protobuf:"varint,2,opt,name=price,proto3" json:"price,omitempty"`
+	Qty           int64                  `protobuf:"varint,3,opt,name=qty,proto3" json:"qty,omitempty"`
+	Subtotal      int64                  `protobuf:"varint,4,opt,name=subtotal,proto3" json:"subtotal,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReceiptItem) Reset() {
+	*x = ReceiptItem{}
+	mi := &file_pos_v1_sale_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReceiptItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReceiptItem) ProtoMessage() {}
+
+func (x *ReceiptItem) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReceiptItem.ProtoReflect.Descriptor instead.
+func (*ReceiptItem) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ReceiptItem) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ReceiptItem) GetPrice() int64 {
+	if x != nil {
+		return x.Price
+	}
+	return 0
+}
+
+func (x *ReceiptItem) GetQty() int64 {
+	if x != nil {
+		return x.Qty
+	}
+	return 0
+}
+
+func (x *ReceiptItem) GetSubtotal() int64 {
+	if x != nil {
+		return x.Subtotal
+	}
+	return 0
+}
+
+type Receipt struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	TransactionId   string                 `protobuf:"bytes,1,opt,name=transaction_id,json=transactionId,proto3" json:"transaction_id,omitempty"`
+	ReceiptNo       string                 `protobuf:"bytes,2,opt,name=receipt_no,json=receiptNo,proto3" json:"receipt_no,omitempty"`
+	CreatedAt       string                 `protobuf:"bytes,3,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"` // RFC3339
+	CashierName     string                 `protobuf:"bytes,4,opt,name=cashier_name,json=cashierName,proto3" json:"cashier_name,omitempty"`
+	PaymentMethod   PaymentMethod          `protobuf:"varint,5,opt,name=payment_method,json=paymentMethod,proto3,enum=pos.v1.PaymentMethod" json:"payment_method,omitempty"`
+	Items           []*ReceiptItem         `protobuf:"bytes,6,rep,name=items,proto3" json:"items,omitempty"`
+	Total           int64                  `protobuf:"varint,7,opt,name=total,proto3" json:"total,omitempty"`
+	CashReceived    int64                  `protobuf:"varint,8,opt,name=cash_received,json=cashReceived,proto3" json:"cash_received,omitempty"`
+	Change          int64                  `protobuf:"varint,9,opt,name=change,proto3" json:"change,omitempty"`
+	Store           *StoreReceiptSettings  `protobuf:"bytes,10,opt,name=store,proto3" json:"store,omitempty"`
+	Subtotal        int64                  `protobuf:"varint,11,opt,name=subtotal,proto3" json:"subtotal,omitempty"`
+	DiscountAmount  int64                  `protobuf:"varint,12,opt,name=discount_amount,json=discountAmount,proto3" json:"discount_amount,omitempty"`
+	DiscountName    string                 `protobuf:"bytes,13,opt,name=discount_name,json=discountName,proto3" json:"discount_name,omitempty"`
+	CouponCode      string                 `protobuf:"bytes,14,opt,name=coupon_code,json=couponCode,proto3" json:"coupon_code,omitempty"`
+	Status          string                 `protobuf:"bytes,15,opt,name=status,proto3" json:"status,omitempty"`
+	VoidedAt        string                 `protobuf:"bytes,16,opt,name=voided_at,json=voidedAt,proto3" json:"voided_at,omitempty"`
+	VoidedByName    string                 `protobuf:"bytes,17,opt,name=voided_by_name,json=voidedByName,proto3" json:"voided_by_name,omitempty"`
+	VoidReasonCode  string                 `protobuf:"bytes,18,opt,name=void_reason_code,json=voidReasonCode,proto3" json:"void_reason_code,omitempty"`
+	VoidNote        string                 `protobuf:"bytes,19,opt,name=void_note,json=voidNote,proto3" json:"void_note,omitempty"`
+	RefundAmount    int64                  `protobuf:"varint,20,opt,name=refund_amount,json=refundAmount,proto3" json:"refund_amount,omitempty"`
+	RefundMethod    string                 `protobuf:"bytes,21,opt,name=refund_method,json=refundMethod,proto3" json:"refund_method,omitempty"`
+	Source          string                 `protobuf:"bytes,22,opt,name=source,proto3" json:"source,omitempty"`
+	NeedsReview     bool                   `protobuf:"varint,23,opt,name=needs_review,json=needsReview,proto3" json:"needs_review,omitempty"`
+	ReviewReason    string                 `protobuf:"bytes,24,opt,name=review_reason,json=reviewReason,proto3" json:"review_reason,omitempty"`
+	ClientReceiptNo string                 `protobuf:"bytes,25,opt,name=client_receipt_no,json=clientReceiptNo,proto3" json:"client_receipt_no,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *Receipt) Reset() {
+	*x = Receipt{}
+	mi := &file_pos_v1_sale_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Receipt) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Receipt) ProtoMessage() {}
+
+func (x *Receipt) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Receipt.ProtoReflect.Descriptor instead.
+func (*Receipt) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *Receipt) GetTransactionId() string {
+	if x != nil {
+		return x.TransactionId
+	}
+	return ""
+}
+
+func (x *Receipt) GetReceiptNo() string {
+	if x != nil {
+		return x.ReceiptNo
+	}
+	return ""
+}
+
+func (x *Receipt) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+func (x *Receipt) GetCashierName() string {
+	if x != nil {
+		return x.CashierName
+	}
+	return ""
+}
+
+func (x *Receipt) GetPaymentMethod() PaymentMethod {
+	if x != nil {
+		return x.PaymentMethod
+	}
+	return PaymentMethod_CASH
+}
+
+func (x *Receipt) GetItems() []*ReceiptItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *Receipt) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *Receipt) GetCashReceived() int64 {
+	if x != nil {
+		return x.CashReceived
+	}
+	return 0
+}
+
+func (x *Receipt) GetChange() int64 {
+	if x != nil {
+		return x.Change
+	}
+	return 0
+}
+
+func (x *Receipt) GetStore() *StoreReceiptSettings {
+	if x != nil {
+		return x.Store
+	}
+	return nil
+}
+
+func (x *Receipt) GetSubtotal() int64 {
+	if x != nil {
+		return x.Subtotal
+	}
+	return 0
+}
+
+func (x *Receipt) GetDiscountAmount() int64 {
+	if x != nil {
+		return x.DiscountAmount
+	}
+	return 0
+}
+
+func (x *Receipt) GetDiscountName() string {
+	if x != nil {
+		return x.DiscountName
+	}
+	return ""
+}
+
+func (x *Receipt) GetCouponCode() string {
+	if x != nil {
+		return x.CouponCode
+	}
+	return ""
+}
+
+func (x *Receipt) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *Receipt) GetVoidedAt() string {
+	if x != nil {
+		return x.VoidedAt
+	}
+	return ""
+}
+
+func (x *Receipt) GetVoidedByName() string {
+	if x != nil {
+		return x.VoidedByName
+	}
+	return ""
+}
+
+func (x *Receipt) GetVoidReasonCode() string {
+	if x != nil {
+		return x.VoidReasonCode
+	}
+	return ""
+}
+
+func (x *Receipt) GetVoidNote() string {
+	if x != nil {
+		return x.VoidNote
+	}
+	return ""
+}
+
+func (x *Receipt) GetRefundAmount() int64 {
+	if x != nil {
+		return x.RefundAmount
+	}
+	return 0
+}
+
+func (x *Receipt) GetRefundMethod() string {
+	if x != nil {
+		return x.RefundMethod
+	}
+	return ""
+}
+
+func (x *Receipt) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *Receipt) GetNeedsReview() bool {
+	if x != nil {
+		return x.NeedsReview
+	}
+	return false
+}
+
+func (x *Receipt) GetReviewReason() string {
+	if x != nil {
+		return x.ReviewReason
+	}
+	return ""
+}
+
+func (x *Receipt) GetClientReceiptNo() string {
+	if x != nil {
+		return x.ClientReceiptNo
+	}
+	return ""
+}
+
+type GetReceiptRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TransactionId string                 `protobuf:"bytes,1,opt,name=transaction_id,json=transactionId,proto3" json:"transaction_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetReceiptRequest) Reset() {
+	*x = GetReceiptRequest{}
+	mi := &file_pos_v1_sale_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetReceiptRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetReceiptRequest) ProtoMessage() {}
+
+func (x *GetReceiptRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetReceiptRequest.ProtoReflect.Descriptor instead.
+func (*GetReceiptRequest) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *GetReceiptRequest) GetTransactionId() string {
+	if x != nil {
+		return x.TransactionId
+	}
+	return ""
+}
+
+type GetReceiptResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Receipt       *Receipt               `protobuf:"bytes,1,opt,name=receipt,proto3" json:"receipt,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetReceiptResponse) Reset() {
+	*x = GetReceiptResponse{}
+	mi := &file_pos_v1_sale_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetReceiptResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetReceiptResponse) ProtoMessage() {}
+
+func (x *GetReceiptResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetReceiptResponse.ProtoReflect.Descriptor instead.
+func (*GetReceiptResponse) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *GetReceiptResponse) GetReceipt() *Receipt {
+	if x != nil {
+		return x.Receipt
+	}
+	return nil
+}
+
+type GetStoreReceiptSettingsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetStoreReceiptSettingsRequest) Reset() {
+	*x = GetStoreReceiptSettingsRequest{}
+	mi := &file_pos_v1_sale_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetStoreReceiptSettingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetStoreReceiptSettingsRequest) ProtoMessage() {}
+
+func (x *GetStoreReceiptSettingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetStoreReceiptSettingsRequest.ProtoReflect.Descriptor instead.
+func (*GetStoreReceiptSettingsRequest) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{8}
+}
+
+type GetStoreReceiptSettingsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Settings      *StoreReceiptSettings  `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetStoreReceiptSettingsResponse) Reset() {
+	*x = GetStoreReceiptSettingsResponse{}
+	mi := &file_pos_v1_sale_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetStoreReceiptSettingsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetStoreReceiptSettingsResponse) ProtoMessage() {}
+
+func (x *GetStoreReceiptSettingsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetStoreReceiptSettingsResponse.ProtoReflect.Descriptor instead.
+func (*GetStoreReceiptSettingsResponse) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *GetStoreReceiptSettingsResponse) GetSettings() *StoreReceiptSettings {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+type UpdateStoreReceiptSettingsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Settings      *StoreReceiptSettings  `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateStoreReceiptSettingsRequest) Reset() {
+	*x = UpdateStoreReceiptSettingsRequest{}
+	mi := &file_pos_v1_sale_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateStoreReceiptSettingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateStoreReceiptSettingsRequest) ProtoMessage() {}
+
+func (x *UpdateStoreReceiptSettingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateStoreReceiptSettingsRequest.ProtoReflect.Descriptor instead.
+func (*UpdateStoreReceiptSettingsRequest) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *UpdateStoreReceiptSettingsRequest) GetSettings() *StoreReceiptSettings {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+type UpdateStoreReceiptSettingsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Settings      *StoreReceiptSettings  `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateStoreReceiptSettingsResponse) Reset() {
+	*x = UpdateStoreReceiptSettingsResponse{}
+	mi := &file_pos_v1_sale_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateStoreReceiptSettingsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateStoreReceiptSettingsResponse) ProtoMessage() {}
+
+func (x *UpdateStoreReceiptSettingsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateStoreReceiptSettingsResponse.ProtoReflect.Descriptor instead.
+func (*UpdateStoreReceiptSettingsResponse) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *UpdateStoreReceiptSettingsResponse) GetSettings() *StoreReceiptSettings {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+type QrisSettings struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Configured    bool                   `protobuf:"varint,1,opt,name=configured,proto3" json:"configured,omitempty"`
+	MerchantName  string                 `protobuf:"bytes,2,opt,name=merchant_name,json=merchantName,proto3" json:"merchant_name,omitempty"`
+	Nmid          string                 `protobuf:"bytes,3,opt,name=nmid,proto3" json:"nmid,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *QrisSettings) Reset() {
+	*x = QrisSettings{}
+	mi := &file_pos_v1_sale_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *QrisSettings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*QrisSettings) ProtoMessage() {}
+
+func (x *QrisSettings) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use QrisSettings.ProtoReflect.Descriptor instead.
+func (*QrisSettings) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *QrisSettings) GetConfigured() bool {
+	if x != nil {
+		return x.Configured
+	}
+	return false
+}
+
+func (x *QrisSettings) GetMerchantName() string {
+	if x != nil {
+		return x.MerchantName
+	}
+	return ""
+}
+
+func (x *QrisSettings) GetNmid() string {
+	if x != nil {
+		return x.Nmid
+	}
+	return ""
+}
+
+type GetQrisSettingsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetQrisSettingsRequest) Reset() {
+	*x = GetQrisSettingsRequest{}
+	mi := &file_pos_v1_sale_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetQrisSettingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetQrisSettingsRequest) ProtoMessage() {}
+
+func (x *GetQrisSettingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetQrisSettingsRequest.ProtoReflect.Descriptor instead.
+func (*GetQrisSettingsRequest) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{13}
+}
+
+type GetQrisSettingsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Settings      *QrisSettings          `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetQrisSettingsResponse) Reset() {
+	*x = GetQrisSettingsResponse{}
+	mi := &file_pos_v1_sale_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetQrisSettingsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetQrisSettingsResponse) ProtoMessage() {}
+
+func (x *GetQrisSettingsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetQrisSettingsResponse.ProtoReflect.Descriptor instead.
+func (*GetQrisSettingsResponse) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *GetQrisSettingsResponse) GetSettings() *QrisSettings {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+type UpdateQrisSettingsRequest struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	QrisStaticPayload string                 `protobuf:"bytes,1,opt,name=qris_static_payload,json=qrisStaticPayload,proto3" json:"qris_static_payload,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *UpdateQrisSettingsRequest) Reset() {
+	*x = UpdateQrisSettingsRequest{}
+	mi := &file_pos_v1_sale_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateQrisSettingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateQrisSettingsRequest) ProtoMessage() {}
+
+func (x *UpdateQrisSettingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateQrisSettingsRequest.ProtoReflect.Descriptor instead.
+func (*UpdateQrisSettingsRequest) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *UpdateQrisSettingsRequest) GetQrisStaticPayload() string {
+	if x != nil {
+		return x.QrisStaticPayload
+	}
+	return ""
+}
+
+type UpdateQrisSettingsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Settings      *QrisSettings          `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateQrisSettingsResponse) Reset() {
+	*x = UpdateQrisSettingsResponse{}
+	mi := &file_pos_v1_sale_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateQrisSettingsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateQrisSettingsResponse) ProtoMessage() {}
+
+func (x *UpdateQrisSettingsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateQrisSettingsResponse.ProtoReflect.Descriptor instead.
+func (*UpdateQrisSettingsResponse) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *UpdateQrisSettingsResponse) GetSettings() *QrisSettings {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+type CreateQrisPaymentRequest struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Id                 string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"` // UUID idempotensi
+	ReceiptNo          string                 `protobuf:"bytes,2,opt,name=receipt_no,json=receiptNo,proto3" json:"receipt_no,omitempty"`
+	Items              []*SaleItemInput       `protobuf:"bytes,3,rep,name=items,proto3" json:"items,omitempty"`
+	CouponCode         string                 `protobuf:"bytes,4,opt,name=coupon_code,json=couponCode,proto3" json:"coupon_code,omitempty"`
+	SelectedDiscountId string                 `protobuf:"bytes,5,opt,name=selected_discount_id,json=selectedDiscountId,proto3" json:"selected_discount_id,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *CreateQrisPaymentRequest) Reset() {
+	*x = CreateQrisPaymentRequest{}
+	mi := &file_pos_v1_sale_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateQrisPaymentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateQrisPaymentRequest) ProtoMessage() {}
+
+func (x *CreateQrisPaymentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateQrisPaymentRequest.ProtoReflect.Descriptor instead.
+func (*CreateQrisPaymentRequest) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *CreateQrisPaymentRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *CreateQrisPaymentRequest) GetReceiptNo() string {
+	if x != nil {
+		return x.ReceiptNo
+	}
+	return ""
+}
+
+func (x *CreateQrisPaymentRequest) GetItems() []*SaleItemInput {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *CreateQrisPaymentRequest) GetCouponCode() string {
+	if x != nil {
+		return x.CouponCode
+	}
+	return ""
+}
+
+func (x *CreateQrisPaymentRequest) GetSelectedDiscountId() string {
+	if x != nil {
+		return x.SelectedDiscountId
+	}
+	return ""
+}
+
+type CreateQrisPaymentResponse struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	TransactionId  string                 `protobuf:"bytes,1,opt,name=transaction_id,json=transactionId,proto3" json:"transaction_id,omitempty"`
+	ReceiptNo      string                 `protobuf:"bytes,2,opt,name=receipt_no,json=receiptNo,proto3" json:"receipt_no,omitempty"`
+	Total          int64                  `protobuf:"varint,3,opt,name=total,proto3" json:"total,omitempty"`
+	DynamicPayload string                 `protobuf:"bytes,4,opt,name=dynamic_payload,json=dynamicPayload,proto3" json:"dynamic_payload,omitempty"`
+	MerchantName   string                 `protobuf:"bytes,5,opt,name=merchant_name,json=merchantName,proto3" json:"merchant_name,omitempty"`
+	Subtotal       int64                  `protobuf:"varint,6,opt,name=subtotal,proto3" json:"subtotal,omitempty"`
+	DiscountAmount int64                  `protobuf:"varint,7,opt,name=discount_amount,json=discountAmount,proto3" json:"discount_amount,omitempty"`
+	DiscountName   string                 `protobuf:"bytes,8,opt,name=discount_name,json=discountName,proto3" json:"discount_name,omitempty"`
+	CouponCode     string                 `protobuf:"bytes,9,opt,name=coupon_code,json=couponCode,proto3" json:"coupon_code,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *CreateQrisPaymentResponse) Reset() {
+	*x = CreateQrisPaymentResponse{}
+	mi := &file_pos_v1_sale_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateQrisPaymentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateQrisPaymentResponse) ProtoMessage() {}
+
+func (x *CreateQrisPaymentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateQrisPaymentResponse.ProtoReflect.Descriptor instead.
+func (*CreateQrisPaymentResponse) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *CreateQrisPaymentResponse) GetTransactionId() string {
+	if x != nil {
+		return x.TransactionId
+	}
+	return ""
+}
+
+func (x *CreateQrisPaymentResponse) GetReceiptNo() string {
+	if x != nil {
+		return x.ReceiptNo
+	}
+	return ""
+}
+
+func (x *CreateQrisPaymentResponse) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *CreateQrisPaymentResponse) GetDynamicPayload() string {
+	if x != nil {
+		return x.DynamicPayload
+	}
+	return ""
+}
+
+func (x *CreateQrisPaymentResponse) GetMerchantName() string {
+	if x != nil {
+		return x.MerchantName
+	}
+	return ""
+}
+
+func (x *CreateQrisPaymentResponse) GetSubtotal() int64 {
+	if x != nil {
+		return x.Subtotal
+	}
+	return 0
+}
+
+func (x *CreateQrisPaymentResponse) GetDiscountAmount() int64 {
+	if x != nil {
+		return x.DiscountAmount
+	}
+	return 0
+}
+
+func (x *CreateQrisPaymentResponse) GetDiscountName() string {
+	if x != nil {
+		return x.DiscountName
+	}
+	return ""
+}
+
+func (x *CreateQrisPaymentResponse) GetCouponCode() string {
+	if x != nil {
+		return x.CouponCode
+	}
+	return ""
+}
+
+type ConfirmQrisPaymentRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TransactionId string                 `protobuf:"bytes,1,opt,name=transaction_id,json=transactionId,proto3" json:"transaction_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfirmQrisPaymentRequest) Reset() {
+	*x = ConfirmQrisPaymentRequest{}
+	mi := &file_pos_v1_sale_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfirmQrisPaymentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfirmQrisPaymentRequest) ProtoMessage() {}
+
+func (x *ConfirmQrisPaymentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfirmQrisPaymentRequest.ProtoReflect.Descriptor instead.
+func (*ConfirmQrisPaymentRequest) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ConfirmQrisPaymentRequest) GetTransactionId() string {
+	if x != nil {
+		return x.TransactionId
+	}
+	return ""
+}
+
+type GetStockFeatureSettingRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetStockFeatureSettingRequest) Reset() {
+	*x = GetStockFeatureSettingRequest{}
+	mi := &file_pos_v1_sale_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetStockFeatureSettingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetStockFeatureSettingRequest) ProtoMessage() {}
+
+func (x *GetStockFeatureSettingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetStockFeatureSettingRequest.ProtoReflect.Descriptor instead.
+func (*GetStockFeatureSettingRequest) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{20}
+}
+
+type GetStockFeatureSettingResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Enabled       bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetStockFeatureSettingResponse) Reset() {
+	*x = GetStockFeatureSettingResponse{}
+	mi := &file_pos_v1_sale_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetStockFeatureSettingResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetStockFeatureSettingResponse) ProtoMessage() {}
+
+func (x *GetStockFeatureSettingResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetStockFeatureSettingResponse.ProtoReflect.Descriptor instead.
+func (*GetStockFeatureSettingResponse) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *GetStockFeatureSettingResponse) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+type UpdateStockFeatureSettingRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Enabled       bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateStockFeatureSettingRequest) Reset() {
+	*x = UpdateStockFeatureSettingRequest{}
+	mi := &file_pos_v1_sale_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateStockFeatureSettingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateStockFeatureSettingRequest) ProtoMessage() {}
+
+func (x *UpdateStockFeatureSettingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateStockFeatureSettingRequest.ProtoReflect.Descriptor instead.
+func (*UpdateStockFeatureSettingRequest) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *UpdateStockFeatureSettingRequest) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+type UpdateStockFeatureSettingResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Enabled       bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateStockFeatureSettingResponse) Reset() {
+	*x = UpdateStockFeatureSettingResponse{}
+	mi := &file_pos_v1_sale_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateStockFeatureSettingResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateStockFeatureSettingResponse) ProtoMessage() {}
+
+func (x *UpdateStockFeatureSettingResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateStockFeatureSettingResponse.ProtoReflect.Descriptor instead.
+func (*UpdateStockFeatureSettingResponse) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *UpdateStockFeatureSettingResponse) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+type VoidSaleRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SaleId        string                 `protobuf:"bytes,1,opt,name=sale_id,json=saleId,proto3" json:"sale_id,omitempty"`
+	ReasonCode    string                 `protobuf:"bytes,2,opt,name=reason_code,json=reasonCode,proto3" json:"reason_code,omitempty"`
+	Note          string                 `protobuf:"bytes,3,opt,name=note,proto3" json:"note,omitempty"`
+	OwnerPin      string                 `protobuf:"bytes,4,opt,name=owner_pin,json=ownerPin,proto3" json:"owner_pin,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VoidSaleRequest) Reset() {
+	*x = VoidSaleRequest{}
+	mi := &file_pos_v1_sale_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoidSaleRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoidSaleRequest) ProtoMessage() {}
+
+func (x *VoidSaleRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoidSaleRequest.ProtoReflect.Descriptor instead.
+func (*VoidSaleRequest) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *VoidSaleRequest) GetSaleId() string {
+	if x != nil {
+		return x.SaleId
+	}
+	return ""
+}
+
+func (x *VoidSaleRequest) GetReasonCode() string {
+	if x != nil {
+		return x.ReasonCode
+	}
+	return ""
+}
+
+func (x *VoidSaleRequest) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+func (x *VoidSaleRequest) GetOwnerPin() string {
+	if x != nil {
+		return x.OwnerPin
+	}
+	return ""
+}
+
+type VoidedStockItem struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProductId     string                 `protobuf:"bytes,1,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
+	ProductName   string                 `protobuf:"bytes,2,opt,name=product_name,json=productName,proto3" json:"product_name,omitempty"`
+	RestoredQty   int32                  `protobuf:"varint,3,opt,name=restored_qty,json=restoredQty,proto3" json:"restored_qty,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VoidedStockItem) Reset() {
+	*x = VoidedStockItem{}
+	mi := &file_pos_v1_sale_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoidedStockItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoidedStockItem) ProtoMessage() {}
+
+func (x *VoidedStockItem) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoidedStockItem.ProtoReflect.Descriptor instead.
+func (*VoidedStockItem) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *VoidedStockItem) GetProductId() string {
+	if x != nil {
+		return x.ProductId
+	}
+	return ""
+}
+
+func (x *VoidedStockItem) GetProductName() string {
+	if x != nil {
+		return x.ProductName
+	}
+	return ""
+}
+
+func (x *VoidedStockItem) GetRestoredQty() int32 {
+	if x != nil {
+		return x.RestoredQty
+	}
+	return 0
+}
+
+type VoidSaleResponse struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	SaleId         string                 `protobuf:"bytes,1,opt,name=sale_id,json=saleId,proto3" json:"sale_id,omitempty"`
+	ReceiptNo      string                 `protobuf:"bytes,2,opt,name=receipt_no,json=receiptNo,proto3" json:"receipt_no,omitempty"`
+	Status         string                 `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
+	VoidedAt       string                 `protobuf:"bytes,4,opt,name=voided_at,json=voidedAt,proto3" json:"voided_at,omitempty"`
+	RestoredItems  []*VoidedStockItem     `protobuf:"bytes,5,rep,name=restored_items,json=restoredItems,proto3" json:"restored_items,omitempty"`
+	CouponRestored bool                   `protobuf:"varint,6,opt,name=coupon_restored,json=couponRestored,proto3" json:"coupon_restored,omitempty"`
+	RefundAmount   int64                  `protobuf:"varint,7,opt,name=refund_amount,json=refundAmount,proto3" json:"refund_amount,omitempty"`
+	RefundMethod   string                 `protobuf:"bytes,8,opt,name=refund_method,json=refundMethod,proto3" json:"refund_method,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *VoidSaleResponse) Reset() {
+	*x = VoidSaleResponse{}
+	mi := &file_pos_v1_sale_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoidSaleResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoidSaleResponse) ProtoMessage() {}
+
+func (x *VoidSaleResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoidSaleResponse.ProtoReflect.Descriptor instead.
+func (*VoidSaleResponse) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *VoidSaleResponse) GetSaleId() string {
+	if x != nil {
+		return x.SaleId
+	}
+	return ""
+}
+
+func (x *VoidSaleResponse) GetReceiptNo() string {
+	if x != nil {
+		return x.ReceiptNo
+	}
+	return ""
+}
+
+func (x *VoidSaleResponse) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *VoidSaleResponse) GetVoidedAt() string {
+	if x != nil {
+		return x.VoidedAt
+	}
+	return ""
+}
+
+func (x *VoidSaleResponse) GetRestoredItems() []*VoidedStockItem {
+	if x != nil {
+		return x.RestoredItems
+	}
+	return nil
+}
+
+func (x *VoidSaleResponse) GetCouponRestored() bool {
+	if x != nil {
+		return x.CouponRestored
+	}
+	return false
+}
+
+func (x *VoidSaleResponse) GetRefundAmount() int64 {
+	if x != nil {
+		return x.RefundAmount
+	}
+	return 0
+}
+
+func (x *VoidSaleResponse) GetRefundMethod() string {
+	if x != nil {
+		return x.RefundMethod
+	}
+	return ""
+}
+
+type VoidSettings struct {
+	state                     protoimpl.MessageState `protogen:"open.v1"`
+	HasPin                    bool                   `protobuf:"varint,1,opt,name=has_pin,json=hasPin,proto3" json:"has_pin,omitempty"`
+	EmployeeVoidWindowMinutes int32                  `protobuf:"varint,2,opt,name=employee_void_window_minutes,json=employeeVoidWindowMinutes,proto3" json:"employee_void_window_minutes,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
+}
+
+func (x *VoidSettings) Reset() {
+	*x = VoidSettings{}
+	mi := &file_pos_v1_sale_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoidSettings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoidSettings) ProtoMessage() {}
+
+func (x *VoidSettings) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoidSettings.ProtoReflect.Descriptor instead.
+func (*VoidSettings) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *VoidSettings) GetHasPin() bool {
+	if x != nil {
+		return x.HasPin
+	}
+	return false
+}
+
+func (x *VoidSettings) GetEmployeeVoidWindowMinutes() int32 {
+	if x != nil {
+		return x.EmployeeVoidWindowMinutes
+	}
+	return 0
+}
+
+type GetVoidSettingsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetVoidSettingsRequest) Reset() {
+	*x = GetVoidSettingsRequest{}
+	mi := &file_pos_v1_sale_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetVoidSettingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetVoidSettingsRequest) ProtoMessage() {}
+
+func (x *GetVoidSettingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetVoidSettingsRequest.ProtoReflect.Descriptor instead.
+func (*GetVoidSettingsRequest) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{28}
+}
+
+type GetVoidSettingsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Settings      *VoidSettings          `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetVoidSettingsResponse) Reset() {
+	*x = GetVoidSettingsResponse{}
+	mi := &file_pos_v1_sale_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetVoidSettingsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetVoidSettingsResponse) ProtoMessage() {}
+
+func (x *GetVoidSettingsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetVoidSettingsResponse.ProtoReflect.Descriptor instead.
+func (*GetVoidSettingsResponse) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *GetVoidSettingsResponse) GetSettings() *VoidSettings {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+type SetVoidPinRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	NewPin        string                 `protobuf:"bytes,1,opt,name=new_pin,json=newPin,proto3" json:"new_pin,omitempty"`
+	CurrentPin    string                 `protobuf:"bytes,2,opt,name=current_pin,json=currentPin,proto3" json:"current_pin,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetVoidPinRequest) Reset() {
+	*x = SetVoidPinRequest{}
+	mi := &file_pos_v1_sale_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetVoidPinRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetVoidPinRequest) ProtoMessage() {}
+
+func (x *SetVoidPinRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetVoidPinRequest.ProtoReflect.Descriptor instead.
+func (*SetVoidPinRequest) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *SetVoidPinRequest) GetNewPin() string {
+	if x != nil {
+		return x.NewPin
+	}
+	return ""
+}
+
+func (x *SetVoidPinRequest) GetCurrentPin() string {
+	if x != nil {
+		return x.CurrentPin
+	}
+	return ""
+}
+
+type SetVoidPinResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	HasPin        bool                   `protobuf:"varint,1,opt,name=has_pin,json=hasPin,proto3" json:"has_pin,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetVoidPinResponse) Reset() {
+	*x = SetVoidPinResponse{}
+	mi := &file_pos_v1_sale_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetVoidPinResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetVoidPinResponse) ProtoMessage() {}
+
+func (x *SetVoidPinResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetVoidPinResponse.ProtoReflect.Descriptor instead.
+func (*SetVoidPinResponse) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *SetVoidPinResponse) GetHasPin() bool {
+	if x != nil {
+		return x.HasPin
+	}
+	return false
+}
+
+type UpdateVoidSettingsRequest struct {
+	state                     protoimpl.MessageState `protogen:"open.v1"`
+	EmployeeVoidWindowMinutes int32                  `protobuf:"varint,1,opt,name=employee_void_window_minutes,json=employeeVoidWindowMinutes,proto3" json:"employee_void_window_minutes,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
+}
+
+func (x *UpdateVoidSettingsRequest) Reset() {
+	*x = UpdateVoidSettingsRequest{}
+	mi := &file_pos_v1_sale_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateVoidSettingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateVoidSettingsRequest) ProtoMessage() {}
+
+func (x *UpdateVoidSettingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateVoidSettingsRequest.ProtoReflect.Descriptor instead.
+func (*UpdateVoidSettingsRequest) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *UpdateVoidSettingsRequest) GetEmployeeVoidWindowMinutes() int32 {
+	if x != nil {
+		return x.EmployeeVoidWindowMinutes
+	}
+	return 0
+}
+
+type UpdateVoidSettingsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Settings      *VoidSettings          `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateVoidSettingsResponse) Reset() {
+	*x = UpdateVoidSettingsResponse{}
+	mi := &file_pos_v1_sale_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateVoidSettingsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateVoidSettingsResponse) ProtoMessage() {}
+
+func (x *UpdateVoidSettingsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateVoidSettingsResponse.ProtoReflect.Descriptor instead.
+func (*UpdateVoidSettingsResponse) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *UpdateVoidSettingsResponse) GetSettings() *VoidSettings {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+type OfflineSaleItemInput struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	ProductId       string                 `protobuf:"bytes,1,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
+	Qty             int64                  `protobuf:"varint,2,opt,name=qty,proto3" json:"qty,omitempty"`
+	ClientUnitPrice int64                  `protobuf:"varint,3,opt,name=client_unit_price,json=clientUnitPrice,proto3" json:"client_unit_price,omitempty"`
+	ProductName     string                 `protobuf:"bytes,4,opt,name=product_name,json=productName,proto3" json:"product_name,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *OfflineSaleItemInput) Reset() {
+	*x = OfflineSaleItemInput{}
+	mi := &file_pos_v1_sale_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OfflineSaleItemInput) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OfflineSaleItemInput) ProtoMessage() {}
+
+func (x *OfflineSaleItemInput) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OfflineSaleItemInput.ProtoReflect.Descriptor instead.
+func (*OfflineSaleItemInput) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *OfflineSaleItemInput) GetProductId() string {
+	if x != nil {
+		return x.ProductId
+	}
+	return ""
+}
+
+func (x *OfflineSaleItemInput) GetQty() int64 {
+	if x != nil {
+		return x.Qty
+	}
+	return 0
+}
+
+func (x *OfflineSaleItemInput) GetClientUnitPrice() int64 {
+	if x != nil {
+		return x.ClientUnitPrice
+	}
+	return 0
+}
+
+func (x *OfflineSaleItemInput) GetProductName() string {
+	if x != nil {
+		return x.ProductName
+	}
+	return ""
+}
+
+type OfflineSaleInput struct {
+	state           protoimpl.MessageState  `protogen:"open.v1"`
+	ClientSaleId    string                  `protobuf:"bytes,1,opt,name=client_sale_id,json=clientSaleId,proto3" json:"client_sale_id,omitempty"`
+	ClientReceiptNo string                  `protobuf:"bytes,2,opt,name=client_receipt_no,json=clientReceiptNo,proto3" json:"client_receipt_no,omitempty"`
+	DeviceId        string                  `protobuf:"bytes,3,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	OccurredAt      string                  `protobuf:"bytes,4,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
+	CashierId       string                  `protobuf:"bytes,5,opt,name=cashier_id,json=cashierId,proto3" json:"cashier_id,omitempty"`
+	Items           []*OfflineSaleItemInput `protobuf:"bytes,6,rep,name=items,proto3" json:"items,omitempty"`
+	CashReceived    int64                   `protobuf:"varint,7,opt,name=cash_received,json=cashReceived,proto3" json:"cash_received,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *OfflineSaleInput) Reset() {
+	*x = OfflineSaleInput{}
+	mi := &file_pos_v1_sale_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OfflineSaleInput) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OfflineSaleInput) ProtoMessage() {}
+
+func (x *OfflineSaleInput) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OfflineSaleInput.ProtoReflect.Descriptor instead.
+func (*OfflineSaleInput) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *OfflineSaleInput) GetClientSaleId() string {
+	if x != nil {
+		return x.ClientSaleId
+	}
+	return ""
+}
+
+func (x *OfflineSaleInput) GetClientReceiptNo() string {
+	if x != nil {
+		return x.ClientReceiptNo
+	}
+	return ""
+}
+
+func (x *OfflineSaleInput) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
+	}
+	return ""
+}
+
+func (x *OfflineSaleInput) GetOccurredAt() string {
+	if x != nil {
+		return x.OccurredAt
+	}
+	return ""
+}
+
+func (x *OfflineSaleInput) GetCashierId() string {
+	if x != nil {
+		return x.CashierId
+	}
+	return ""
+}
+
+func (x *OfflineSaleInput) GetItems() []*OfflineSaleItemInput {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *OfflineSaleInput) GetCashReceived() int64 {
+	if x != nil {
+		return x.CashReceived
+	}
+	return 0
+}
+
+type SyncOfflineSalesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Sales         []*OfflineSaleInput    `protobuf:"bytes,1,rep,name=sales,proto3" json:"sales,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SyncOfflineSalesRequest) Reset() {
+	*x = SyncOfflineSalesRequest{}
+	mi := &file_pos_v1_sale_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SyncOfflineSalesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SyncOfflineSalesRequest) ProtoMessage() {}
+
+func (x *SyncOfflineSalesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SyncOfflineSalesRequest.ProtoReflect.Descriptor instead.
+func (*SyncOfflineSalesRequest) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *SyncOfflineSalesRequest) GetSales() []*OfflineSaleInput {
+	if x != nil {
+		return x.Sales
+	}
+	return nil
+}
+
+type OfflineSyncItemResult struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ClientSaleId  string                 `protobuf:"bytes,1,opt,name=client_sale_id,json=clientSaleId,proto3" json:"client_sale_id,omitempty"`
+	Status        string                 `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"` // "created" | "duplicate" | "conflict" | "error"
+	SaleId        string                 `protobuf:"bytes,3,opt,name=sale_id,json=saleId,proto3" json:"sale_id,omitempty"`
+	ReceiptNo     string                 `protobuf:"bytes,4,opt,name=receipt_no,json=receiptNo,proto3" json:"receipt_no,omitempty"`
+	NeedsReview   bool                   `protobuf:"varint,5,opt,name=needs_review,json=needsReview,proto3" json:"needs_review,omitempty"`
+	ReviewReason  string                 `protobuf:"bytes,6,opt,name=review_reason,json=reviewReason,proto3" json:"review_reason,omitempty"`
+	Message       string                 `protobuf:"bytes,7,opt,name=message,proto3" json:"message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OfflineSyncItemResult) Reset() {
+	*x = OfflineSyncItemResult{}
+	mi := &file_pos_v1_sale_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OfflineSyncItemResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OfflineSyncItemResult) ProtoMessage() {}
+
+func (x *OfflineSyncItemResult) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OfflineSyncItemResult.ProtoReflect.Descriptor instead.
+func (*OfflineSyncItemResult) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *OfflineSyncItemResult) GetClientSaleId() string {
+	if x != nil {
+		return x.ClientSaleId
+	}
+	return ""
+}
+
+func (x *OfflineSyncItemResult) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *OfflineSyncItemResult) GetSaleId() string {
+	if x != nil {
+		return x.SaleId
+	}
+	return ""
+}
+
+func (x *OfflineSyncItemResult) GetReceiptNo() string {
+	if x != nil {
+		return x.ReceiptNo
+	}
+	return ""
+}
+
+func (x *OfflineSyncItemResult) GetNeedsReview() bool {
+	if x != nil {
+		return x.NeedsReview
+	}
+	return false
+}
+
+func (x *OfflineSyncItemResult) GetReviewReason() string {
+	if x != nil {
+		return x.ReviewReason
+	}
+	return ""
+}
+
+func (x *OfflineSyncItemResult) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+type SyncOfflineSalesResponse struct {
+	state         protoimpl.MessageState   `protogen:"open.v1"`
+	Results       []*OfflineSyncItemResult `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SyncOfflineSalesResponse) Reset() {
+	*x = SyncOfflineSalesResponse{}
+	mi := &file_pos_v1_sale_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SyncOfflineSalesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SyncOfflineSalesResponse) ProtoMessage() {}
+
+func (x *SyncOfflineSalesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SyncOfflineSalesResponse.ProtoReflect.Descriptor instead.
+func (*SyncOfflineSalesResponse) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *SyncOfflineSalesResponse) GetResults() []*OfflineSyncItemResult {
+	if x != nil {
+		return x.Results
+	}
+	return nil
+}
+
+type MarkSaleReviewedRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SaleId        string                 `protobuf:"bytes,1,opt,name=sale_id,json=saleId,proto3" json:"sale_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarkSaleReviewedRequest) Reset() {
+	*x = MarkSaleReviewedRequest{}
+	mi := &file_pos_v1_sale_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarkSaleReviewedRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarkSaleReviewedRequest) ProtoMessage() {}
+
+func (x *MarkSaleReviewedRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarkSaleReviewedRequest.ProtoReflect.Descriptor instead.
+func (*MarkSaleReviewedRequest) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *MarkSaleReviewedRequest) GetSaleId() string {
+	if x != nil {
+		return x.SaleId
+	}
+	return ""
+}
+
+type MarkSaleReviewedResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SaleId        string                 `protobuf:"bytes,1,opt,name=sale_id,json=saleId,proto3" json:"sale_id,omitempty"`
+	NeedsReview   bool                   `protobuf:"varint,2,opt,name=needs_review,json=needsReview,proto3" json:"needs_review,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarkSaleReviewedResponse) Reset() {
+	*x = MarkSaleReviewedResponse{}
+	mi := &file_pos_v1_sale_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarkSaleReviewedResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarkSaleReviewedResponse) ProtoMessage() {}
+
+func (x *MarkSaleReviewedResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarkSaleReviewedResponse.ProtoReflect.Descriptor instead.
+func (*MarkSaleReviewedResponse) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *MarkSaleReviewedResponse) GetSaleId() string {
+	if x != nil {
+		return x.SaleId
+	}
+	return ""
+}
+
+func (x *MarkSaleReviewedResponse) GetNeedsReview() bool {
+	if x != nil {
+		return x.NeedsReview
+	}
+	return false
+}
+
 var File_pos_v1_sale_proto protoreflect.FileDescriptor
 
 const file_pos_v1_sale_proto_rawDesc = "" +
@@ -233,13 +2591,17 @@ const file_pos_v1_sale_proto_rawDesc = "" +
 	"\rSaleItemInput\x12\x1d\n" +
 	"\n" +
 	"product_id\x18\x01 \x01(\tR\tproductId\x12\x10\n" +
-	"\x03qty\x18\x02 \x01(\x03R\x03qty\"\x94\x01\n" +
+	"\x03qty\x18\x02 \x01(\x03R\x03qty\"\xa5\x02\n" +
 	"\x11CreateSaleRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
 	"receipt_no\x18\x02 \x01(\tR\treceiptNo\x12+\n" +
 	"\x05items\x18\x03 \x03(\v2\x15.pos.v1.SaleItemInputR\x05items\x12#\n" +
-	"\rcash_received\x18\x04 \x01(\x03R\fcashReceived\"\xb4\x01\n" +
+	"\rcash_received\x18\x04 \x01(\x03R\fcashReceived\x12<\n" +
+	"\x0epayment_method\x18\x05 \x01(\x0e2\x15.pos.v1.PaymentMethodR\rpaymentMethod\x12\x1f\n" +
+	"\vcoupon_code\x18\x06 \x01(\tR\n" +
+	"couponCode\x120\n" +
+	"\x14selected_discount_id\x18\a \x01(\tR\x12selectedDiscountId\"\xbf\x03\n" +
 	"\x12CreateSaleResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -247,10 +2609,206 @@ const file_pos_v1_sale_proto_rawDesc = "" +
 	"\x05total\x18\x03 \x01(\x03R\x05total\x12#\n" +
 	"\rcash_received\x18\x04 \x01(\x03R\fcashReceived\x12\x16\n" +
 	"\x06change\x18\x05 \x01(\x03R\x06change\x12\x1c\n" +
-	"\tduplicate\x18\x06 \x01(\bR\tduplicate2R\n" +
+	"\tduplicate\x18\x06 \x01(\bR\tduplicate\x12\x1d\n" +
+	"\n" +
+	"cashier_id\x18\a \x01(\tR\tcashierId\x12!\n" +
+	"\fcashier_name\x18\b \x01(\tR\vcashierName\x12<\n" +
+	"\x0epayment_method\x18\t \x01(\x0e2\x15.pos.v1.PaymentMethodR\rpaymentMethod\x12\x1a\n" +
+	"\bsubtotal\x18\n" +
+	" \x01(\x03R\bsubtotal\x12'\n" +
+	"\x0fdiscount_amount\x18\v \x01(\x03R\x0ediscountAmount\x12#\n" +
+	"\rdiscount_name\x18\f \x01(\tR\fdiscountName\x12\x1f\n" +
+	"\vcoupon_code\x18\r \x01(\tR\n" +
+	"couponCode\"\x86\x01\n" +
+	"\x14StoreReceiptSettings\x12\x1d\n" +
+	"\n" +
+	"store_name\x18\x01 \x01(\tR\tstoreName\x12\x18\n" +
+	"\aaddress\x18\x02 \x01(\tR\aaddress\x12\x14\n" +
+	"\x05phone\x18\x03 \x01(\tR\x05phone\x12\x1f\n" +
+	"\vfooter_text\x18\x04 \x01(\tR\n" +
+	"footerText\"e\n" +
+	"\vReceiptItem\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05price\x18\x02 \x01(\x03R\x05price\x12\x10\n" +
+	"\x03qty\x18\x03 \x01(\x03R\x03qty\x12\x1a\n" +
+	"\bsubtotal\x18\x04 \x01(\x03R\bsubtotal\"\x84\a\n" +
+	"\aReceipt\x12%\n" +
+	"\x0etransaction_id\x18\x01 \x01(\tR\rtransactionId\x12\x1d\n" +
+	"\n" +
+	"receipt_no\x18\x02 \x01(\tR\treceiptNo\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\x03 \x01(\tR\tcreatedAt\x12!\n" +
+	"\fcashier_name\x18\x04 \x01(\tR\vcashierName\x12<\n" +
+	"\x0epayment_method\x18\x05 \x01(\x0e2\x15.pos.v1.PaymentMethodR\rpaymentMethod\x12)\n" +
+	"\x05items\x18\x06 \x03(\v2\x13.pos.v1.ReceiptItemR\x05items\x12\x14\n" +
+	"\x05total\x18\a \x01(\x03R\x05total\x12#\n" +
+	"\rcash_received\x18\b \x01(\x03R\fcashReceived\x12\x16\n" +
+	"\x06change\x18\t \x01(\x03R\x06change\x122\n" +
+	"\x05store\x18\n" +
+	" \x01(\v2\x1c.pos.v1.StoreReceiptSettingsR\x05store\x12\x1a\n" +
+	"\bsubtotal\x18\v \x01(\x03R\bsubtotal\x12'\n" +
+	"\x0fdiscount_amount\x18\f \x01(\x03R\x0ediscountAmount\x12#\n" +
+	"\rdiscount_name\x18\r \x01(\tR\fdiscountName\x12\x1f\n" +
+	"\vcoupon_code\x18\x0e \x01(\tR\n" +
+	"couponCode\x12\x16\n" +
+	"\x06status\x18\x0f \x01(\tR\x06status\x12\x1b\n" +
+	"\tvoided_at\x18\x10 \x01(\tR\bvoidedAt\x12$\n" +
+	"\x0evoided_by_name\x18\x11 \x01(\tR\fvoidedByName\x12(\n" +
+	"\x10void_reason_code\x18\x12 \x01(\tR\x0evoidReasonCode\x12\x1b\n" +
+	"\tvoid_note\x18\x13 \x01(\tR\bvoidNote\x12#\n" +
+	"\rrefund_amount\x18\x14 \x01(\x03R\frefundAmount\x12#\n" +
+	"\rrefund_method\x18\x15 \x01(\tR\frefundMethod\x12\x16\n" +
+	"\x06source\x18\x16 \x01(\tR\x06source\x12!\n" +
+	"\fneeds_review\x18\x17 \x01(\bR\vneedsReview\x12#\n" +
+	"\rreview_reason\x18\x18 \x01(\tR\freviewReason\x12*\n" +
+	"\x11client_receipt_no\x18\x19 \x01(\tR\x0fclientReceiptNo\":\n" +
+	"\x11GetReceiptRequest\x12%\n" +
+	"\x0etransaction_id\x18\x01 \x01(\tR\rtransactionId\"?\n" +
+	"\x12GetReceiptResponse\x12)\n" +
+	"\areceipt\x18\x01 \x01(\v2\x0f.pos.v1.ReceiptR\areceipt\" \n" +
+	"\x1eGetStoreReceiptSettingsRequest\"[\n" +
+	"\x1fGetStoreReceiptSettingsResponse\x128\n" +
+	"\bsettings\x18\x01 \x01(\v2\x1c.pos.v1.StoreReceiptSettingsR\bsettings\"]\n" +
+	"!UpdateStoreReceiptSettingsRequest\x128\n" +
+	"\bsettings\x18\x01 \x01(\v2\x1c.pos.v1.StoreReceiptSettingsR\bsettings\"^\n" +
+	"\"UpdateStoreReceiptSettingsResponse\x128\n" +
+	"\bsettings\x18\x01 \x01(\v2\x1c.pos.v1.StoreReceiptSettingsR\bsettings\"g\n" +
+	"\fQrisSettings\x12\x1e\n" +
+	"\n" +
+	"configured\x18\x01 \x01(\bR\n" +
+	"configured\x12#\n" +
+	"\rmerchant_name\x18\x02 \x01(\tR\fmerchantName\x12\x12\n" +
+	"\x04nmid\x18\x03 \x01(\tR\x04nmid\"\x18\n" +
+	"\x16GetQrisSettingsRequest\"K\n" +
+	"\x17GetQrisSettingsResponse\x120\n" +
+	"\bsettings\x18\x01 \x01(\v2\x14.pos.v1.QrisSettingsR\bsettings\"K\n" +
+	"\x19UpdateQrisSettingsRequest\x12.\n" +
+	"\x13qris_static_payload\x18\x01 \x01(\tR\x11qrisStaticPayload\"N\n" +
+	"\x1aUpdateQrisSettingsResponse\x120\n" +
+	"\bsettings\x18\x01 \x01(\v2\x14.pos.v1.QrisSettingsR\bsettings\"\xc9\x01\n" +
+	"\x18CreateQrisPaymentRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
+	"\n" +
+	"receipt_no\x18\x02 \x01(\tR\treceiptNo\x12+\n" +
+	"\x05items\x18\x03 \x03(\v2\x15.pos.v1.SaleItemInputR\x05items\x12\x1f\n" +
+	"\vcoupon_code\x18\x04 \x01(\tR\n" +
+	"couponCode\x120\n" +
+	"\x14selected_discount_id\x18\x05 \x01(\tR\x12selectedDiscountId\"\xd0\x02\n" +
+	"\x19CreateQrisPaymentResponse\x12%\n" +
+	"\x0etransaction_id\x18\x01 \x01(\tR\rtransactionId\x12\x1d\n" +
+	"\n" +
+	"receipt_no\x18\x02 \x01(\tR\treceiptNo\x12\x14\n" +
+	"\x05total\x18\x03 \x01(\x03R\x05total\x12'\n" +
+	"\x0fdynamic_payload\x18\x04 \x01(\tR\x0edynamicPayload\x12#\n" +
+	"\rmerchant_name\x18\x05 \x01(\tR\fmerchantName\x12\x1a\n" +
+	"\bsubtotal\x18\x06 \x01(\x03R\bsubtotal\x12'\n" +
+	"\x0fdiscount_amount\x18\a \x01(\x03R\x0ediscountAmount\x12#\n" +
+	"\rdiscount_name\x18\b \x01(\tR\fdiscountName\x12\x1f\n" +
+	"\vcoupon_code\x18\t \x01(\tR\n" +
+	"couponCode\"B\n" +
+	"\x19ConfirmQrisPaymentRequest\x12%\n" +
+	"\x0etransaction_id\x18\x01 \x01(\tR\rtransactionId\"\x1f\n" +
+	"\x1dGetStockFeatureSettingRequest\":\n" +
+	"\x1eGetStockFeatureSettingResponse\x12\x18\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\"<\n" +
+	" UpdateStockFeatureSettingRequest\x12\x18\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\"=\n" +
+	"!UpdateStockFeatureSettingResponse\x12\x18\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\"|\n" +
+	"\x0fVoidSaleRequest\x12\x17\n" +
+	"\asale_id\x18\x01 \x01(\tR\x06saleId\x12\x1f\n" +
+	"\vreason_code\x18\x02 \x01(\tR\n" +
+	"reasonCode\x12\x12\n" +
+	"\x04note\x18\x03 \x01(\tR\x04note\x12\x1b\n" +
+	"\towner_pin\x18\x04 \x01(\tR\bownerPin\"v\n" +
+	"\x0fVoidedStockItem\x12\x1d\n" +
+	"\n" +
+	"product_id\x18\x01 \x01(\tR\tproductId\x12!\n" +
+	"\fproduct_name\x18\x02 \x01(\tR\vproductName\x12!\n" +
+	"\frestored_qty\x18\x03 \x01(\x05R\vrestoredQty\"\xb2\x02\n" +
+	"\x10VoidSaleResponse\x12\x17\n" +
+	"\asale_id\x18\x01 \x01(\tR\x06saleId\x12\x1d\n" +
+	"\n" +
+	"receipt_no\x18\x02 \x01(\tR\treceiptNo\x12\x16\n" +
+	"\x06status\x18\x03 \x01(\tR\x06status\x12\x1b\n" +
+	"\tvoided_at\x18\x04 \x01(\tR\bvoidedAt\x12>\n" +
+	"\x0erestored_items\x18\x05 \x03(\v2\x17.pos.v1.VoidedStockItemR\rrestoredItems\x12'\n" +
+	"\x0fcoupon_restored\x18\x06 \x01(\bR\x0ecouponRestored\x12#\n" +
+	"\rrefund_amount\x18\a \x01(\x03R\frefundAmount\x12#\n" +
+	"\rrefund_method\x18\b \x01(\tR\frefundMethod\"h\n" +
+	"\fVoidSettings\x12\x17\n" +
+	"\ahas_pin\x18\x01 \x01(\bR\x06hasPin\x12?\n" +
+	"\x1cemployee_void_window_minutes\x18\x02 \x01(\x05R\x19employeeVoidWindowMinutes\"\x18\n" +
+	"\x16GetVoidSettingsRequest\"K\n" +
+	"\x17GetVoidSettingsResponse\x120\n" +
+	"\bsettings\x18\x01 \x01(\v2\x14.pos.v1.VoidSettingsR\bsettings\"M\n" +
+	"\x11SetVoidPinRequest\x12\x17\n" +
+	"\anew_pin\x18\x01 \x01(\tR\x06newPin\x12\x1f\n" +
+	"\vcurrent_pin\x18\x02 \x01(\tR\n" +
+	"currentPin\"-\n" +
+	"\x12SetVoidPinResponse\x12\x17\n" +
+	"\ahas_pin\x18\x01 \x01(\bR\x06hasPin\"\\\n" +
+	"\x19UpdateVoidSettingsRequest\x12?\n" +
+	"\x1cemployee_void_window_minutes\x18\x01 \x01(\x05R\x19employeeVoidWindowMinutes\"N\n" +
+	"\x1aUpdateVoidSettingsResponse\x120\n" +
+	"\bsettings\x18\x01 \x01(\v2\x14.pos.v1.VoidSettingsR\bsettings\"\x96\x01\n" +
+	"\x14OfflineSaleItemInput\x12\x1d\n" +
+	"\n" +
+	"product_id\x18\x01 \x01(\tR\tproductId\x12\x10\n" +
+	"\x03qty\x18\x02 \x01(\x03R\x03qty\x12*\n" +
+	"\x11client_unit_price\x18\x03 \x01(\x03R\x0fclientUnitPrice\x12!\n" +
+	"\fproduct_name\x18\x04 \x01(\tR\vproductName\"\x9a\x02\n" +
+	"\x10OfflineSaleInput\x12$\n" +
+	"\x0eclient_sale_id\x18\x01 \x01(\tR\fclientSaleId\x12*\n" +
+	"\x11client_receipt_no\x18\x02 \x01(\tR\x0fclientReceiptNo\x12\x1b\n" +
+	"\tdevice_id\x18\x03 \x01(\tR\bdeviceId\x12\x1f\n" +
+	"\voccurred_at\x18\x04 \x01(\tR\n" +
+	"occurredAt\x12\x1d\n" +
+	"\n" +
+	"cashier_id\x18\x05 \x01(\tR\tcashierId\x122\n" +
+	"\x05items\x18\x06 \x03(\v2\x1c.pos.v1.OfflineSaleItemInputR\x05items\x12#\n" +
+	"\rcash_received\x18\a \x01(\x03R\fcashReceived\"I\n" +
+	"\x17SyncOfflineSalesRequest\x12.\n" +
+	"\x05sales\x18\x01 \x03(\v2\x18.pos.v1.OfflineSaleInputR\x05sales\"\xef\x01\n" +
+	"\x15OfflineSyncItemResult\x12$\n" +
+	"\x0eclient_sale_id\x18\x01 \x01(\tR\fclientSaleId\x12\x16\n" +
+	"\x06status\x18\x02 \x01(\tR\x06status\x12\x17\n" +
+	"\asale_id\x18\x03 \x01(\tR\x06saleId\x12\x1d\n" +
+	"\n" +
+	"receipt_no\x18\x04 \x01(\tR\treceiptNo\x12!\n" +
+	"\fneeds_review\x18\x05 \x01(\bR\vneedsReview\x12#\n" +
+	"\rreview_reason\x18\x06 \x01(\tR\freviewReason\x12\x18\n" +
+	"\amessage\x18\a \x01(\tR\amessage\"S\n" +
+	"\x18SyncOfflineSalesResponse\x127\n" +
+	"\aresults\x18\x01 \x03(\v2\x1d.pos.v1.OfflineSyncItemResultR\aresults\"2\n" +
+	"\x17MarkSaleReviewedRequest\x12\x17\n" +
+	"\asale_id\x18\x01 \x01(\tR\x06saleId\"V\n" +
+	"\x18MarkSaleReviewedResponse\x12\x17\n" +
+	"\asale_id\x18\x01 \x01(\tR\x06saleId\x12!\n" +
+	"\fneeds_review\x18\x02 \x01(\bR\vneedsReview*#\n" +
+	"\rPaymentMethod\x12\b\n" +
+	"\x04CASH\x10\x00\x12\b\n" +
+	"\x04QRIS\x10\x012\x96\v\n" +
 	"\vSaleService\x12C\n" +
 	"\n" +
-	"CreateSale\x12\x19.pos.v1.CreateSaleRequest\x1a\x1a.pos.v1.CreateSaleResponseB{\n" +
+	"CreateSale\x12\x19.pos.v1.CreateSaleRequest\x1a\x1a.pos.v1.CreateSaleResponse\x12C\n" +
+	"\n" +
+	"GetReceipt\x12\x19.pos.v1.GetReceiptRequest\x1a\x1a.pos.v1.GetReceiptResponse\x12j\n" +
+	"\x17GetStoreReceiptSettings\x12&.pos.v1.GetStoreReceiptSettingsRequest\x1a'.pos.v1.GetStoreReceiptSettingsResponse\x12s\n" +
+	"\x1aUpdateStoreReceiptSettings\x12).pos.v1.UpdateStoreReceiptSettingsRequest\x1a*.pos.v1.UpdateStoreReceiptSettingsResponse\x12R\n" +
+	"\x0fGetQrisSettings\x12\x1e.pos.v1.GetQrisSettingsRequest\x1a\x1f.pos.v1.GetQrisSettingsResponse\x12[\n" +
+	"\x12UpdateQrisSettings\x12!.pos.v1.UpdateQrisSettingsRequest\x1a\".pos.v1.UpdateQrisSettingsResponse\x12X\n" +
+	"\x11CreateQrisPayment\x12 .pos.v1.CreateQrisPaymentRequest\x1a!.pos.v1.CreateQrisPaymentResponse\x12S\n" +
+	"\x12ConfirmQrisPayment\x12!.pos.v1.ConfirmQrisPaymentRequest\x1a\x1a.pos.v1.CreateSaleResponse\x12g\n" +
+	"\x16GetStockFeatureSetting\x12%.pos.v1.GetStockFeatureSettingRequest\x1a&.pos.v1.GetStockFeatureSettingResponse\x12p\n" +
+	"\x19UpdateStockFeatureSetting\x12(.pos.v1.UpdateStockFeatureSettingRequest\x1a).pos.v1.UpdateStockFeatureSettingResponse\x12=\n" +
+	"\bVoidSale\x12\x17.pos.v1.VoidSaleRequest\x1a\x18.pos.v1.VoidSaleResponse\x12R\n" +
+	"\x0fGetVoidSettings\x12\x1e.pos.v1.GetVoidSettingsRequest\x1a\x1f.pos.v1.GetVoidSettingsResponse\x12C\n" +
+	"\n" +
+	"SetVoidPin\x12\x19.pos.v1.SetVoidPinRequest\x1a\x1a.pos.v1.SetVoidPinResponse\x12[\n" +
+	"\x12UpdateVoidSettings\x12!.pos.v1.UpdateVoidSettingsRequest\x1a\".pos.v1.UpdateVoidSettingsResponse\x12U\n" +
+	"\x10SyncOfflineSales\x12\x1f.pos.v1.SyncOfflineSalesRequest\x1a .pos.v1.SyncOfflineSalesResponse\x12U\n" +
+	"\x10MarkSaleReviewed\x12\x1f.pos.v1.MarkSaleReviewedRequest\x1a .pos.v1.MarkSaleReviewedResponseB{\n" +
 	"\n" +
 	"com.pos.v1B\tSaleProtoP\x01Z)github.com/syahridho/pos/gen/pos/v1;posv1\xa2\x02\x03PXX\xaa\x02\x06Pos.V1\xca\x02\x06Pos\\V1\xe2\x02\x12Pos\\V1\\GPBMetadata\xea\x02\aPos::V1b\x06proto3"
 
@@ -266,21 +2824,109 @@ func file_pos_v1_sale_proto_rawDescGZIP() []byte {
 	return file_pos_v1_sale_proto_rawDescData
 }
 
-var file_pos_v1_sale_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_pos_v1_sale_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_pos_v1_sale_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
 var file_pos_v1_sale_proto_goTypes = []any{
-	(*SaleItemInput)(nil),      // 0: pos.v1.SaleItemInput
-	(*CreateSaleRequest)(nil),  // 1: pos.v1.CreateSaleRequest
-	(*CreateSaleResponse)(nil), // 2: pos.v1.CreateSaleResponse
+	(PaymentMethod)(0),                         // 0: pos.v1.PaymentMethod
+	(*SaleItemInput)(nil),                      // 1: pos.v1.SaleItemInput
+	(*CreateSaleRequest)(nil),                  // 2: pos.v1.CreateSaleRequest
+	(*CreateSaleResponse)(nil),                 // 3: pos.v1.CreateSaleResponse
+	(*StoreReceiptSettings)(nil),               // 4: pos.v1.StoreReceiptSettings
+	(*ReceiptItem)(nil),                        // 5: pos.v1.ReceiptItem
+	(*Receipt)(nil),                            // 6: pos.v1.Receipt
+	(*GetReceiptRequest)(nil),                  // 7: pos.v1.GetReceiptRequest
+	(*GetReceiptResponse)(nil),                 // 8: pos.v1.GetReceiptResponse
+	(*GetStoreReceiptSettingsRequest)(nil),     // 9: pos.v1.GetStoreReceiptSettingsRequest
+	(*GetStoreReceiptSettingsResponse)(nil),    // 10: pos.v1.GetStoreReceiptSettingsResponse
+	(*UpdateStoreReceiptSettingsRequest)(nil),  // 11: pos.v1.UpdateStoreReceiptSettingsRequest
+	(*UpdateStoreReceiptSettingsResponse)(nil), // 12: pos.v1.UpdateStoreReceiptSettingsResponse
+	(*QrisSettings)(nil),                       // 13: pos.v1.QrisSettings
+	(*GetQrisSettingsRequest)(nil),             // 14: pos.v1.GetQrisSettingsRequest
+	(*GetQrisSettingsResponse)(nil),            // 15: pos.v1.GetQrisSettingsResponse
+	(*UpdateQrisSettingsRequest)(nil),          // 16: pos.v1.UpdateQrisSettingsRequest
+	(*UpdateQrisSettingsResponse)(nil),         // 17: pos.v1.UpdateQrisSettingsResponse
+	(*CreateQrisPaymentRequest)(nil),           // 18: pos.v1.CreateQrisPaymentRequest
+	(*CreateQrisPaymentResponse)(nil),          // 19: pos.v1.CreateQrisPaymentResponse
+	(*ConfirmQrisPaymentRequest)(nil),          // 20: pos.v1.ConfirmQrisPaymentRequest
+	(*GetStockFeatureSettingRequest)(nil),      // 21: pos.v1.GetStockFeatureSettingRequest
+	(*GetStockFeatureSettingResponse)(nil),     // 22: pos.v1.GetStockFeatureSettingResponse
+	(*UpdateStockFeatureSettingRequest)(nil),   // 23: pos.v1.UpdateStockFeatureSettingRequest
+	(*UpdateStockFeatureSettingResponse)(nil),  // 24: pos.v1.UpdateStockFeatureSettingResponse
+	(*VoidSaleRequest)(nil),                    // 25: pos.v1.VoidSaleRequest
+	(*VoidedStockItem)(nil),                    // 26: pos.v1.VoidedStockItem
+	(*VoidSaleResponse)(nil),                   // 27: pos.v1.VoidSaleResponse
+	(*VoidSettings)(nil),                       // 28: pos.v1.VoidSettings
+	(*GetVoidSettingsRequest)(nil),             // 29: pos.v1.GetVoidSettingsRequest
+	(*GetVoidSettingsResponse)(nil),            // 30: pos.v1.GetVoidSettingsResponse
+	(*SetVoidPinRequest)(nil),                  // 31: pos.v1.SetVoidPinRequest
+	(*SetVoidPinResponse)(nil),                 // 32: pos.v1.SetVoidPinResponse
+	(*UpdateVoidSettingsRequest)(nil),          // 33: pos.v1.UpdateVoidSettingsRequest
+	(*UpdateVoidSettingsResponse)(nil),         // 34: pos.v1.UpdateVoidSettingsResponse
+	(*OfflineSaleItemInput)(nil),               // 35: pos.v1.OfflineSaleItemInput
+	(*OfflineSaleInput)(nil),                   // 36: pos.v1.OfflineSaleInput
+	(*SyncOfflineSalesRequest)(nil),            // 37: pos.v1.SyncOfflineSalesRequest
+	(*OfflineSyncItemResult)(nil),              // 38: pos.v1.OfflineSyncItemResult
+	(*SyncOfflineSalesResponse)(nil),           // 39: pos.v1.SyncOfflineSalesResponse
+	(*MarkSaleReviewedRequest)(nil),            // 40: pos.v1.MarkSaleReviewedRequest
+	(*MarkSaleReviewedResponse)(nil),           // 41: pos.v1.MarkSaleReviewedResponse
 }
 var file_pos_v1_sale_proto_depIdxs = []int32{
-	0, // 0: pos.v1.CreateSaleRequest.items:type_name -> pos.v1.SaleItemInput
-	1, // 1: pos.v1.SaleService.CreateSale:input_type -> pos.v1.CreateSaleRequest
-	2, // 2: pos.v1.SaleService.CreateSale:output_type -> pos.v1.CreateSaleResponse
-	2, // [2:3] is the sub-list for method output_type
-	1, // [1:2] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	1,  // 0: pos.v1.CreateSaleRequest.items:type_name -> pos.v1.SaleItemInput
+	0,  // 1: pos.v1.CreateSaleRequest.payment_method:type_name -> pos.v1.PaymentMethod
+	0,  // 2: pos.v1.CreateSaleResponse.payment_method:type_name -> pos.v1.PaymentMethod
+	0,  // 3: pos.v1.Receipt.payment_method:type_name -> pos.v1.PaymentMethod
+	5,  // 4: pos.v1.Receipt.items:type_name -> pos.v1.ReceiptItem
+	4,  // 5: pos.v1.Receipt.store:type_name -> pos.v1.StoreReceiptSettings
+	6,  // 6: pos.v1.GetReceiptResponse.receipt:type_name -> pos.v1.Receipt
+	4,  // 7: pos.v1.GetStoreReceiptSettingsResponse.settings:type_name -> pos.v1.StoreReceiptSettings
+	4,  // 8: pos.v1.UpdateStoreReceiptSettingsRequest.settings:type_name -> pos.v1.StoreReceiptSettings
+	4,  // 9: pos.v1.UpdateStoreReceiptSettingsResponse.settings:type_name -> pos.v1.StoreReceiptSettings
+	13, // 10: pos.v1.GetQrisSettingsResponse.settings:type_name -> pos.v1.QrisSettings
+	13, // 11: pos.v1.UpdateQrisSettingsResponse.settings:type_name -> pos.v1.QrisSettings
+	1,  // 12: pos.v1.CreateQrisPaymentRequest.items:type_name -> pos.v1.SaleItemInput
+	26, // 13: pos.v1.VoidSaleResponse.restored_items:type_name -> pos.v1.VoidedStockItem
+	28, // 14: pos.v1.GetVoidSettingsResponse.settings:type_name -> pos.v1.VoidSettings
+	28, // 15: pos.v1.UpdateVoidSettingsResponse.settings:type_name -> pos.v1.VoidSettings
+	35, // 16: pos.v1.OfflineSaleInput.items:type_name -> pos.v1.OfflineSaleItemInput
+	36, // 17: pos.v1.SyncOfflineSalesRequest.sales:type_name -> pos.v1.OfflineSaleInput
+	38, // 18: pos.v1.SyncOfflineSalesResponse.results:type_name -> pos.v1.OfflineSyncItemResult
+	2,  // 19: pos.v1.SaleService.CreateSale:input_type -> pos.v1.CreateSaleRequest
+	7,  // 20: pos.v1.SaleService.GetReceipt:input_type -> pos.v1.GetReceiptRequest
+	9,  // 21: pos.v1.SaleService.GetStoreReceiptSettings:input_type -> pos.v1.GetStoreReceiptSettingsRequest
+	11, // 22: pos.v1.SaleService.UpdateStoreReceiptSettings:input_type -> pos.v1.UpdateStoreReceiptSettingsRequest
+	14, // 23: pos.v1.SaleService.GetQrisSettings:input_type -> pos.v1.GetQrisSettingsRequest
+	16, // 24: pos.v1.SaleService.UpdateQrisSettings:input_type -> pos.v1.UpdateQrisSettingsRequest
+	18, // 25: pos.v1.SaleService.CreateQrisPayment:input_type -> pos.v1.CreateQrisPaymentRequest
+	20, // 26: pos.v1.SaleService.ConfirmQrisPayment:input_type -> pos.v1.ConfirmQrisPaymentRequest
+	21, // 27: pos.v1.SaleService.GetStockFeatureSetting:input_type -> pos.v1.GetStockFeatureSettingRequest
+	23, // 28: pos.v1.SaleService.UpdateStockFeatureSetting:input_type -> pos.v1.UpdateStockFeatureSettingRequest
+	25, // 29: pos.v1.SaleService.VoidSale:input_type -> pos.v1.VoidSaleRequest
+	29, // 30: pos.v1.SaleService.GetVoidSettings:input_type -> pos.v1.GetVoidSettingsRequest
+	31, // 31: pos.v1.SaleService.SetVoidPin:input_type -> pos.v1.SetVoidPinRequest
+	33, // 32: pos.v1.SaleService.UpdateVoidSettings:input_type -> pos.v1.UpdateVoidSettingsRequest
+	37, // 33: pos.v1.SaleService.SyncOfflineSales:input_type -> pos.v1.SyncOfflineSalesRequest
+	40, // 34: pos.v1.SaleService.MarkSaleReviewed:input_type -> pos.v1.MarkSaleReviewedRequest
+	3,  // 35: pos.v1.SaleService.CreateSale:output_type -> pos.v1.CreateSaleResponse
+	8,  // 36: pos.v1.SaleService.GetReceipt:output_type -> pos.v1.GetReceiptResponse
+	10, // 37: pos.v1.SaleService.GetStoreReceiptSettings:output_type -> pos.v1.GetStoreReceiptSettingsResponse
+	12, // 38: pos.v1.SaleService.UpdateStoreReceiptSettings:output_type -> pos.v1.UpdateStoreReceiptSettingsResponse
+	15, // 39: pos.v1.SaleService.GetQrisSettings:output_type -> pos.v1.GetQrisSettingsResponse
+	17, // 40: pos.v1.SaleService.UpdateQrisSettings:output_type -> pos.v1.UpdateQrisSettingsResponse
+	19, // 41: pos.v1.SaleService.CreateQrisPayment:output_type -> pos.v1.CreateQrisPaymentResponse
+	3,  // 42: pos.v1.SaleService.ConfirmQrisPayment:output_type -> pos.v1.CreateSaleResponse
+	22, // 43: pos.v1.SaleService.GetStockFeatureSetting:output_type -> pos.v1.GetStockFeatureSettingResponse
+	24, // 44: pos.v1.SaleService.UpdateStockFeatureSetting:output_type -> pos.v1.UpdateStockFeatureSettingResponse
+	27, // 45: pos.v1.SaleService.VoidSale:output_type -> pos.v1.VoidSaleResponse
+	30, // 46: pos.v1.SaleService.GetVoidSettings:output_type -> pos.v1.GetVoidSettingsResponse
+	32, // 47: pos.v1.SaleService.SetVoidPin:output_type -> pos.v1.SetVoidPinResponse
+	34, // 48: pos.v1.SaleService.UpdateVoidSettings:output_type -> pos.v1.UpdateVoidSettingsResponse
+	39, // 49: pos.v1.SaleService.SyncOfflineSales:output_type -> pos.v1.SyncOfflineSalesResponse
+	41, // 50: pos.v1.SaleService.MarkSaleReviewed:output_type -> pos.v1.MarkSaleReviewedResponse
+	35, // [35:51] is the sub-list for method output_type
+	19, // [19:35] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_pos_v1_sale_proto_init() }
@@ -293,13 +2939,14 @@ func file_pos_v1_sale_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_pos_v1_sale_proto_rawDesc), len(file_pos_v1_sale_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   3,
+			NumEnums:      1,
+			NumMessages:   41,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_pos_v1_sale_proto_goTypes,
 		DependencyIndexes: file_pos_v1_sale_proto_depIdxs,
+		EnumInfos:         file_pos_v1_sale_proto_enumTypes,
 		MessageInfos:      file_pos_v1_sale_proto_msgTypes,
 	}.Build()
 	File_pos_v1_sale_proto = out.File

@@ -35,11 +35,68 @@ const (
 const (
 	// SaleServiceCreateSaleProcedure is the fully-qualified name of the SaleService's CreateSale RPC.
 	SaleServiceCreateSaleProcedure = "/pos.v1.SaleService/CreateSale"
+	// SaleServiceGetReceiptProcedure is the fully-qualified name of the SaleService's GetReceipt RPC.
+	SaleServiceGetReceiptProcedure = "/pos.v1.SaleService/GetReceipt"
+	// SaleServiceGetStoreReceiptSettingsProcedure is the fully-qualified name of the SaleService's
+	// GetStoreReceiptSettings RPC.
+	SaleServiceGetStoreReceiptSettingsProcedure = "/pos.v1.SaleService/GetStoreReceiptSettings"
+	// SaleServiceUpdateStoreReceiptSettingsProcedure is the fully-qualified name of the SaleService's
+	// UpdateStoreReceiptSettings RPC.
+	SaleServiceUpdateStoreReceiptSettingsProcedure = "/pos.v1.SaleService/UpdateStoreReceiptSettings"
+	// SaleServiceGetQrisSettingsProcedure is the fully-qualified name of the SaleService's
+	// GetQrisSettings RPC.
+	SaleServiceGetQrisSettingsProcedure = "/pos.v1.SaleService/GetQrisSettings"
+	// SaleServiceUpdateQrisSettingsProcedure is the fully-qualified name of the SaleService's
+	// UpdateQrisSettings RPC.
+	SaleServiceUpdateQrisSettingsProcedure = "/pos.v1.SaleService/UpdateQrisSettings"
+	// SaleServiceCreateQrisPaymentProcedure is the fully-qualified name of the SaleService's
+	// CreateQrisPayment RPC.
+	SaleServiceCreateQrisPaymentProcedure = "/pos.v1.SaleService/CreateQrisPayment"
+	// SaleServiceConfirmQrisPaymentProcedure is the fully-qualified name of the SaleService's
+	// ConfirmQrisPayment RPC.
+	SaleServiceConfirmQrisPaymentProcedure = "/pos.v1.SaleService/ConfirmQrisPayment"
+	// SaleServiceGetStockFeatureSettingProcedure is the fully-qualified name of the SaleService's
+	// GetStockFeatureSetting RPC.
+	SaleServiceGetStockFeatureSettingProcedure = "/pos.v1.SaleService/GetStockFeatureSetting"
+	// SaleServiceUpdateStockFeatureSettingProcedure is the fully-qualified name of the SaleService's
+	// UpdateStockFeatureSetting RPC.
+	SaleServiceUpdateStockFeatureSettingProcedure = "/pos.v1.SaleService/UpdateStockFeatureSetting"
+	// SaleServiceVoidSaleProcedure is the fully-qualified name of the SaleService's VoidSale RPC.
+	SaleServiceVoidSaleProcedure = "/pos.v1.SaleService/VoidSale"
+	// SaleServiceGetVoidSettingsProcedure is the fully-qualified name of the SaleService's
+	// GetVoidSettings RPC.
+	SaleServiceGetVoidSettingsProcedure = "/pos.v1.SaleService/GetVoidSettings"
+	// SaleServiceSetVoidPinProcedure is the fully-qualified name of the SaleService's SetVoidPin RPC.
+	SaleServiceSetVoidPinProcedure = "/pos.v1.SaleService/SetVoidPin"
+	// SaleServiceUpdateVoidSettingsProcedure is the fully-qualified name of the SaleService's
+	// UpdateVoidSettings RPC.
+	SaleServiceUpdateVoidSettingsProcedure = "/pos.v1.SaleService/UpdateVoidSettings"
+	// SaleServiceSyncOfflineSalesProcedure is the fully-qualified name of the SaleService's
+	// SyncOfflineSales RPC.
+	SaleServiceSyncOfflineSalesProcedure = "/pos.v1.SaleService/SyncOfflineSales"
+	// SaleServiceMarkSaleReviewedProcedure is the fully-qualified name of the SaleService's
+	// MarkSaleReviewed RPC.
+	SaleServiceMarkSaleReviewedProcedure = "/pos.v1.SaleService/MarkSaleReviewed"
 )
 
 // SaleServiceClient is a client for the pos.v1.SaleService service.
 type SaleServiceClient interface {
 	CreateSale(context.Context, *connect.Request[v1.CreateSaleRequest]) (*connect.Response[v1.CreateSaleResponse], error)
+	GetReceipt(context.Context, *connect.Request[v1.GetReceiptRequest]) (*connect.Response[v1.GetReceiptResponse], error)
+	GetStoreReceiptSettings(context.Context, *connect.Request[v1.GetStoreReceiptSettingsRequest]) (*connect.Response[v1.GetStoreReceiptSettingsResponse], error)
+	UpdateStoreReceiptSettings(context.Context, *connect.Request[v1.UpdateStoreReceiptSettingsRequest]) (*connect.Response[v1.UpdateStoreReceiptSettingsResponse], error)
+	GetQrisSettings(context.Context, *connect.Request[v1.GetQrisSettingsRequest]) (*connect.Response[v1.GetQrisSettingsResponse], error)
+	UpdateQrisSettings(context.Context, *connect.Request[v1.UpdateQrisSettingsRequest]) (*connect.Response[v1.UpdateQrisSettingsResponse], error)
+	CreateQrisPayment(context.Context, *connect.Request[v1.CreateQrisPaymentRequest]) (*connect.Response[v1.CreateQrisPaymentResponse], error)
+	ConfirmQrisPayment(context.Context, *connect.Request[v1.ConfirmQrisPaymentRequest]) (*connect.Response[v1.CreateSaleResponse], error)
+	GetStockFeatureSetting(context.Context, *connect.Request[v1.GetStockFeatureSettingRequest]) (*connect.Response[v1.GetStockFeatureSettingResponse], error)
+	UpdateStockFeatureSetting(context.Context, *connect.Request[v1.UpdateStockFeatureSettingRequest]) (*connect.Response[v1.UpdateStockFeatureSettingResponse], error)
+	VoidSale(context.Context, *connect.Request[v1.VoidSaleRequest]) (*connect.Response[v1.VoidSaleResponse], error)
+	GetVoidSettings(context.Context, *connect.Request[v1.GetVoidSettingsRequest]) (*connect.Response[v1.GetVoidSettingsResponse], error)
+	SetVoidPin(context.Context, *connect.Request[v1.SetVoidPinRequest]) (*connect.Response[v1.SetVoidPinResponse], error)
+	UpdateVoidSettings(context.Context, *connect.Request[v1.UpdateVoidSettingsRequest]) (*connect.Response[v1.UpdateVoidSettingsResponse], error)
+	SyncOfflineSales(context.Context, *connect.Request[v1.SyncOfflineSalesRequest]) (*connect.Response[v1.SyncOfflineSalesResponse], error)
+	MarkSaleReviewed(context.Context, *connect.Request[v1.MarkSaleReviewedRequest]) (*connect.Response[v1.MarkSaleReviewedResponse], error)
 }
 
 // NewSaleServiceClient constructs a client for the pos.v1.SaleService service. By default, it uses
@@ -59,12 +116,117 @@ func NewSaleServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(saleServiceMethods.ByName("CreateSale")),
 			connect.WithClientOptions(opts...),
 		),
+		getReceipt: connect.NewClient[v1.GetReceiptRequest, v1.GetReceiptResponse](
+			httpClient,
+			baseURL+SaleServiceGetReceiptProcedure,
+			connect.WithSchema(saleServiceMethods.ByName("GetReceipt")),
+			connect.WithClientOptions(opts...),
+		),
+		getStoreReceiptSettings: connect.NewClient[v1.GetStoreReceiptSettingsRequest, v1.GetStoreReceiptSettingsResponse](
+			httpClient,
+			baseURL+SaleServiceGetStoreReceiptSettingsProcedure,
+			connect.WithSchema(saleServiceMethods.ByName("GetStoreReceiptSettings")),
+			connect.WithClientOptions(opts...),
+		),
+		updateStoreReceiptSettings: connect.NewClient[v1.UpdateStoreReceiptSettingsRequest, v1.UpdateStoreReceiptSettingsResponse](
+			httpClient,
+			baseURL+SaleServiceUpdateStoreReceiptSettingsProcedure,
+			connect.WithSchema(saleServiceMethods.ByName("UpdateStoreReceiptSettings")),
+			connect.WithClientOptions(opts...),
+		),
+		getQrisSettings: connect.NewClient[v1.GetQrisSettingsRequest, v1.GetQrisSettingsResponse](
+			httpClient,
+			baseURL+SaleServiceGetQrisSettingsProcedure,
+			connect.WithSchema(saleServiceMethods.ByName("GetQrisSettings")),
+			connect.WithClientOptions(opts...),
+		),
+		updateQrisSettings: connect.NewClient[v1.UpdateQrisSettingsRequest, v1.UpdateQrisSettingsResponse](
+			httpClient,
+			baseURL+SaleServiceUpdateQrisSettingsProcedure,
+			connect.WithSchema(saleServiceMethods.ByName("UpdateQrisSettings")),
+			connect.WithClientOptions(opts...),
+		),
+		createQrisPayment: connect.NewClient[v1.CreateQrisPaymentRequest, v1.CreateQrisPaymentResponse](
+			httpClient,
+			baseURL+SaleServiceCreateQrisPaymentProcedure,
+			connect.WithSchema(saleServiceMethods.ByName("CreateQrisPayment")),
+			connect.WithClientOptions(opts...),
+		),
+		confirmQrisPayment: connect.NewClient[v1.ConfirmQrisPaymentRequest, v1.CreateSaleResponse](
+			httpClient,
+			baseURL+SaleServiceConfirmQrisPaymentProcedure,
+			connect.WithSchema(saleServiceMethods.ByName("ConfirmQrisPayment")),
+			connect.WithClientOptions(opts...),
+		),
+		getStockFeatureSetting: connect.NewClient[v1.GetStockFeatureSettingRequest, v1.GetStockFeatureSettingResponse](
+			httpClient,
+			baseURL+SaleServiceGetStockFeatureSettingProcedure,
+			connect.WithSchema(saleServiceMethods.ByName("GetStockFeatureSetting")),
+			connect.WithClientOptions(opts...),
+		),
+		updateStockFeatureSetting: connect.NewClient[v1.UpdateStockFeatureSettingRequest, v1.UpdateStockFeatureSettingResponse](
+			httpClient,
+			baseURL+SaleServiceUpdateStockFeatureSettingProcedure,
+			connect.WithSchema(saleServiceMethods.ByName("UpdateStockFeatureSetting")),
+			connect.WithClientOptions(opts...),
+		),
+		voidSale: connect.NewClient[v1.VoidSaleRequest, v1.VoidSaleResponse](
+			httpClient,
+			baseURL+SaleServiceVoidSaleProcedure,
+			connect.WithSchema(saleServiceMethods.ByName("VoidSale")),
+			connect.WithClientOptions(opts...),
+		),
+		getVoidSettings: connect.NewClient[v1.GetVoidSettingsRequest, v1.GetVoidSettingsResponse](
+			httpClient,
+			baseURL+SaleServiceGetVoidSettingsProcedure,
+			connect.WithSchema(saleServiceMethods.ByName("GetVoidSettings")),
+			connect.WithClientOptions(opts...),
+		),
+		setVoidPin: connect.NewClient[v1.SetVoidPinRequest, v1.SetVoidPinResponse](
+			httpClient,
+			baseURL+SaleServiceSetVoidPinProcedure,
+			connect.WithSchema(saleServiceMethods.ByName("SetVoidPin")),
+			connect.WithClientOptions(opts...),
+		),
+		updateVoidSettings: connect.NewClient[v1.UpdateVoidSettingsRequest, v1.UpdateVoidSettingsResponse](
+			httpClient,
+			baseURL+SaleServiceUpdateVoidSettingsProcedure,
+			connect.WithSchema(saleServiceMethods.ByName("UpdateVoidSettings")),
+			connect.WithClientOptions(opts...),
+		),
+		syncOfflineSales: connect.NewClient[v1.SyncOfflineSalesRequest, v1.SyncOfflineSalesResponse](
+			httpClient,
+			baseURL+SaleServiceSyncOfflineSalesProcedure,
+			connect.WithSchema(saleServiceMethods.ByName("SyncOfflineSales")),
+			connect.WithClientOptions(opts...),
+		),
+		markSaleReviewed: connect.NewClient[v1.MarkSaleReviewedRequest, v1.MarkSaleReviewedResponse](
+			httpClient,
+			baseURL+SaleServiceMarkSaleReviewedProcedure,
+			connect.WithSchema(saleServiceMethods.ByName("MarkSaleReviewed")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // saleServiceClient implements SaleServiceClient.
 type saleServiceClient struct {
-	createSale *connect.Client[v1.CreateSaleRequest, v1.CreateSaleResponse]
+	createSale                 *connect.Client[v1.CreateSaleRequest, v1.CreateSaleResponse]
+	getReceipt                 *connect.Client[v1.GetReceiptRequest, v1.GetReceiptResponse]
+	getStoreReceiptSettings    *connect.Client[v1.GetStoreReceiptSettingsRequest, v1.GetStoreReceiptSettingsResponse]
+	updateStoreReceiptSettings *connect.Client[v1.UpdateStoreReceiptSettingsRequest, v1.UpdateStoreReceiptSettingsResponse]
+	getQrisSettings            *connect.Client[v1.GetQrisSettingsRequest, v1.GetQrisSettingsResponse]
+	updateQrisSettings         *connect.Client[v1.UpdateQrisSettingsRequest, v1.UpdateQrisSettingsResponse]
+	createQrisPayment          *connect.Client[v1.CreateQrisPaymentRequest, v1.CreateQrisPaymentResponse]
+	confirmQrisPayment         *connect.Client[v1.ConfirmQrisPaymentRequest, v1.CreateSaleResponse]
+	getStockFeatureSetting     *connect.Client[v1.GetStockFeatureSettingRequest, v1.GetStockFeatureSettingResponse]
+	updateStockFeatureSetting  *connect.Client[v1.UpdateStockFeatureSettingRequest, v1.UpdateStockFeatureSettingResponse]
+	voidSale                   *connect.Client[v1.VoidSaleRequest, v1.VoidSaleResponse]
+	getVoidSettings            *connect.Client[v1.GetVoidSettingsRequest, v1.GetVoidSettingsResponse]
+	setVoidPin                 *connect.Client[v1.SetVoidPinRequest, v1.SetVoidPinResponse]
+	updateVoidSettings         *connect.Client[v1.UpdateVoidSettingsRequest, v1.UpdateVoidSettingsResponse]
+	syncOfflineSales           *connect.Client[v1.SyncOfflineSalesRequest, v1.SyncOfflineSalesResponse]
+	markSaleReviewed           *connect.Client[v1.MarkSaleReviewedRequest, v1.MarkSaleReviewedResponse]
 }
 
 // CreateSale calls pos.v1.SaleService.CreateSale.
@@ -72,9 +234,99 @@ func (c *saleServiceClient) CreateSale(ctx context.Context, req *connect.Request
 	return c.createSale.CallUnary(ctx, req)
 }
 
+// GetReceipt calls pos.v1.SaleService.GetReceipt.
+func (c *saleServiceClient) GetReceipt(ctx context.Context, req *connect.Request[v1.GetReceiptRequest]) (*connect.Response[v1.GetReceiptResponse], error) {
+	return c.getReceipt.CallUnary(ctx, req)
+}
+
+// GetStoreReceiptSettings calls pos.v1.SaleService.GetStoreReceiptSettings.
+func (c *saleServiceClient) GetStoreReceiptSettings(ctx context.Context, req *connect.Request[v1.GetStoreReceiptSettingsRequest]) (*connect.Response[v1.GetStoreReceiptSettingsResponse], error) {
+	return c.getStoreReceiptSettings.CallUnary(ctx, req)
+}
+
+// UpdateStoreReceiptSettings calls pos.v1.SaleService.UpdateStoreReceiptSettings.
+func (c *saleServiceClient) UpdateStoreReceiptSettings(ctx context.Context, req *connect.Request[v1.UpdateStoreReceiptSettingsRequest]) (*connect.Response[v1.UpdateStoreReceiptSettingsResponse], error) {
+	return c.updateStoreReceiptSettings.CallUnary(ctx, req)
+}
+
+// GetQrisSettings calls pos.v1.SaleService.GetQrisSettings.
+func (c *saleServiceClient) GetQrisSettings(ctx context.Context, req *connect.Request[v1.GetQrisSettingsRequest]) (*connect.Response[v1.GetQrisSettingsResponse], error) {
+	return c.getQrisSettings.CallUnary(ctx, req)
+}
+
+// UpdateQrisSettings calls pos.v1.SaleService.UpdateQrisSettings.
+func (c *saleServiceClient) UpdateQrisSettings(ctx context.Context, req *connect.Request[v1.UpdateQrisSettingsRequest]) (*connect.Response[v1.UpdateQrisSettingsResponse], error) {
+	return c.updateQrisSettings.CallUnary(ctx, req)
+}
+
+// CreateQrisPayment calls pos.v1.SaleService.CreateQrisPayment.
+func (c *saleServiceClient) CreateQrisPayment(ctx context.Context, req *connect.Request[v1.CreateQrisPaymentRequest]) (*connect.Response[v1.CreateQrisPaymentResponse], error) {
+	return c.createQrisPayment.CallUnary(ctx, req)
+}
+
+// ConfirmQrisPayment calls pos.v1.SaleService.ConfirmQrisPayment.
+func (c *saleServiceClient) ConfirmQrisPayment(ctx context.Context, req *connect.Request[v1.ConfirmQrisPaymentRequest]) (*connect.Response[v1.CreateSaleResponse], error) {
+	return c.confirmQrisPayment.CallUnary(ctx, req)
+}
+
+// GetStockFeatureSetting calls pos.v1.SaleService.GetStockFeatureSetting.
+func (c *saleServiceClient) GetStockFeatureSetting(ctx context.Context, req *connect.Request[v1.GetStockFeatureSettingRequest]) (*connect.Response[v1.GetStockFeatureSettingResponse], error) {
+	return c.getStockFeatureSetting.CallUnary(ctx, req)
+}
+
+// UpdateStockFeatureSetting calls pos.v1.SaleService.UpdateStockFeatureSetting.
+func (c *saleServiceClient) UpdateStockFeatureSetting(ctx context.Context, req *connect.Request[v1.UpdateStockFeatureSettingRequest]) (*connect.Response[v1.UpdateStockFeatureSettingResponse], error) {
+	return c.updateStockFeatureSetting.CallUnary(ctx, req)
+}
+
+// VoidSale calls pos.v1.SaleService.VoidSale.
+func (c *saleServiceClient) VoidSale(ctx context.Context, req *connect.Request[v1.VoidSaleRequest]) (*connect.Response[v1.VoidSaleResponse], error) {
+	return c.voidSale.CallUnary(ctx, req)
+}
+
+// GetVoidSettings calls pos.v1.SaleService.GetVoidSettings.
+func (c *saleServiceClient) GetVoidSettings(ctx context.Context, req *connect.Request[v1.GetVoidSettingsRequest]) (*connect.Response[v1.GetVoidSettingsResponse], error) {
+	return c.getVoidSettings.CallUnary(ctx, req)
+}
+
+// SetVoidPin calls pos.v1.SaleService.SetVoidPin.
+func (c *saleServiceClient) SetVoidPin(ctx context.Context, req *connect.Request[v1.SetVoidPinRequest]) (*connect.Response[v1.SetVoidPinResponse], error) {
+	return c.setVoidPin.CallUnary(ctx, req)
+}
+
+// UpdateVoidSettings calls pos.v1.SaleService.UpdateVoidSettings.
+func (c *saleServiceClient) UpdateVoidSettings(ctx context.Context, req *connect.Request[v1.UpdateVoidSettingsRequest]) (*connect.Response[v1.UpdateVoidSettingsResponse], error) {
+	return c.updateVoidSettings.CallUnary(ctx, req)
+}
+
+// SyncOfflineSales calls pos.v1.SaleService.SyncOfflineSales.
+func (c *saleServiceClient) SyncOfflineSales(ctx context.Context, req *connect.Request[v1.SyncOfflineSalesRequest]) (*connect.Response[v1.SyncOfflineSalesResponse], error) {
+	return c.syncOfflineSales.CallUnary(ctx, req)
+}
+
+// MarkSaleReviewed calls pos.v1.SaleService.MarkSaleReviewed.
+func (c *saleServiceClient) MarkSaleReviewed(ctx context.Context, req *connect.Request[v1.MarkSaleReviewedRequest]) (*connect.Response[v1.MarkSaleReviewedResponse], error) {
+	return c.markSaleReviewed.CallUnary(ctx, req)
+}
+
 // SaleServiceHandler is an implementation of the pos.v1.SaleService service.
 type SaleServiceHandler interface {
 	CreateSale(context.Context, *connect.Request[v1.CreateSaleRequest]) (*connect.Response[v1.CreateSaleResponse], error)
+	GetReceipt(context.Context, *connect.Request[v1.GetReceiptRequest]) (*connect.Response[v1.GetReceiptResponse], error)
+	GetStoreReceiptSettings(context.Context, *connect.Request[v1.GetStoreReceiptSettingsRequest]) (*connect.Response[v1.GetStoreReceiptSettingsResponse], error)
+	UpdateStoreReceiptSettings(context.Context, *connect.Request[v1.UpdateStoreReceiptSettingsRequest]) (*connect.Response[v1.UpdateStoreReceiptSettingsResponse], error)
+	GetQrisSettings(context.Context, *connect.Request[v1.GetQrisSettingsRequest]) (*connect.Response[v1.GetQrisSettingsResponse], error)
+	UpdateQrisSettings(context.Context, *connect.Request[v1.UpdateQrisSettingsRequest]) (*connect.Response[v1.UpdateQrisSettingsResponse], error)
+	CreateQrisPayment(context.Context, *connect.Request[v1.CreateQrisPaymentRequest]) (*connect.Response[v1.CreateQrisPaymentResponse], error)
+	ConfirmQrisPayment(context.Context, *connect.Request[v1.ConfirmQrisPaymentRequest]) (*connect.Response[v1.CreateSaleResponse], error)
+	GetStockFeatureSetting(context.Context, *connect.Request[v1.GetStockFeatureSettingRequest]) (*connect.Response[v1.GetStockFeatureSettingResponse], error)
+	UpdateStockFeatureSetting(context.Context, *connect.Request[v1.UpdateStockFeatureSettingRequest]) (*connect.Response[v1.UpdateStockFeatureSettingResponse], error)
+	VoidSale(context.Context, *connect.Request[v1.VoidSaleRequest]) (*connect.Response[v1.VoidSaleResponse], error)
+	GetVoidSettings(context.Context, *connect.Request[v1.GetVoidSettingsRequest]) (*connect.Response[v1.GetVoidSettingsResponse], error)
+	SetVoidPin(context.Context, *connect.Request[v1.SetVoidPinRequest]) (*connect.Response[v1.SetVoidPinResponse], error)
+	UpdateVoidSettings(context.Context, *connect.Request[v1.UpdateVoidSettingsRequest]) (*connect.Response[v1.UpdateVoidSettingsResponse], error)
+	SyncOfflineSales(context.Context, *connect.Request[v1.SyncOfflineSalesRequest]) (*connect.Response[v1.SyncOfflineSalesResponse], error)
+	MarkSaleReviewed(context.Context, *connect.Request[v1.MarkSaleReviewedRequest]) (*connect.Response[v1.MarkSaleReviewedResponse], error)
 }
 
 // NewSaleServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -90,10 +342,130 @@ func NewSaleServiceHandler(svc SaleServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(saleServiceMethods.ByName("CreateSale")),
 		connect.WithHandlerOptions(opts...),
 	)
+	saleServiceGetReceiptHandler := connect.NewUnaryHandler(
+		SaleServiceGetReceiptProcedure,
+		svc.GetReceipt,
+		connect.WithSchema(saleServiceMethods.ByName("GetReceipt")),
+		connect.WithHandlerOptions(opts...),
+	)
+	saleServiceGetStoreReceiptSettingsHandler := connect.NewUnaryHandler(
+		SaleServiceGetStoreReceiptSettingsProcedure,
+		svc.GetStoreReceiptSettings,
+		connect.WithSchema(saleServiceMethods.ByName("GetStoreReceiptSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	saleServiceUpdateStoreReceiptSettingsHandler := connect.NewUnaryHandler(
+		SaleServiceUpdateStoreReceiptSettingsProcedure,
+		svc.UpdateStoreReceiptSettings,
+		connect.WithSchema(saleServiceMethods.ByName("UpdateStoreReceiptSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	saleServiceGetQrisSettingsHandler := connect.NewUnaryHandler(
+		SaleServiceGetQrisSettingsProcedure,
+		svc.GetQrisSettings,
+		connect.WithSchema(saleServiceMethods.ByName("GetQrisSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	saleServiceUpdateQrisSettingsHandler := connect.NewUnaryHandler(
+		SaleServiceUpdateQrisSettingsProcedure,
+		svc.UpdateQrisSettings,
+		connect.WithSchema(saleServiceMethods.ByName("UpdateQrisSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	saleServiceCreateQrisPaymentHandler := connect.NewUnaryHandler(
+		SaleServiceCreateQrisPaymentProcedure,
+		svc.CreateQrisPayment,
+		connect.WithSchema(saleServiceMethods.ByName("CreateQrisPayment")),
+		connect.WithHandlerOptions(opts...),
+	)
+	saleServiceConfirmQrisPaymentHandler := connect.NewUnaryHandler(
+		SaleServiceConfirmQrisPaymentProcedure,
+		svc.ConfirmQrisPayment,
+		connect.WithSchema(saleServiceMethods.ByName("ConfirmQrisPayment")),
+		connect.WithHandlerOptions(opts...),
+	)
+	saleServiceGetStockFeatureSettingHandler := connect.NewUnaryHandler(
+		SaleServiceGetStockFeatureSettingProcedure,
+		svc.GetStockFeatureSetting,
+		connect.WithSchema(saleServiceMethods.ByName("GetStockFeatureSetting")),
+		connect.WithHandlerOptions(opts...),
+	)
+	saleServiceUpdateStockFeatureSettingHandler := connect.NewUnaryHandler(
+		SaleServiceUpdateStockFeatureSettingProcedure,
+		svc.UpdateStockFeatureSetting,
+		connect.WithSchema(saleServiceMethods.ByName("UpdateStockFeatureSetting")),
+		connect.WithHandlerOptions(opts...),
+	)
+	saleServiceVoidSaleHandler := connect.NewUnaryHandler(
+		SaleServiceVoidSaleProcedure,
+		svc.VoidSale,
+		connect.WithSchema(saleServiceMethods.ByName("VoidSale")),
+		connect.WithHandlerOptions(opts...),
+	)
+	saleServiceGetVoidSettingsHandler := connect.NewUnaryHandler(
+		SaleServiceGetVoidSettingsProcedure,
+		svc.GetVoidSettings,
+		connect.WithSchema(saleServiceMethods.ByName("GetVoidSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	saleServiceSetVoidPinHandler := connect.NewUnaryHandler(
+		SaleServiceSetVoidPinProcedure,
+		svc.SetVoidPin,
+		connect.WithSchema(saleServiceMethods.ByName("SetVoidPin")),
+		connect.WithHandlerOptions(opts...),
+	)
+	saleServiceUpdateVoidSettingsHandler := connect.NewUnaryHandler(
+		SaleServiceUpdateVoidSettingsProcedure,
+		svc.UpdateVoidSettings,
+		connect.WithSchema(saleServiceMethods.ByName("UpdateVoidSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	saleServiceSyncOfflineSalesHandler := connect.NewUnaryHandler(
+		SaleServiceSyncOfflineSalesProcedure,
+		svc.SyncOfflineSales,
+		connect.WithSchema(saleServiceMethods.ByName("SyncOfflineSales")),
+		connect.WithHandlerOptions(opts...),
+	)
+	saleServiceMarkSaleReviewedHandler := connect.NewUnaryHandler(
+		SaleServiceMarkSaleReviewedProcedure,
+		svc.MarkSaleReviewed,
+		connect.WithSchema(saleServiceMethods.ByName("MarkSaleReviewed")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/pos.v1.SaleService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SaleServiceCreateSaleProcedure:
 			saleServiceCreateSaleHandler.ServeHTTP(w, r)
+		case SaleServiceGetReceiptProcedure:
+			saleServiceGetReceiptHandler.ServeHTTP(w, r)
+		case SaleServiceGetStoreReceiptSettingsProcedure:
+			saleServiceGetStoreReceiptSettingsHandler.ServeHTTP(w, r)
+		case SaleServiceUpdateStoreReceiptSettingsProcedure:
+			saleServiceUpdateStoreReceiptSettingsHandler.ServeHTTP(w, r)
+		case SaleServiceGetQrisSettingsProcedure:
+			saleServiceGetQrisSettingsHandler.ServeHTTP(w, r)
+		case SaleServiceUpdateQrisSettingsProcedure:
+			saleServiceUpdateQrisSettingsHandler.ServeHTTP(w, r)
+		case SaleServiceCreateQrisPaymentProcedure:
+			saleServiceCreateQrisPaymentHandler.ServeHTTP(w, r)
+		case SaleServiceConfirmQrisPaymentProcedure:
+			saleServiceConfirmQrisPaymentHandler.ServeHTTP(w, r)
+		case SaleServiceGetStockFeatureSettingProcedure:
+			saleServiceGetStockFeatureSettingHandler.ServeHTTP(w, r)
+		case SaleServiceUpdateStockFeatureSettingProcedure:
+			saleServiceUpdateStockFeatureSettingHandler.ServeHTTP(w, r)
+		case SaleServiceVoidSaleProcedure:
+			saleServiceVoidSaleHandler.ServeHTTP(w, r)
+		case SaleServiceGetVoidSettingsProcedure:
+			saleServiceGetVoidSettingsHandler.ServeHTTP(w, r)
+		case SaleServiceSetVoidPinProcedure:
+			saleServiceSetVoidPinHandler.ServeHTTP(w, r)
+		case SaleServiceUpdateVoidSettingsProcedure:
+			saleServiceUpdateVoidSettingsHandler.ServeHTTP(w, r)
+		case SaleServiceSyncOfflineSalesProcedure:
+			saleServiceSyncOfflineSalesHandler.ServeHTTP(w, r)
+		case SaleServiceMarkSaleReviewedProcedure:
+			saleServiceMarkSaleReviewedHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -105,4 +477,64 @@ type UnimplementedSaleServiceHandler struct{}
 
 func (UnimplementedSaleServiceHandler) CreateSale(context.Context, *connect.Request[v1.CreateSaleRequest]) (*connect.Response[v1.CreateSaleResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.SaleService.CreateSale is not implemented"))
+}
+
+func (UnimplementedSaleServiceHandler) GetReceipt(context.Context, *connect.Request[v1.GetReceiptRequest]) (*connect.Response[v1.GetReceiptResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.SaleService.GetReceipt is not implemented"))
+}
+
+func (UnimplementedSaleServiceHandler) GetStoreReceiptSettings(context.Context, *connect.Request[v1.GetStoreReceiptSettingsRequest]) (*connect.Response[v1.GetStoreReceiptSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.SaleService.GetStoreReceiptSettings is not implemented"))
+}
+
+func (UnimplementedSaleServiceHandler) UpdateStoreReceiptSettings(context.Context, *connect.Request[v1.UpdateStoreReceiptSettingsRequest]) (*connect.Response[v1.UpdateStoreReceiptSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.SaleService.UpdateStoreReceiptSettings is not implemented"))
+}
+
+func (UnimplementedSaleServiceHandler) GetQrisSettings(context.Context, *connect.Request[v1.GetQrisSettingsRequest]) (*connect.Response[v1.GetQrisSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.SaleService.GetQrisSettings is not implemented"))
+}
+
+func (UnimplementedSaleServiceHandler) UpdateQrisSettings(context.Context, *connect.Request[v1.UpdateQrisSettingsRequest]) (*connect.Response[v1.UpdateQrisSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.SaleService.UpdateQrisSettings is not implemented"))
+}
+
+func (UnimplementedSaleServiceHandler) CreateQrisPayment(context.Context, *connect.Request[v1.CreateQrisPaymentRequest]) (*connect.Response[v1.CreateQrisPaymentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.SaleService.CreateQrisPayment is not implemented"))
+}
+
+func (UnimplementedSaleServiceHandler) ConfirmQrisPayment(context.Context, *connect.Request[v1.ConfirmQrisPaymentRequest]) (*connect.Response[v1.CreateSaleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.SaleService.ConfirmQrisPayment is not implemented"))
+}
+
+func (UnimplementedSaleServiceHandler) GetStockFeatureSetting(context.Context, *connect.Request[v1.GetStockFeatureSettingRequest]) (*connect.Response[v1.GetStockFeatureSettingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.SaleService.GetStockFeatureSetting is not implemented"))
+}
+
+func (UnimplementedSaleServiceHandler) UpdateStockFeatureSetting(context.Context, *connect.Request[v1.UpdateStockFeatureSettingRequest]) (*connect.Response[v1.UpdateStockFeatureSettingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.SaleService.UpdateStockFeatureSetting is not implemented"))
+}
+
+func (UnimplementedSaleServiceHandler) VoidSale(context.Context, *connect.Request[v1.VoidSaleRequest]) (*connect.Response[v1.VoidSaleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.SaleService.VoidSale is not implemented"))
+}
+
+func (UnimplementedSaleServiceHandler) GetVoidSettings(context.Context, *connect.Request[v1.GetVoidSettingsRequest]) (*connect.Response[v1.GetVoidSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.SaleService.GetVoidSettings is not implemented"))
+}
+
+func (UnimplementedSaleServiceHandler) SetVoidPin(context.Context, *connect.Request[v1.SetVoidPinRequest]) (*connect.Response[v1.SetVoidPinResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.SaleService.SetVoidPin is not implemented"))
+}
+
+func (UnimplementedSaleServiceHandler) UpdateVoidSettings(context.Context, *connect.Request[v1.UpdateVoidSettingsRequest]) (*connect.Response[v1.UpdateVoidSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.SaleService.UpdateVoidSettings is not implemented"))
+}
+
+func (UnimplementedSaleServiceHandler) SyncOfflineSales(context.Context, *connect.Request[v1.SyncOfflineSalesRequest]) (*connect.Response[v1.SyncOfflineSalesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.SaleService.SyncOfflineSales is not implemented"))
+}
+
+func (UnimplementedSaleServiceHandler) MarkSaleReviewed(context.Context, *connect.Request[v1.MarkSaleReviewedRequest]) (*connect.Response[v1.MarkSaleReviewedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.SaleService.MarkSaleReviewed is not implemented"))
 }

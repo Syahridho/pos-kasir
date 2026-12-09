@@ -7,22 +7,29 @@ package db
 
 import (
 	"context"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const createProduct = `-- name: CreateProduct :one
-INSERT INTO products (name, price, image_url)
-VALUES ($1, $2, $3)
-RETURNING id, name, price, is_active, created_at, updated_at, image_url
+const archiveProduct = `-- name: ArchiveProduct :one
+UPDATE products
+SET is_active = false,
+    archived_at = now(),
+    archived_by = $2,
+    updated_at = now(),
+    updated_by = $2
+WHERE id = $1 AND archived_at IS NULL
+RETURNING id, name, price, is_active, created_at, updated_at, image_url, category_id, track_stock, stock_quantity, low_stock_threshold, archived_at, archived_by, updated_by
 `
 
-type CreateProductParams struct {
-	Name     string
-	Price    int64
-	ImageUrl string
+type ArchiveProductParams struct {
+	ID         uuid.UUID
+	ArchivedBy pgtype.UUID
 }
 
-func (q *Queries) CreateProduct(ctx context.Context, arg CreateProductParams) (Product, error) {
-	row := q.db.QueryRow(ctx, createProduct, arg.Name, arg.Price, arg.ImageUrl)
+func (q *Queries) ArchiveProduct(ctx context.Context, arg ArchiveProductParams) (Product, error) {
+	row := q.db.QueryRow(ctx, archiveProduct, arg.ID, arg.ArchivedBy)
 	var i Product
 	err := row.Scan(
 		&i.ID,
@@ -32,13 +39,400 @@ func (q *Queries) CreateProduct(ctx context.Context, arg CreateProductParams) (P
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ImageUrl,
+		&i.CategoryID,
+		&i.TrackStock,
+		&i.StockQuantity,
+		&i.LowStockThreshold,
+		&i.ArchivedAt,
+		&i.ArchivedBy,
+		&i.UpdatedBy,
 	)
 	return i, err
 }
 
+const countActiveProductsByCategory = `-- name: CountActiveProductsByCategory :many
+SELECT
+    COALESCE(category_id, '00000000-0000-0000-0000-000000000000'::uuid) AS category_id,
+    COUNT(*)::int AS product_count
+FROM products
+WHERE archived_at IS NULL
+GROUP BY category_id
+`
+
+type CountActiveProductsByCategoryRow struct {
+	CategoryID   pgtype.UUID
+	ProductCount int32
+}
+
+func (q *Queries) CountActiveProductsByCategory(ctx context.Context) ([]CountActiveProductsByCategoryRow, error) {
+	rows, err := q.db.Query(ctx, countActiveProductsByCategory)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountActiveProductsByCategoryRow
+	for rows.Next() {
+		var i CountActiveProductsByCategoryRow
+		if err := rows.Scan(&i.CategoryID, &i.ProductCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const countProductCategories = `-- name: CountProductCategories :one
+SELECT COUNT(*)::int FROM product_categories
+`
+
+func (q *Queries) CountProductCategories(ctx context.Context) (int32, error) {
+	row := q.db.QueryRow(ctx, countProductCategories)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const countProductsInCategory = `-- name: CountProductsInCategory :one
+SELECT COUNT(*)::int FROM products
+WHERE category_id = $1 AND archived_at IS NULL
+`
+
+func (q *Queries) CountProductsInCategory(ctx context.Context, categoryID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countProductsInCategory, categoryID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const createProduct = `-- name: CreateProduct :one
+INSERT INTO products (name, price, image_url, category_id)
+VALUES ($1, $2, $3, $4)
+RETURNING id, name, price, is_active, created_at, updated_at, image_url, category_id, track_stock, stock_quantity, low_stock_threshold, archived_at, archived_by, updated_by
+`
+
+type CreateProductParams struct {
+	Name       string
+	Price      int64
+	ImageUrl   string
+	CategoryID pgtype.UUID
+}
+
+func (q *Queries) CreateProduct(ctx context.Context, arg CreateProductParams) (Product, error) {
+	row := q.db.QueryRow(ctx, createProduct,
+		arg.Name,
+		arg.Price,
+		arg.ImageUrl,
+		arg.CategoryID,
+	)
+	var i Product
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Price,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ImageUrl,
+		&i.CategoryID,
+		&i.TrackStock,
+		&i.StockQuantity,
+		&i.LowStockThreshold,
+		&i.ArchivedAt,
+		&i.ArchivedBy,
+		&i.UpdatedBy,
+	)
+	return i, err
+}
+
+const createProductCategory = `-- name: CreateProductCategory :one
+INSERT INTO product_categories (name, sort_order)
+VALUES ($1, $2)
+RETURNING id, name, sort_order, created_at
+`
+
+type CreateProductCategoryParams struct {
+	Name      string
+	SortOrder int32
+}
+
+func (q *Queries) CreateProductCategory(ctx context.Context, arg CreateProductCategoryParams) (ProductCategory, error) {
+	row := q.db.QueryRow(ctx, createProductCategory, arg.Name, arg.SortOrder)
+	var i ProductCategory
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.SortOrder,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const deactivateEmptyCategoryDiscounts = `-- name: DeactivateEmptyCategoryDiscounts :many
+UPDATE discounts
+SET is_active = false,
+    updated_at = now()
+WHERE id = ANY($1::uuid[])
+  AND scope = 'categories'
+  AND is_active = true
+  AND NOT EXISTS (
+      SELECT 1 FROM discount_categories dc WHERE dc.discount_id = discounts.id
+  )
+RETURNING id
+`
+
+func (q *Queries) DeactivateEmptyCategoryDiscounts(ctx context.Context, discountIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, deactivateEmptyCategoryDiscounts, discountIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deleteDiscountCategoriesByCategory = `-- name: DeleteDiscountCategoriesByCategory :many
+DELETE FROM discount_categories
+WHERE category_id = $1
+RETURNING discount_id
+`
+
+func (q *Queries) DeleteDiscountCategoriesByCategory(ctx context.Context, categoryID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, deleteDiscountCategoriesByCategory, categoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var discount_id uuid.UUID
+		if err := rows.Scan(&discount_id); err != nil {
+			return nil, err
+		}
+		items = append(items, discount_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deleteProductCategory = `-- name: DeleteProductCategory :one
+DELETE FROM product_categories
+WHERE id = $1
+RETURNING id, name, sort_order, created_at
+`
+
+func (q *Queries) DeleteProductCategory(ctx context.Context, id uuid.UUID) (ProductCategory, error) {
+	row := q.db.QueryRow(ctx, deleteProductCategory, id)
+	var i ProductCategory
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.SortOrder,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getCategoriesSeeded = `-- name: GetCategoriesSeeded :one
+SELECT categories_seeded FROM store_settings WHERE id = 1
+`
+
+func (q *Queries) GetCategoriesSeeded(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, getCategoriesSeeded)
+	var categories_seeded bool
+	err := row.Scan(&categories_seeded)
+	return categories_seeded, err
+}
+
+const getProductAnyStatus = `-- name: GetProductAnyStatus :one
+SELECT id, name, price, is_active, created_at, updated_at, image_url, category_id, track_stock, stock_quantity, low_stock_threshold, archived_at, archived_by, updated_by FROM products
+WHERE id = $1
+`
+
+func (q *Queries) GetProductAnyStatus(ctx context.Context, id uuid.UUID) (Product, error) {
+	row := q.db.QueryRow(ctx, getProductAnyStatus, id)
+	var i Product
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Price,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ImageUrl,
+		&i.CategoryID,
+		&i.TrackStock,
+		&i.StockQuantity,
+		&i.LowStockThreshold,
+		&i.ArchivedAt,
+		&i.ArchivedBy,
+		&i.UpdatedBy,
+	)
+	return i, err
+}
+
+const getProductCategory = `-- name: GetProductCategory :one
+SELECT id, name, sort_order, created_at FROM product_categories
+WHERE id = $1
+`
+
+func (q *Queries) GetProductCategory(ctx context.Context, id uuid.UUID) (ProductCategory, error) {
+	row := q.db.QueryRow(ctx, getProductCategory, id)
+	var i ProductCategory
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.SortOrder,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getProductForUpdate = `-- name: GetProductForUpdate :one
+SELECT id, name, price, is_active, created_at, updated_at, image_url, category_id, track_stock, stock_quantity, low_stock_threshold, archived_at, archived_by, updated_by FROM products
+WHERE id = $1 AND is_active = true
+FOR UPDATE
+`
+
+func (q *Queries) GetProductForUpdate(ctx context.Context, id uuid.UUID) (Product, error) {
+	row := q.db.QueryRow(ctx, getProductForUpdate, id)
+	var i Product
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Price,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ImageUrl,
+		&i.CategoryID,
+		&i.TrackStock,
+		&i.StockQuantity,
+		&i.LowStockThreshold,
+		&i.ArchivedAt,
+		&i.ArchivedBy,
+		&i.UpdatedBy,
+	)
+	return i, err
+}
+
+const insertStockMovement = `-- name: InsertStockMovement :one
+INSERT INTO stock_movements (
+    product_id, type, quantity_delta, quantity_after, note, reference_id, created_by
+)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+RETURNING id, product_id, type, quantity_delta, quantity_after, note, reference_id, created_by, created_at
+`
+
+type InsertStockMovementParams struct {
+	ProductID     uuid.UUID
+	Type          string
+	QuantityDelta int32
+	QuantityAfter int32
+	Note          string
+	ReferenceID   pgtype.UUID
+	CreatedBy     pgtype.UUID
+}
+
+func (q *Queries) InsertStockMovement(ctx context.Context, arg InsertStockMovementParams) (StockMovement, error) {
+	row := q.db.QueryRow(ctx, insertStockMovement,
+		arg.ProductID,
+		arg.Type,
+		arg.QuantityDelta,
+		arg.QuantityAfter,
+		arg.Note,
+		arg.ReferenceID,
+		arg.CreatedBy,
+	)
+	var i StockMovement
+	err := row.Scan(
+		&i.ID,
+		&i.ProductID,
+		&i.Type,
+		&i.QuantityDelta,
+		&i.QuantityAfter,
+		&i.Note,
+		&i.ReferenceID,
+		&i.CreatedBy,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const listDiscountsUsingCategory = `-- name: ListDiscountsUsingCategory :many
+SELECT dc.discount_id
+FROM discount_categories dc
+JOIN discounts d ON d.id = dc.discount_id
+WHERE dc.category_id = $1 AND d.deleted_at IS NULL
+`
+
+func (q *Queries) ListDiscountsUsingCategory(ctx context.Context, categoryID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listDiscountsUsingCategory, categoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var discount_id uuid.UUID
+		if err := rows.Scan(&discount_id); err != nil {
+			return nil, err
+		}
+		items = append(items, discount_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProductCategories = `-- name: ListProductCategories :many
+SELECT id, name, sort_order, created_at FROM product_categories
+ORDER BY sort_order ASC, name ASC
+`
+
+func (q *Queries) ListProductCategories(ctx context.Context) ([]ProductCategory, error) {
+	rows, err := q.db.Query(ctx, listProductCategories)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ProductCategory
+	for rows.Next() {
+		var i ProductCategory
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.SortOrder,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listProducts = `-- name: ListProducts :many
-SELECT id, name, price, is_active, created_at, updated_at, image_url FROM products
-WHERE is_active = true
+SELECT id, name, price, is_active, created_at, updated_at, image_url, category_id, track_stock, stock_quantity, low_stock_threshold, archived_at, archived_by, updated_by FROM products
+WHERE archived_at IS NULL AND is_active = true
 ORDER BY name
 `
 
@@ -59,6 +453,13 @@ func (q *Queries) ListProducts(ctx context.Context) ([]Product, error) {
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.ImageUrl,
+			&i.CategoryID,
+			&i.TrackStock,
+			&i.StockQuantity,
+			&i.LowStockThreshold,
+			&i.ArchivedAt,
+			&i.ArchivedBy,
+			&i.UpdatedBy,
 		); err != nil {
 			return nil, err
 		}
@@ -68,4 +469,396 @@ func (q *Queries) ListProducts(ctx context.Context) ([]Product, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const listProductsAdmin = `-- name: ListProductsAdmin :many
+SELECT id, name, price, is_active, created_at, updated_at, image_url, category_id, track_stock, stock_quantity, low_stock_threshold, archived_at, archived_by, updated_by FROM products
+WHERE (
+    ($1::boolean = true)
+    OR archived_at IS NULL
+)
+  AND ($2::text IS NULL OR name ILIKE '%' || $2::text || '%')
+  AND ($3::uuid IS NULL OR category_id = $3::uuid)
+ORDER BY archived_at IS NOT NULL ASC, name ASC
+`
+
+type ListProductsAdminParams struct {
+	IncludeArchived bool
+	Search          pgtype.Text
+	CategoryID      pgtype.UUID
+}
+
+func (q *Queries) ListProductsAdmin(ctx context.Context, arg ListProductsAdminParams) ([]Product, error) {
+	rows, err := q.db.Query(ctx, listProductsAdmin, arg.IncludeArchived, arg.Search, arg.CategoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Product
+	for rows.Next() {
+		var i Product
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Price,
+			&i.IsActive,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ImageUrl,
+			&i.CategoryID,
+			&i.TrackStock,
+			&i.StockQuantity,
+			&i.LowStockThreshold,
+			&i.ArchivedAt,
+			&i.ArchivedBy,
+			&i.UpdatedBy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStockMovements = `-- name: ListStockMovements :many
+SELECT
+    sm.id,
+    sm.product_id,
+    sm.type,
+    sm.quantity_delta,
+    sm.quantity_after,
+    sm.note,
+    sm.reference_id,
+    sm.created_at,
+    COALESCE(NULLIF(btrim(e.name), ''), e.email, 'Sistem') AS created_by_name
+FROM stock_movements sm
+LEFT JOIN employees e ON e.id = sm.created_by
+WHERE sm.product_id = $1
+  AND ($2::timestamptz IS NULL OR sm.created_at < $2::timestamptz)
+ORDER BY sm.created_at DESC, sm.id DESC
+LIMIT $3
+`
+
+type ListStockMovementsParams struct {
+	ProductID  uuid.UUID
+	BeforeTime pgtype.Timestamptz
+	MaxRows    int32
+}
+
+type ListStockMovementsRow struct {
+	ID            uuid.UUID
+	ProductID     uuid.UUID
+	Type          string
+	QuantityDelta int32
+	QuantityAfter int32
+	Note          string
+	ReferenceID   pgtype.UUID
+	CreatedAt     pgtype.Timestamptz
+	CreatedByName string
+}
+
+func (q *Queries) ListStockMovements(ctx context.Context, arg ListStockMovementsParams) ([]ListStockMovementsRow, error) {
+	rows, err := q.db.Query(ctx, listStockMovements, arg.ProductID, arg.BeforeTime, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListStockMovementsRow
+	for rows.Next() {
+		var i ListStockMovementsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProductID,
+			&i.Type,
+			&i.QuantityDelta,
+			&i.QuantityAfter,
+			&i.Note,
+			&i.ReferenceID,
+			&i.CreatedAt,
+			&i.CreatedByName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const markCategoriesSeeded = `-- name: MarkCategoriesSeeded :exec
+UPDATE store_settings SET categories_seeded = true WHERE id = 1
+`
+
+func (q *Queries) MarkCategoriesSeeded(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, markCategoriesSeeded)
+	return err
+}
+
+const maxCategorySortOrder = `-- name: MaxCategorySortOrder :one
+SELECT COALESCE(MAX(sort_order), 0)::int FROM product_categories
+`
+
+func (q *Queries) MaxCategorySortOrder(ctx context.Context) (int32, error) {
+	row := q.db.QueryRow(ctx, maxCategorySortOrder)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const restoreProduct = `-- name: RestoreProduct :one
+UPDATE products
+SET is_active = true,
+    archived_at = NULL,
+    archived_by = NULL,
+    updated_at = now(),
+    updated_by = $2
+WHERE id = $1 AND archived_at IS NOT NULL
+RETURNING id, name, price, is_active, created_at, updated_at, image_url, category_id, track_stock, stock_quantity, low_stock_threshold, archived_at, archived_by, updated_by
+`
+
+type RestoreProductParams struct {
+	ID        uuid.UUID
+	UpdatedBy pgtype.UUID
+}
+
+func (q *Queries) RestoreProduct(ctx context.Context, arg RestoreProductParams) (Product, error) {
+	row := q.db.QueryRow(ctx, restoreProduct, arg.ID, arg.UpdatedBy)
+	var i Product
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Price,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ImageUrl,
+		&i.CategoryID,
+		&i.TrackStock,
+		&i.StockQuantity,
+		&i.LowStockThreshold,
+		&i.ArchivedAt,
+		&i.ArchivedBy,
+		&i.UpdatedBy,
+	)
+	return i, err
+}
+
+const seedDefaultProductCategories = `-- name: SeedDefaultProductCategories :exec
+INSERT INTO product_categories (name, sort_order)
+VALUES
+    ('Makanan', 1),
+    ('Minuman', 2),
+    ('Camilan', 3)
+ON CONFLICT DO NOTHING
+`
+
+func (q *Queries) SeedDefaultProductCategories(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, seedDefaultProductCategories)
+	return err
+}
+
+const setProductStockAbsolute = `-- name: SetProductStockAbsolute :one
+UPDATE products
+SET stock_quantity = $2,
+    updated_at = now()
+WHERE id = $1 AND is_active = true
+RETURNING id, name, price, is_active, created_at, updated_at, image_url, category_id, track_stock, stock_quantity, low_stock_threshold, archived_at, archived_by, updated_by
+`
+
+type SetProductStockAbsoluteParams struct {
+	ID            uuid.UUID
+	StockQuantity int32
+}
+
+func (q *Queries) SetProductStockAbsolute(ctx context.Context, arg SetProductStockAbsoluteParams) (Product, error) {
+	row := q.db.QueryRow(ctx, setProductStockAbsolute, arg.ID, arg.StockQuantity)
+	var i Product
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Price,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ImageUrl,
+		&i.CategoryID,
+		&i.TrackStock,
+		&i.StockQuantity,
+		&i.LowStockThreshold,
+		&i.ArchivedAt,
+		&i.ArchivedBy,
+		&i.UpdatedBy,
+	)
+	return i, err
+}
+
+const updateProductCategoryName = `-- name: UpdateProductCategoryName :one
+UPDATE product_categories
+SET name = $2
+WHERE id = $1
+RETURNING id, name, sort_order, created_at
+`
+
+type UpdateProductCategoryNameParams struct {
+	ID   uuid.UUID
+	Name string
+}
+
+func (q *Queries) UpdateProductCategoryName(ctx context.Context, arg UpdateProductCategoryNameParams) (ProductCategory, error) {
+	row := q.db.QueryRow(ctx, updateProductCategoryName, arg.ID, arg.Name)
+	var i ProductCategory
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.SortOrder,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const updateProductCategorySortOrder = `-- name: UpdateProductCategorySortOrder :exec
+UPDATE product_categories
+SET sort_order = $2
+WHERE id = $1
+`
+
+type UpdateProductCategorySortOrderParams struct {
+	ID        uuid.UUID
+	SortOrder int32
+}
+
+func (q *Queries) UpdateProductCategorySortOrder(ctx context.Context, arg UpdateProductCategorySortOrderParams) error {
+	_, err := q.db.Exec(ctx, updateProductCategorySortOrder, arg.ID, arg.SortOrder)
+	return err
+}
+
+const updateProductOptimistic = `-- name: UpdateProductOptimistic :one
+UPDATE products
+SET name = $2,
+    price = $3,
+    category_id = $4,
+    image_url = $5,
+    updated_at = now(),
+    updated_by = $6
+WHERE id = $1
+  AND updated_at = $7
+RETURNING id, name, price, is_active, created_at, updated_at, image_url, category_id, track_stock, stock_quantity, low_stock_threshold, archived_at, archived_by, updated_by
+`
+
+type UpdateProductOptimisticParams struct {
+	ID         uuid.UUID
+	Name       string
+	Price      int64
+	CategoryID pgtype.UUID
+	ImageUrl   string
+	UpdatedBy  pgtype.UUID
+	UpdatedAt  pgtype.Timestamptz
+}
+
+func (q *Queries) UpdateProductOptimistic(ctx context.Context, arg UpdateProductOptimisticParams) (Product, error) {
+	row := q.db.QueryRow(ctx, updateProductOptimistic,
+		arg.ID,
+		arg.Name,
+		arg.Price,
+		arg.CategoryID,
+		arg.ImageUrl,
+		arg.UpdatedBy,
+		arg.UpdatedAt,
+	)
+	var i Product
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Price,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ImageUrl,
+		&i.CategoryID,
+		&i.TrackStock,
+		&i.StockQuantity,
+		&i.LowStockThreshold,
+		&i.ArchivedAt,
+		&i.ArchivedBy,
+		&i.UpdatedBy,
+	)
+	return i, err
+}
+
+const updateProductStockDelta = `-- name: UpdateProductStockDelta :one
+UPDATE products
+SET stock_quantity = stock_quantity + $2::int,
+    updated_at = now()
+WHERE id = $1
+  AND stock_quantity + $2::int >= 0
+RETURNING id, name, price, is_active, created_at, updated_at, image_url, category_id, track_stock, stock_quantity, low_stock_threshold, archived_at, archived_by, updated_by
+`
+
+type UpdateProductStockDeltaParams struct {
+	ID    uuid.UUID
+	Delta int32
+}
+
+func (q *Queries) UpdateProductStockDelta(ctx context.Context, arg UpdateProductStockDeltaParams) (Product, error) {
+	row := q.db.QueryRow(ctx, updateProductStockDelta, arg.ID, arg.Delta)
+	var i Product
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Price,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ImageUrl,
+		&i.CategoryID,
+		&i.TrackStock,
+		&i.StockQuantity,
+		&i.LowStockThreshold,
+		&i.ArchivedAt,
+		&i.ArchivedBy,
+		&i.UpdatedBy,
+	)
+	return i, err
+}
+
+const updateProductStockSettings = `-- name: UpdateProductStockSettings :one
+UPDATE products
+SET track_stock = $2,
+    low_stock_threshold = $3,
+    updated_at = now()
+WHERE id = $1 AND is_active = true
+RETURNING id, name, price, is_active, created_at, updated_at, image_url, category_id, track_stock, stock_quantity, low_stock_threshold, archived_at, archived_by, updated_by
+`
+
+type UpdateProductStockSettingsParams struct {
+	ID                uuid.UUID
+	TrackStock        bool
+	LowStockThreshold int32
+}
+
+func (q *Queries) UpdateProductStockSettings(ctx context.Context, arg UpdateProductStockSettingsParams) (Product, error) {
+	row := q.db.QueryRow(ctx, updateProductStockSettings, arg.ID, arg.TrackStock, arg.LowStockThreshold)
+	var i Product
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Price,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ImageUrl,
+		&i.CategoryID,
+		&i.TrackStock,
+		&i.StockQuantity,
+		&i.LowStockThreshold,
+		&i.ArchivedAt,
+		&i.ArchivedBy,
+		&i.UpdatedBy,
+	)
+	return i, err
 }
