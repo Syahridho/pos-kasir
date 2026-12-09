@@ -2,15 +2,15 @@
 // @generated from file pos/v1/sale.proto (package pos.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file pos/v1/sale.proto.
  */
 export const file_pos_v1_sale: GenFile = /*@__PURE__*/
-  fileDesc("ChFwb3MvdjEvc2FsZS5wcm90bxIGcG9zLnYxIjAKDVNhbGVJdGVtSW5wdXQSEgoKcHJvZHVjdF9pZBgBIAEoCRILCgNxdHkYAiABKAMicAoRQ3JlYXRlU2FsZVJlcXVlc3QSCgoCaWQYASABKAkSEgoKcmVjZWlwdF9ubxgCIAEoCRIkCgVpdGVtcxgDIAMoCzIVLnBvcy52MS5TYWxlSXRlbUlucHV0EhUKDWNhc2hfcmVjZWl2ZWQYBCABKAMifQoSQ3JlYXRlU2FsZVJlc3BvbnNlEgoKAmlkGAEgASgJEhIKCnJlY2VpcHRfbm8YAiABKAkSDQoFdG90YWwYAyABKAMSFQoNY2FzaF9yZWNlaXZlZBgEIAEoAxIOCgZjaGFuZ2UYBSABKAMSEQoJZHVwbGljYXRlGAYgASgIMlIKC1NhbGVTZXJ2aWNlEkMKCkNyZWF0ZVNhbGUSGS5wb3MudjEuQ3JlYXRlU2FsZVJlcXVlc3QaGi5wb3MudjEuQ3JlYXRlU2FsZVJlc3BvbnNlYgZwcm90bzM");
+  fileDesc("ChFwb3MvdjEvc2FsZS5wcm90bxIGcG9zLnYxIjAKDVNhbGVJdGVtSW5wdXQSEgoKcHJvZHVjdF9pZBgBIAEoCRILCgNxdHkYAiABKAMi0gEKEUNyZWF0ZVNhbGVSZXF1ZXN0EgoKAmlkGAEgASgJEhIKCnJlY2VpcHRfbm8YAiABKAkSJAoFaXRlbXMYAyADKAsyFS5wb3MudjEuU2FsZUl0ZW1JbnB1dBIVCg1jYXNoX3JlY2VpdmVkGAQgASgDEi0KDnBheW1lbnRfbWV0aG9kGAUgASgOMhUucG9zLnYxLlBheW1lbnRNZXRob2QSEwoLY291cG9uX2NvZGUYBiABKAkSHAoUc2VsZWN0ZWRfZGlzY291bnRfaWQYByABKAkirQIKEkNyZWF0ZVNhbGVSZXNwb25zZRIKCgJpZBgBIAEoCRISCgpyZWNlaXB0X25vGAIgASgJEg0KBXRvdGFsGAMgASgDEhUKDWNhc2hfcmVjZWl2ZWQYBCABKAMSDgoGY2hhbmdlGAUgASgDEhEKCWR1cGxpY2F0ZRgGIAEoCBISCgpjYXNoaWVyX2lkGAcgASgJEhQKDGNhc2hpZXJfbmFtZRgIIAEoCRItCg5wYXltZW50X21ldGhvZBgJIAEoDjIVLnBvcy52MS5QYXltZW50TWV0aG9kEhAKCHN1YnRvdGFsGAogASgDEhcKD2Rpc2NvdW50X2Ftb3VudBgLIAEoAxIVCg1kaXNjb3VudF9uYW1lGAwgASgJEhMKC2NvdXBvbl9jb2RlGA0gASgJIl8KFFN0b3JlUmVjZWlwdFNldHRpbmdzEhIKCnN0b3JlX25hbWUYASABKAkSDwoHYWRkcmVzcxgCIAEoCRINCgVwaG9uZRgDIAEoCRITCgtmb290ZXJfdGV4dBgEIAEoCSJJCgtSZWNlaXB0SXRlbRIMCgRuYW1lGAEgASgJEg0KBXByaWNlGAIgASgDEgsKA3F0eRgDIAEoAxIQCghzdWJ0b3RhbBgEIAEoAyLaBAoHUmVjZWlwdBIWCg50cmFuc2FjdGlvbl9pZBgBIAEoCRISCgpyZWNlaXB0X25vGAIgASgJEhIKCmNyZWF0ZWRfYXQYAyABKAkSFAoMY2FzaGllcl9uYW1lGAQgASgJEi0KDnBheW1lbnRfbWV0aG9kGAUgASgOMhUucG9zLnYxLlBheW1lbnRNZXRob2QSIgoFaXRlbXMYBiADKAsyEy5wb3MudjEuUmVjZWlwdEl0ZW0SDQoFdG90YWwYByABKAMSFQoNY2FzaF9yZWNlaXZlZBgIIAEoAxIOCgZjaGFuZ2UYCSABKAMSKwoFc3RvcmUYCiABKAsyHC5wb3MudjEuU3RvcmVSZWNlaXB0U2V0dGluZ3MSEAoIc3VidG90YWwYCyABKAMSFwoPZGlzY291bnRfYW1vdW50GAwgASgDEhUKDWRpc2NvdW50X25hbWUYDSABKAkSEwoLY291cG9uX2NvZGUYDiABKAkSDgoGc3RhdHVzGA8gASgJEhEKCXZvaWRlZF9hdBgQIAEoCRIWCg52b2lkZWRfYnlfbmFtZRgRIAEoCRIYChB2b2lkX3JlYXNvbl9jb2RlGBIgASgJEhEKCXZvaWRfbm90ZRgTIAEoCRIVCg1yZWZ1bmRfYW1vdW50GBQgASgDEhUKDXJlZnVuZF9tZXRob2QYFSABKAkSDgoGc291cmNlGBYgASgJEhQKDG5lZWRzX3JldmlldxgXIAEoCBIVCg1yZXZpZXdfcmVhc29uGBggASgJEhkKEWNsaWVudF9yZWNlaXB0X25vGBkgASgJIisKEUdldFJlY2VpcHRSZXF1ZXN0EhYKDnRyYW5zYWN0aW9uX2lkGAEgASgJIjYKEkdldFJlY2VpcHRSZXNwb25zZRIgCgdyZWNlaXB0GAEgASgLMg8ucG9zLnYxLlJlY2VpcHQiIAoeR2V0U3RvcmVSZWNlaXB0U2V0dGluZ3NSZXF1ZXN0IlEKH0dldFN0b3JlUmVjZWlwdFNldHRpbmdzUmVzcG9uc2USLgoIc2V0dGluZ3MYASABKAsyHC5wb3MudjEuU3RvcmVSZWNlaXB0U2V0dGluZ3MiUwohVXBkYXRlU3RvcmVSZWNlaXB0U2V0dGluZ3NSZXF1ZXN0Ei4KCHNldHRpbmdzGAEgASgLMhwucG9zLnYxLlN0b3JlUmVjZWlwdFNldHRpbmdzIlQKIlVwZGF0ZVN0b3JlUmVjZWlwdFNldHRpbmdzUmVzcG9uc2USLgoIc2V0dGluZ3MYASABKAsyHC5wb3MudjEuU3RvcmVSZWNlaXB0U2V0dGluZ3MiRwoMUXJpc1NldHRpbmdzEhIKCmNvbmZpZ3VyZWQYASABKAgSFQoNbWVyY2hhbnRfbmFtZRgCIAEoCRIMCgRubWlkGAMgASgJIhgKFkdldFFyaXNTZXR0aW5nc1JlcXVlc3QiQQoXR2V0UXJpc1NldHRpbmdzUmVzcG9uc2USJgoIc2V0dGluZ3MYASABKAsyFC5wb3MudjEuUXJpc1NldHRpbmdzIjgKGVVwZGF0ZVFyaXNTZXR0aW5nc1JlcXVlc3QSGwoTcXJpc19zdGF0aWNfcGF5bG9hZBgBIAEoCSJEChpVcGRhdGVRcmlzU2V0dGluZ3NSZXNwb25zZRImCghzZXR0aW5ncxgBIAEoCzIULnBvcy52MS5RcmlzU2V0dGluZ3MikwEKGENyZWF0ZVFyaXNQYXltZW50UmVxdWVzdBIKCgJpZBgBIAEoCRISCgpyZWNlaXB0X25vGAIgASgJEiQKBWl0ZW1zGAMgAygLMhUucG9zLnYxLlNhbGVJdGVtSW5wdXQSEwoLY291cG9uX2NvZGUYBCABKAkSHAoUc2VsZWN0ZWRfZGlzY291bnRfaWQYBSABKAki3QEKGUNyZWF0ZVFyaXNQYXltZW50UmVzcG9uc2USFgoOdHJhbnNhY3Rpb25faWQYASABKAkSEgoKcmVjZWlwdF9ubxgCIAEoCRINCgV0b3RhbBgDIAEoAxIXCg9keW5hbWljX3BheWxvYWQYBCABKAkSFQoNbWVyY2hhbnRfbmFtZRgFIAEoCRIQCghzdWJ0b3RhbBgGIAEoAxIXCg9kaXNjb3VudF9hbW91bnQYByABKAMSFQoNZGlzY291bnRfbmFtZRgIIAEoCRITCgtjb3Vwb25fY29kZRgJIAEoCSIzChlDb25maXJtUXJpc1BheW1lbnRSZXF1ZXN0EhYKDnRyYW5zYWN0aW9uX2lkGAEgASgJIh8KHUdldFN0b2NrRmVhdHVyZVNldHRpbmdSZXF1ZXN0IjEKHkdldFN0b2NrRmVhdHVyZVNldHRpbmdSZXNwb25zZRIPCgdlbmFibGVkGAEgASgIIjMKIFVwZGF0ZVN0b2NrRmVhdHVyZVNldHRpbmdSZXF1ZXN0Eg8KB2VuYWJsZWQYASABKAgiNAohVXBkYXRlU3RvY2tGZWF0dXJlU2V0dGluZ1Jlc3BvbnNlEg8KB2VuYWJsZWQYASABKAgiWAoPVm9pZFNhbGVSZXF1ZXN0Eg8KB3NhbGVfaWQYASABKAkSEwoLcmVhc29uX2NvZGUYAiABKAkSDAoEbm90ZRgDIAEoCRIRCglvd25lcl9waW4YBCABKAkiUQoPVm9pZGVkU3RvY2tJdGVtEhIKCnByb2R1Y3RfaWQYASABKAkSFAoMcHJvZHVjdF9uYW1lGAIgASgJEhQKDHJlc3RvcmVkX3F0eRgDIAEoBSLSAQoQVm9pZFNhbGVSZXNwb25zZRIPCgdzYWxlX2lkGAEgASgJEhIKCnJlY2VpcHRfbm8YAiABKAkSDgoGc3RhdHVzGAMgASgJEhEKCXZvaWRlZF9hdBgEIAEoCRIvCg5yZXN0b3JlZF9pdGVtcxgFIAMoCzIXLnBvcy52MS5Wb2lkZWRTdG9ja0l0ZW0SFwoPY291cG9uX3Jlc3RvcmVkGAYgASgIEhUKDXJlZnVuZF9hbW91bnQYByABKAMSFQoNcmVmdW5kX21ldGhvZBgIIAEoCSJFCgxWb2lkU2V0dGluZ3MSDwoHaGFzX3BpbhgBIAEoCBIkChxlbXBsb3llZV92b2lkX3dpbmRvd19taW51dGVzGAIgASgFIhgKFkdldFZvaWRTZXR0aW5nc1JlcXVlc3QiQQoXR2V0Vm9pZFNldHRpbmdzUmVzcG9uc2USJgoIc2V0dGluZ3MYASABKAsyFC5wb3MudjEuVm9pZFNldHRpbmdzIjkKEVNldFZvaWRQaW5SZXF1ZXN0Eg8KB25ld19waW4YASABKAkSEwoLY3VycmVudF9waW4YAiABKAkiJQoSU2V0Vm9pZFBpblJlc3BvbnNlEg8KB2hhc19waW4YASABKAgiQQoZVXBkYXRlVm9pZFNldHRpbmdzUmVxdWVzdBIkChxlbXBsb3llZV92b2lkX3dpbmRvd19taW51dGVzGAEgASgFIkQKGlVwZGF0ZVZvaWRTZXR0aW5nc1Jlc3BvbnNlEiYKCHNldHRpbmdzGAEgASgLMhQucG9zLnYxLlZvaWRTZXR0aW5ncyJoChRPZmZsaW5lU2FsZUl0ZW1JbnB1dBISCgpwcm9kdWN0X2lkGAEgASgJEgsKA3F0eRgCIAEoAxIZChFjbGllbnRfdW5pdF9wcmljZRgDIAEoAxIUCgxwcm9kdWN0X25hbWUYBCABKAkixQEKEE9mZmxpbmVTYWxlSW5wdXQSFgoOY2xpZW50X3NhbGVfaWQYASABKAkSGQoRY2xpZW50X3JlY2VpcHRfbm8YAiABKAkSEQoJZGV2aWNlX2lkGAMgASgJEhMKC29jY3VycmVkX2F0GAQgASgJEhIKCmNhc2hpZXJfaWQYBSABKAkSKwoFaXRlbXMYBiADKAsyHC5wb3MudjEuT2ZmbGluZVNhbGVJdGVtSW5wdXQSFQoNY2FzaF9yZWNlaXZlZBgHIAEoAyJCChdTeW5jT2ZmbGluZVNhbGVzUmVxdWVzdBInCgVzYWxlcxgBIAMoCzIYLnBvcy52MS5PZmZsaW5lU2FsZUlucHV0IqIBChVPZmZsaW5lU3luY0l0ZW1SZXN1bHQSFgoOY2xpZW50X3NhbGVfaWQYASABKAkSDgoGc3RhdHVzGAIgASgJEg8KB3NhbGVfaWQYAyABKAkSEgoKcmVjZWlwdF9ubxgEIAEoCRIUCgxuZWVkc19yZXZpZXcYBSABKAgSFQoNcmV2aWV3X3JlYXNvbhgGIAEoCRIPCgdtZXNzYWdlGAcgASgJIkoKGFN5bmNPZmZsaW5lU2FsZXNSZXNwb25zZRIuCgdyZXN1bHRzGAEgAygLMh0ucG9zLnYxLk9mZmxpbmVTeW5jSXRlbVJlc3VsdCIqChdNYXJrU2FsZVJldmlld2VkUmVxdWVzdBIPCgdzYWxlX2lkGAEgASgJIkEKGE1hcmtTYWxlUmV2aWV3ZWRSZXNwb25zZRIPCgdzYWxlX2lkGAEgASgJEhQKDG5lZWRzX3JldmlldxgCIAEoCCojCg1QYXltZW50TWV0aG9kEggKBENBU0gQABIICgRRUklTEAEylgsKC1NhbGVTZXJ2aWNlEkMKCkNyZWF0ZVNhbGUSGS5wb3MudjEuQ3JlYXRlU2FsZVJlcXVlc3QaGi5wb3MudjEuQ3JlYXRlU2FsZVJlc3BvbnNlEkMKCkdldFJlY2VpcHQSGS5wb3MudjEuR2V0UmVjZWlwdFJlcXVlc3QaGi5wb3MudjEuR2V0UmVjZWlwdFJlc3BvbnNlEmoKF0dldFN0b3JlUmVjZWlwdFNldHRpbmdzEiYucG9zLnYxLkdldFN0b3JlUmVjZWlwdFNldHRpbmdzUmVxdWVzdBonLnBvcy52MS5HZXRTdG9yZVJlY2VpcHRTZXR0aW5nc1Jlc3BvbnNlEnMKGlVwZGF0ZVN0b3JlUmVjZWlwdFNldHRpbmdzEikucG9zLnYxLlVwZGF0ZVN0b3JlUmVjZWlwdFNldHRpbmdzUmVxdWVzdBoqLnBvcy52MS5VcGRhdGVTdG9yZVJlY2VpcHRTZXR0aW5nc1Jlc3BvbnNlElIKD0dldFFyaXNTZXR0aW5ncxIeLnBvcy52MS5HZXRRcmlzU2V0dGluZ3NSZXF1ZXN0Gh8ucG9zLnYxLkdldFFyaXNTZXR0aW5nc1Jlc3BvbnNlElsKElVwZGF0ZVFyaXNTZXR0aW5ncxIhLnBvcy52MS5VcGRhdGVRcmlzU2V0dGluZ3NSZXF1ZXN0GiIucG9zLnYxLlVwZGF0ZVFyaXNTZXR0aW5nc1Jlc3BvbnNlElgKEUNyZWF0ZVFyaXNQYXltZW50EiAucG9zLnYxLkNyZWF0ZVFyaXNQYXltZW50UmVxdWVzdBohLnBvcy52MS5DcmVhdGVRcmlzUGF5bWVudFJlc3BvbnNlElMKEkNvbmZpcm1RcmlzUGF5bWVudBIhLnBvcy52MS5Db25maXJtUXJpc1BheW1lbnRSZXF1ZXN0GhoucG9zLnYxLkNyZWF0ZVNhbGVSZXNwb25zZRJnChZHZXRTdG9ja0ZlYXR1cmVTZXR0aW5nEiUucG9zLnYxLkdldFN0b2NrRmVhdHVyZVNldHRpbmdSZXF1ZXN0GiYucG9zLnYxLkdldFN0b2NrRmVhdHVyZVNldHRpbmdSZXNwb25zZRJwChlVcGRhdGVTdG9ja0ZlYXR1cmVTZXR0aW5nEigucG9zLnYxLlVwZGF0ZVN0b2NrRmVhdHVyZVNldHRpbmdSZXF1ZXN0GikucG9zLnYxLlVwZGF0ZVN0b2NrRmVhdHVyZVNldHRpbmdSZXNwb25zZRI9CghWb2lkU2FsZRIXLnBvcy52MS5Wb2lkU2FsZVJlcXVlc3QaGC5wb3MudjEuVm9pZFNhbGVSZXNwb25zZRJSCg9HZXRWb2lkU2V0dGluZ3MSHi5wb3MudjEuR2V0Vm9pZFNldHRpbmdzUmVxdWVzdBofLnBvcy52MS5HZXRWb2lkU2V0dGluZ3NSZXNwb25zZRJDCgpTZXRWb2lkUGluEhkucG9zLnYxLlNldFZvaWRQaW5SZXF1ZXN0GhoucG9zLnYxLlNldFZvaWRQaW5SZXNwb25zZRJbChJVcGRhdGVWb2lkU2V0dGluZ3MSIS5wb3MudjEuVXBkYXRlVm9pZFNldHRpbmdzUmVxdWVzdBoiLnBvcy52MS5VcGRhdGVWb2lkU2V0dGluZ3NSZXNwb25zZRJVChBTeW5jT2ZmbGluZVNhbGVzEh8ucG9zLnYxLlN5bmNPZmZsaW5lU2FsZXNSZXF1ZXN0GiAucG9zLnYxLlN5bmNPZmZsaW5lU2FsZXNSZXNwb25zZRJVChBNYXJrU2FsZVJldmlld2VkEh8ucG9zLnYxLk1hcmtTYWxlUmV2aWV3ZWRSZXF1ZXN0GiAucG9zLnYxLk1hcmtTYWxlUmV2aWV3ZWRSZXNwb25zZUJ7Cgpjb20ucG9zLnYxQglTYWxlUHJvdG9QAVopZ2l0aHViLmNvbS9zeWFocmlkaG8vcG9zL2dlbi9wb3MvdjE7cG9zdjGiAgNQWFiqAgZQb3MuVjHKAgZQb3NcVjHiAhJQb3NcVjFcR1BCTWV0YWRhdGHqAgdQb3M6OlYxYgZwcm90bzM");
 
 /**
  * @generated from message pos.v1.SaleItemInput
@@ -59,6 +59,21 @@ export type CreateSaleRequest = Message<"pos.v1.CreateSaleRequest"> & {
    * @generated from field: int64 cash_received = 4;
    */
   cashReceived: bigint;
+
+  /**
+   * @generated from field: pos.v1.PaymentMethod payment_method = 5;
+   */
+  paymentMethod: PaymentMethod;
+
+  /**
+   * @generated from field: string coupon_code = 6;
+   */
+  couponCode: string;
+
+  /**
+   * @generated from field: string selected_discount_id = 7;
+   */
+  selectedDiscountId: string;
 };
 
 /**
@@ -103,6 +118,43 @@ export type CreateSaleResponse = Message<"pos.v1.CreateSaleResponse"> & {
    * @generated from field: bool duplicate = 6;
    */
   duplicate: boolean;
+
+  /**
+   * diisi server dari sesi
+   *
+   * @generated from field: string cashier_id = 7;
+   */
+  cashierId: string;
+
+  /**
+   * @generated from field: string cashier_name = 8;
+   */
+  cashierName: string;
+
+  /**
+   * @generated from field: pos.v1.PaymentMethod payment_method = 9;
+   */
+  paymentMethod: PaymentMethod;
+
+  /**
+   * @generated from field: int64 subtotal = 10;
+   */
+  subtotal: bigint;
+
+  /**
+   * @generated from field: int64 discount_amount = 11;
+   */
+  discountAmount: bigint;
+
+  /**
+   * @generated from field: string discount_name = 12;
+   */
+  discountName: string;
+
+  /**
+   * @generated from field: string coupon_code = 13;
+   */
+  couponCode: string;
 };
 
 /**
@@ -111,6 +163,1033 @@ export type CreateSaleResponse = Message<"pos.v1.CreateSaleResponse"> & {
  */
 export const CreateSaleResponseSchema: GenMessage<CreateSaleResponse> = /*@__PURE__*/
   messageDesc(file_pos_v1_sale, 2);
+
+/**
+ * @generated from message pos.v1.StoreReceiptSettings
+ */
+export type StoreReceiptSettings = Message<"pos.v1.StoreReceiptSettings"> & {
+  /**
+   * @generated from field: string store_name = 1;
+   */
+  storeName: string;
+
+  /**
+   * @generated from field: string address = 2;
+   */
+  address: string;
+
+  /**
+   * @generated from field: string phone = 3;
+   */
+  phone: string;
+
+  /**
+   * @generated from field: string footer_text = 4;
+   */
+  footerText: string;
+};
+
+/**
+ * Describes the message pos.v1.StoreReceiptSettings.
+ * Use `create(StoreReceiptSettingsSchema)` to create a new message.
+ */
+export const StoreReceiptSettingsSchema: GenMessage<StoreReceiptSettings> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 3);
+
+/**
+ * @generated from message pos.v1.ReceiptItem
+ */
+export type ReceiptItem = Message<"pos.v1.ReceiptItem"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: int64 price = 2;
+   */
+  price: bigint;
+
+  /**
+   * @generated from field: int64 qty = 3;
+   */
+  qty: bigint;
+
+  /**
+   * @generated from field: int64 subtotal = 4;
+   */
+  subtotal: bigint;
+};
+
+/**
+ * Describes the message pos.v1.ReceiptItem.
+ * Use `create(ReceiptItemSchema)` to create a new message.
+ */
+export const ReceiptItemSchema: GenMessage<ReceiptItem> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 4);
+
+/**
+ * @generated from message pos.v1.Receipt
+ */
+export type Receipt = Message<"pos.v1.Receipt"> & {
+  /**
+   * @generated from field: string transaction_id = 1;
+   */
+  transactionId: string;
+
+  /**
+   * @generated from field: string receipt_no = 2;
+   */
+  receiptNo: string;
+
+  /**
+   * RFC3339
+   *
+   * @generated from field: string created_at = 3;
+   */
+  createdAt: string;
+
+  /**
+   * @generated from field: string cashier_name = 4;
+   */
+  cashierName: string;
+
+  /**
+   * @generated from field: pos.v1.PaymentMethod payment_method = 5;
+   */
+  paymentMethod: PaymentMethod;
+
+  /**
+   * @generated from field: repeated pos.v1.ReceiptItem items = 6;
+   */
+  items: ReceiptItem[];
+
+  /**
+   * @generated from field: int64 total = 7;
+   */
+  total: bigint;
+
+  /**
+   * @generated from field: int64 cash_received = 8;
+   */
+  cashReceived: bigint;
+
+  /**
+   * @generated from field: int64 change = 9;
+   */
+  change: bigint;
+
+  /**
+   * @generated from field: pos.v1.StoreReceiptSettings store = 10;
+   */
+  store?: StoreReceiptSettings | undefined;
+
+  /**
+   * @generated from field: int64 subtotal = 11;
+   */
+  subtotal: bigint;
+
+  /**
+   * @generated from field: int64 discount_amount = 12;
+   */
+  discountAmount: bigint;
+
+  /**
+   * @generated from field: string discount_name = 13;
+   */
+  discountName: string;
+
+  /**
+   * @generated from field: string coupon_code = 14;
+   */
+  couponCode: string;
+
+  /**
+   * @generated from field: string status = 15;
+   */
+  status: string;
+
+  /**
+   * @generated from field: string voided_at = 16;
+   */
+  voidedAt: string;
+
+  /**
+   * @generated from field: string voided_by_name = 17;
+   */
+  voidedByName: string;
+
+  /**
+   * @generated from field: string void_reason_code = 18;
+   */
+  voidReasonCode: string;
+
+  /**
+   * @generated from field: string void_note = 19;
+   */
+  voidNote: string;
+
+  /**
+   * @generated from field: int64 refund_amount = 20;
+   */
+  refundAmount: bigint;
+
+  /**
+   * @generated from field: string refund_method = 21;
+   */
+  refundMethod: string;
+
+  /**
+   * @generated from field: string source = 22;
+   */
+  source: string;
+
+  /**
+   * @generated from field: bool needs_review = 23;
+   */
+  needsReview: boolean;
+
+  /**
+   * @generated from field: string review_reason = 24;
+   */
+  reviewReason: string;
+
+  /**
+   * @generated from field: string client_receipt_no = 25;
+   */
+  clientReceiptNo: string;
+};
+
+/**
+ * Describes the message pos.v1.Receipt.
+ * Use `create(ReceiptSchema)` to create a new message.
+ */
+export const ReceiptSchema: GenMessage<Receipt> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 5);
+
+/**
+ * @generated from message pos.v1.GetReceiptRequest
+ */
+export type GetReceiptRequest = Message<"pos.v1.GetReceiptRequest"> & {
+  /**
+   * @generated from field: string transaction_id = 1;
+   */
+  transactionId: string;
+};
+
+/**
+ * Describes the message pos.v1.GetReceiptRequest.
+ * Use `create(GetReceiptRequestSchema)` to create a new message.
+ */
+export const GetReceiptRequestSchema: GenMessage<GetReceiptRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 6);
+
+/**
+ * @generated from message pos.v1.GetReceiptResponse
+ */
+export type GetReceiptResponse = Message<"pos.v1.GetReceiptResponse"> & {
+  /**
+   * @generated from field: pos.v1.Receipt receipt = 1;
+   */
+  receipt?: Receipt | undefined;
+};
+
+/**
+ * Describes the message pos.v1.GetReceiptResponse.
+ * Use `create(GetReceiptResponseSchema)` to create a new message.
+ */
+export const GetReceiptResponseSchema: GenMessage<GetReceiptResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 7);
+
+/**
+ * @generated from message pos.v1.GetStoreReceiptSettingsRequest
+ */
+export type GetStoreReceiptSettingsRequest = Message<"pos.v1.GetStoreReceiptSettingsRequest"> & {
+};
+
+/**
+ * Describes the message pos.v1.GetStoreReceiptSettingsRequest.
+ * Use `create(GetStoreReceiptSettingsRequestSchema)` to create a new message.
+ */
+export const GetStoreReceiptSettingsRequestSchema: GenMessage<GetStoreReceiptSettingsRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 8);
+
+/**
+ * @generated from message pos.v1.GetStoreReceiptSettingsResponse
+ */
+export type GetStoreReceiptSettingsResponse = Message<"pos.v1.GetStoreReceiptSettingsResponse"> & {
+  /**
+   * @generated from field: pos.v1.StoreReceiptSettings settings = 1;
+   */
+  settings?: StoreReceiptSettings | undefined;
+};
+
+/**
+ * Describes the message pos.v1.GetStoreReceiptSettingsResponse.
+ * Use `create(GetStoreReceiptSettingsResponseSchema)` to create a new message.
+ */
+export const GetStoreReceiptSettingsResponseSchema: GenMessage<GetStoreReceiptSettingsResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 9);
+
+/**
+ * @generated from message pos.v1.UpdateStoreReceiptSettingsRequest
+ */
+export type UpdateStoreReceiptSettingsRequest = Message<"pos.v1.UpdateStoreReceiptSettingsRequest"> & {
+  /**
+   * @generated from field: pos.v1.StoreReceiptSettings settings = 1;
+   */
+  settings?: StoreReceiptSettings | undefined;
+};
+
+/**
+ * Describes the message pos.v1.UpdateStoreReceiptSettingsRequest.
+ * Use `create(UpdateStoreReceiptSettingsRequestSchema)` to create a new message.
+ */
+export const UpdateStoreReceiptSettingsRequestSchema: GenMessage<UpdateStoreReceiptSettingsRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 10);
+
+/**
+ * @generated from message pos.v1.UpdateStoreReceiptSettingsResponse
+ */
+export type UpdateStoreReceiptSettingsResponse = Message<"pos.v1.UpdateStoreReceiptSettingsResponse"> & {
+  /**
+   * @generated from field: pos.v1.StoreReceiptSettings settings = 1;
+   */
+  settings?: StoreReceiptSettings | undefined;
+};
+
+/**
+ * Describes the message pos.v1.UpdateStoreReceiptSettingsResponse.
+ * Use `create(UpdateStoreReceiptSettingsResponseSchema)` to create a new message.
+ */
+export const UpdateStoreReceiptSettingsResponseSchema: GenMessage<UpdateStoreReceiptSettingsResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 11);
+
+/**
+ * @generated from message pos.v1.QrisSettings
+ */
+export type QrisSettings = Message<"pos.v1.QrisSettings"> & {
+  /**
+   * @generated from field: bool configured = 1;
+   */
+  configured: boolean;
+
+  /**
+   * @generated from field: string merchant_name = 2;
+   */
+  merchantName: string;
+
+  /**
+   * @generated from field: string nmid = 3;
+   */
+  nmid: string;
+};
+
+/**
+ * Describes the message pos.v1.QrisSettings.
+ * Use `create(QrisSettingsSchema)` to create a new message.
+ */
+export const QrisSettingsSchema: GenMessage<QrisSettings> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 12);
+
+/**
+ * @generated from message pos.v1.GetQrisSettingsRequest
+ */
+export type GetQrisSettingsRequest = Message<"pos.v1.GetQrisSettingsRequest"> & {
+};
+
+/**
+ * Describes the message pos.v1.GetQrisSettingsRequest.
+ * Use `create(GetQrisSettingsRequestSchema)` to create a new message.
+ */
+export const GetQrisSettingsRequestSchema: GenMessage<GetQrisSettingsRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 13);
+
+/**
+ * @generated from message pos.v1.GetQrisSettingsResponse
+ */
+export type GetQrisSettingsResponse = Message<"pos.v1.GetQrisSettingsResponse"> & {
+  /**
+   * @generated from field: pos.v1.QrisSettings settings = 1;
+   */
+  settings?: QrisSettings | undefined;
+};
+
+/**
+ * Describes the message pos.v1.GetQrisSettingsResponse.
+ * Use `create(GetQrisSettingsResponseSchema)` to create a new message.
+ */
+export const GetQrisSettingsResponseSchema: GenMessage<GetQrisSettingsResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 14);
+
+/**
+ * @generated from message pos.v1.UpdateQrisSettingsRequest
+ */
+export type UpdateQrisSettingsRequest = Message<"pos.v1.UpdateQrisSettingsRequest"> & {
+  /**
+   * @generated from field: string qris_static_payload = 1;
+   */
+  qrisStaticPayload: string;
+};
+
+/**
+ * Describes the message pos.v1.UpdateQrisSettingsRequest.
+ * Use `create(UpdateQrisSettingsRequestSchema)` to create a new message.
+ */
+export const UpdateQrisSettingsRequestSchema: GenMessage<UpdateQrisSettingsRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 15);
+
+/**
+ * @generated from message pos.v1.UpdateQrisSettingsResponse
+ */
+export type UpdateQrisSettingsResponse = Message<"pos.v1.UpdateQrisSettingsResponse"> & {
+  /**
+   * @generated from field: pos.v1.QrisSettings settings = 1;
+   */
+  settings?: QrisSettings | undefined;
+};
+
+/**
+ * Describes the message pos.v1.UpdateQrisSettingsResponse.
+ * Use `create(UpdateQrisSettingsResponseSchema)` to create a new message.
+ */
+export const UpdateQrisSettingsResponseSchema: GenMessage<UpdateQrisSettingsResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 16);
+
+/**
+ * @generated from message pos.v1.CreateQrisPaymentRequest
+ */
+export type CreateQrisPaymentRequest = Message<"pos.v1.CreateQrisPaymentRequest"> & {
+  /**
+   * UUID idempotensi
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string receipt_no = 2;
+   */
+  receiptNo: string;
+
+  /**
+   * @generated from field: repeated pos.v1.SaleItemInput items = 3;
+   */
+  items: SaleItemInput[];
+
+  /**
+   * @generated from field: string coupon_code = 4;
+   */
+  couponCode: string;
+
+  /**
+   * @generated from field: string selected_discount_id = 5;
+   */
+  selectedDiscountId: string;
+};
+
+/**
+ * Describes the message pos.v1.CreateQrisPaymentRequest.
+ * Use `create(CreateQrisPaymentRequestSchema)` to create a new message.
+ */
+export const CreateQrisPaymentRequestSchema: GenMessage<CreateQrisPaymentRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 17);
+
+/**
+ * @generated from message pos.v1.CreateQrisPaymentResponse
+ */
+export type CreateQrisPaymentResponse = Message<"pos.v1.CreateQrisPaymentResponse"> & {
+  /**
+   * @generated from field: string transaction_id = 1;
+   */
+  transactionId: string;
+
+  /**
+   * @generated from field: string receipt_no = 2;
+   */
+  receiptNo: string;
+
+  /**
+   * @generated from field: int64 total = 3;
+   */
+  total: bigint;
+
+  /**
+   * @generated from field: string dynamic_payload = 4;
+   */
+  dynamicPayload: string;
+
+  /**
+   * @generated from field: string merchant_name = 5;
+   */
+  merchantName: string;
+
+  /**
+   * @generated from field: int64 subtotal = 6;
+   */
+  subtotal: bigint;
+
+  /**
+   * @generated from field: int64 discount_amount = 7;
+   */
+  discountAmount: bigint;
+
+  /**
+   * @generated from field: string discount_name = 8;
+   */
+  discountName: string;
+
+  /**
+   * @generated from field: string coupon_code = 9;
+   */
+  couponCode: string;
+};
+
+/**
+ * Describes the message pos.v1.CreateQrisPaymentResponse.
+ * Use `create(CreateQrisPaymentResponseSchema)` to create a new message.
+ */
+export const CreateQrisPaymentResponseSchema: GenMessage<CreateQrisPaymentResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 18);
+
+/**
+ * @generated from message pos.v1.ConfirmQrisPaymentRequest
+ */
+export type ConfirmQrisPaymentRequest = Message<"pos.v1.ConfirmQrisPaymentRequest"> & {
+  /**
+   * @generated from field: string transaction_id = 1;
+   */
+  transactionId: string;
+};
+
+/**
+ * Describes the message pos.v1.ConfirmQrisPaymentRequest.
+ * Use `create(ConfirmQrisPaymentRequestSchema)` to create a new message.
+ */
+export const ConfirmQrisPaymentRequestSchema: GenMessage<ConfirmQrisPaymentRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 19);
+
+/**
+ * @generated from message pos.v1.GetStockFeatureSettingRequest
+ */
+export type GetStockFeatureSettingRequest = Message<"pos.v1.GetStockFeatureSettingRequest"> & {
+};
+
+/**
+ * Describes the message pos.v1.GetStockFeatureSettingRequest.
+ * Use `create(GetStockFeatureSettingRequestSchema)` to create a new message.
+ */
+export const GetStockFeatureSettingRequestSchema: GenMessage<GetStockFeatureSettingRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 20);
+
+/**
+ * @generated from message pos.v1.GetStockFeatureSettingResponse
+ */
+export type GetStockFeatureSettingResponse = Message<"pos.v1.GetStockFeatureSettingResponse"> & {
+  /**
+   * @generated from field: bool enabled = 1;
+   */
+  enabled: boolean;
+};
+
+/**
+ * Describes the message pos.v1.GetStockFeatureSettingResponse.
+ * Use `create(GetStockFeatureSettingResponseSchema)` to create a new message.
+ */
+export const GetStockFeatureSettingResponseSchema: GenMessage<GetStockFeatureSettingResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 21);
+
+/**
+ * @generated from message pos.v1.UpdateStockFeatureSettingRequest
+ */
+export type UpdateStockFeatureSettingRequest = Message<"pos.v1.UpdateStockFeatureSettingRequest"> & {
+  /**
+   * @generated from field: bool enabled = 1;
+   */
+  enabled: boolean;
+};
+
+/**
+ * Describes the message pos.v1.UpdateStockFeatureSettingRequest.
+ * Use `create(UpdateStockFeatureSettingRequestSchema)` to create a new message.
+ */
+export const UpdateStockFeatureSettingRequestSchema: GenMessage<UpdateStockFeatureSettingRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 22);
+
+/**
+ * @generated from message pos.v1.UpdateStockFeatureSettingResponse
+ */
+export type UpdateStockFeatureSettingResponse = Message<"pos.v1.UpdateStockFeatureSettingResponse"> & {
+  /**
+   * @generated from field: bool enabled = 1;
+   */
+  enabled: boolean;
+};
+
+/**
+ * Describes the message pos.v1.UpdateStockFeatureSettingResponse.
+ * Use `create(UpdateStockFeatureSettingResponseSchema)` to create a new message.
+ */
+export const UpdateStockFeatureSettingResponseSchema: GenMessage<UpdateStockFeatureSettingResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 23);
+
+/**
+ * @generated from message pos.v1.VoidSaleRequest
+ */
+export type VoidSaleRequest = Message<"pos.v1.VoidSaleRequest"> & {
+  /**
+   * @generated from field: string sale_id = 1;
+   */
+  saleId: string;
+
+  /**
+   * @generated from field: string reason_code = 2;
+   */
+  reasonCode: string;
+
+  /**
+   * @generated from field: string note = 3;
+   */
+  note: string;
+
+  /**
+   * @generated from field: string owner_pin = 4;
+   */
+  ownerPin: string;
+};
+
+/**
+ * Describes the message pos.v1.VoidSaleRequest.
+ * Use `create(VoidSaleRequestSchema)` to create a new message.
+ */
+export const VoidSaleRequestSchema: GenMessage<VoidSaleRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 24);
+
+/**
+ * @generated from message pos.v1.VoidedStockItem
+ */
+export type VoidedStockItem = Message<"pos.v1.VoidedStockItem"> & {
+  /**
+   * @generated from field: string product_id = 1;
+   */
+  productId: string;
+
+  /**
+   * @generated from field: string product_name = 2;
+   */
+  productName: string;
+
+  /**
+   * @generated from field: int32 restored_qty = 3;
+   */
+  restoredQty: number;
+};
+
+/**
+ * Describes the message pos.v1.VoidedStockItem.
+ * Use `create(VoidedStockItemSchema)` to create a new message.
+ */
+export const VoidedStockItemSchema: GenMessage<VoidedStockItem> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 25);
+
+/**
+ * @generated from message pos.v1.VoidSaleResponse
+ */
+export type VoidSaleResponse = Message<"pos.v1.VoidSaleResponse"> & {
+  /**
+   * @generated from field: string sale_id = 1;
+   */
+  saleId: string;
+
+  /**
+   * @generated from field: string receipt_no = 2;
+   */
+  receiptNo: string;
+
+  /**
+   * @generated from field: string status = 3;
+   */
+  status: string;
+
+  /**
+   * @generated from field: string voided_at = 4;
+   */
+  voidedAt: string;
+
+  /**
+   * @generated from field: repeated pos.v1.VoidedStockItem restored_items = 5;
+   */
+  restoredItems: VoidedStockItem[];
+
+  /**
+   * @generated from field: bool coupon_restored = 6;
+   */
+  couponRestored: boolean;
+
+  /**
+   * @generated from field: int64 refund_amount = 7;
+   */
+  refundAmount: bigint;
+
+  /**
+   * @generated from field: string refund_method = 8;
+   */
+  refundMethod: string;
+};
+
+/**
+ * Describes the message pos.v1.VoidSaleResponse.
+ * Use `create(VoidSaleResponseSchema)` to create a new message.
+ */
+export const VoidSaleResponseSchema: GenMessage<VoidSaleResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 26);
+
+/**
+ * @generated from message pos.v1.VoidSettings
+ */
+export type VoidSettings = Message<"pos.v1.VoidSettings"> & {
+  /**
+   * @generated from field: bool has_pin = 1;
+   */
+  hasPin: boolean;
+
+  /**
+   * @generated from field: int32 employee_void_window_minutes = 2;
+   */
+  employeeVoidWindowMinutes: number;
+};
+
+/**
+ * Describes the message pos.v1.VoidSettings.
+ * Use `create(VoidSettingsSchema)` to create a new message.
+ */
+export const VoidSettingsSchema: GenMessage<VoidSettings> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 27);
+
+/**
+ * @generated from message pos.v1.GetVoidSettingsRequest
+ */
+export type GetVoidSettingsRequest = Message<"pos.v1.GetVoidSettingsRequest"> & {
+};
+
+/**
+ * Describes the message pos.v1.GetVoidSettingsRequest.
+ * Use `create(GetVoidSettingsRequestSchema)` to create a new message.
+ */
+export const GetVoidSettingsRequestSchema: GenMessage<GetVoidSettingsRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 28);
+
+/**
+ * @generated from message pos.v1.GetVoidSettingsResponse
+ */
+export type GetVoidSettingsResponse = Message<"pos.v1.GetVoidSettingsResponse"> & {
+  /**
+   * @generated from field: pos.v1.VoidSettings settings = 1;
+   */
+  settings?: VoidSettings | undefined;
+};
+
+/**
+ * Describes the message pos.v1.GetVoidSettingsResponse.
+ * Use `create(GetVoidSettingsResponseSchema)` to create a new message.
+ */
+export const GetVoidSettingsResponseSchema: GenMessage<GetVoidSettingsResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 29);
+
+/**
+ * @generated from message pos.v1.SetVoidPinRequest
+ */
+export type SetVoidPinRequest = Message<"pos.v1.SetVoidPinRequest"> & {
+  /**
+   * @generated from field: string new_pin = 1;
+   */
+  newPin: string;
+
+  /**
+   * @generated from field: string current_pin = 2;
+   */
+  currentPin: string;
+};
+
+/**
+ * Describes the message pos.v1.SetVoidPinRequest.
+ * Use `create(SetVoidPinRequestSchema)` to create a new message.
+ */
+export const SetVoidPinRequestSchema: GenMessage<SetVoidPinRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 30);
+
+/**
+ * @generated from message pos.v1.SetVoidPinResponse
+ */
+export type SetVoidPinResponse = Message<"pos.v1.SetVoidPinResponse"> & {
+  /**
+   * @generated from field: bool has_pin = 1;
+   */
+  hasPin: boolean;
+};
+
+/**
+ * Describes the message pos.v1.SetVoidPinResponse.
+ * Use `create(SetVoidPinResponseSchema)` to create a new message.
+ */
+export const SetVoidPinResponseSchema: GenMessage<SetVoidPinResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 31);
+
+/**
+ * @generated from message pos.v1.UpdateVoidSettingsRequest
+ */
+export type UpdateVoidSettingsRequest = Message<"pos.v1.UpdateVoidSettingsRequest"> & {
+  /**
+   * @generated from field: int32 employee_void_window_minutes = 1;
+   */
+  employeeVoidWindowMinutes: number;
+};
+
+/**
+ * Describes the message pos.v1.UpdateVoidSettingsRequest.
+ * Use `create(UpdateVoidSettingsRequestSchema)` to create a new message.
+ */
+export const UpdateVoidSettingsRequestSchema: GenMessage<UpdateVoidSettingsRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 32);
+
+/**
+ * @generated from message pos.v1.UpdateVoidSettingsResponse
+ */
+export type UpdateVoidSettingsResponse = Message<"pos.v1.UpdateVoidSettingsResponse"> & {
+  /**
+   * @generated from field: pos.v1.VoidSettings settings = 1;
+   */
+  settings?: VoidSettings | undefined;
+};
+
+/**
+ * Describes the message pos.v1.UpdateVoidSettingsResponse.
+ * Use `create(UpdateVoidSettingsResponseSchema)` to create a new message.
+ */
+export const UpdateVoidSettingsResponseSchema: GenMessage<UpdateVoidSettingsResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 33);
+
+/**
+ * @generated from message pos.v1.OfflineSaleItemInput
+ */
+export type OfflineSaleItemInput = Message<"pos.v1.OfflineSaleItemInput"> & {
+  /**
+   * @generated from field: string product_id = 1;
+   */
+  productId: string;
+
+  /**
+   * @generated from field: int64 qty = 2;
+   */
+  qty: bigint;
+
+  /**
+   * @generated from field: int64 client_unit_price = 3;
+   */
+  clientUnitPrice: bigint;
+
+  /**
+   * @generated from field: string product_name = 4;
+   */
+  productName: string;
+};
+
+/**
+ * Describes the message pos.v1.OfflineSaleItemInput.
+ * Use `create(OfflineSaleItemInputSchema)` to create a new message.
+ */
+export const OfflineSaleItemInputSchema: GenMessage<OfflineSaleItemInput> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 34);
+
+/**
+ * @generated from message pos.v1.OfflineSaleInput
+ */
+export type OfflineSaleInput = Message<"pos.v1.OfflineSaleInput"> & {
+  /**
+   * @generated from field: string client_sale_id = 1;
+   */
+  clientSaleId: string;
+
+  /**
+   * @generated from field: string client_receipt_no = 2;
+   */
+  clientReceiptNo: string;
+
+  /**
+   * @generated from field: string device_id = 3;
+   */
+  deviceId: string;
+
+  /**
+   * @generated from field: string occurred_at = 4;
+   */
+  occurredAt: string;
+
+  /**
+   * @generated from field: string cashier_id = 5;
+   */
+  cashierId: string;
+
+  /**
+   * @generated from field: repeated pos.v1.OfflineSaleItemInput items = 6;
+   */
+  items: OfflineSaleItemInput[];
+
+  /**
+   * @generated from field: int64 cash_received = 7;
+   */
+  cashReceived: bigint;
+};
+
+/**
+ * Describes the message pos.v1.OfflineSaleInput.
+ * Use `create(OfflineSaleInputSchema)` to create a new message.
+ */
+export const OfflineSaleInputSchema: GenMessage<OfflineSaleInput> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 35);
+
+/**
+ * @generated from message pos.v1.SyncOfflineSalesRequest
+ */
+export type SyncOfflineSalesRequest = Message<"pos.v1.SyncOfflineSalesRequest"> & {
+  /**
+   * @generated from field: repeated pos.v1.OfflineSaleInput sales = 1;
+   */
+  sales: OfflineSaleInput[];
+};
+
+/**
+ * Describes the message pos.v1.SyncOfflineSalesRequest.
+ * Use `create(SyncOfflineSalesRequestSchema)` to create a new message.
+ */
+export const SyncOfflineSalesRequestSchema: GenMessage<SyncOfflineSalesRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 36);
+
+/**
+ * @generated from message pos.v1.OfflineSyncItemResult
+ */
+export type OfflineSyncItemResult = Message<"pos.v1.OfflineSyncItemResult"> & {
+  /**
+   * @generated from field: string client_sale_id = 1;
+   */
+  clientSaleId: string;
+
+  /**
+   * "created" | "duplicate" | "conflict" | "error"
+   *
+   * @generated from field: string status = 2;
+   */
+  status: string;
+
+  /**
+   * @generated from field: string sale_id = 3;
+   */
+  saleId: string;
+
+  /**
+   * @generated from field: string receipt_no = 4;
+   */
+  receiptNo: string;
+
+  /**
+   * @generated from field: bool needs_review = 5;
+   */
+  needsReview: boolean;
+
+  /**
+   * @generated from field: string review_reason = 6;
+   */
+  reviewReason: string;
+
+  /**
+   * @generated from field: string message = 7;
+   */
+  message: string;
+};
+
+/**
+ * Describes the message pos.v1.OfflineSyncItemResult.
+ * Use `create(OfflineSyncItemResultSchema)` to create a new message.
+ */
+export const OfflineSyncItemResultSchema: GenMessage<OfflineSyncItemResult> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 37);
+
+/**
+ * @generated from message pos.v1.SyncOfflineSalesResponse
+ */
+export type SyncOfflineSalesResponse = Message<"pos.v1.SyncOfflineSalesResponse"> & {
+  /**
+   * @generated from field: repeated pos.v1.OfflineSyncItemResult results = 1;
+   */
+  results: OfflineSyncItemResult[];
+};
+
+/**
+ * Describes the message pos.v1.SyncOfflineSalesResponse.
+ * Use `create(SyncOfflineSalesResponseSchema)` to create a new message.
+ */
+export const SyncOfflineSalesResponseSchema: GenMessage<SyncOfflineSalesResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 38);
+
+/**
+ * @generated from message pos.v1.MarkSaleReviewedRequest
+ */
+export type MarkSaleReviewedRequest = Message<"pos.v1.MarkSaleReviewedRequest"> & {
+  /**
+   * @generated from field: string sale_id = 1;
+   */
+  saleId: string;
+};
+
+/**
+ * Describes the message pos.v1.MarkSaleReviewedRequest.
+ * Use `create(MarkSaleReviewedRequestSchema)` to create a new message.
+ */
+export const MarkSaleReviewedRequestSchema: GenMessage<MarkSaleReviewedRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 39);
+
+/**
+ * @generated from message pos.v1.MarkSaleReviewedResponse
+ */
+export type MarkSaleReviewedResponse = Message<"pos.v1.MarkSaleReviewedResponse"> & {
+  /**
+   * @generated from field: string sale_id = 1;
+   */
+  saleId: string;
+
+  /**
+   * @generated from field: bool needs_review = 2;
+   */
+  needsReview: boolean;
+};
+
+/**
+ * Describes the message pos.v1.MarkSaleReviewedResponse.
+ * Use `create(MarkSaleReviewedResponseSchema)` to create a new message.
+ */
+export const MarkSaleReviewedResponseSchema: GenMessage<MarkSaleReviewedResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 40);
+
+/**
+ * @generated from enum pos.v1.PaymentMethod
+ */
+export enum PaymentMethod {
+  /**
+   * @generated from enum value: CASH = 0;
+   */
+  CASH = 0,
+
+  /**
+   * @generated from enum value: QRIS = 1;
+   */
+  QRIS = 1,
+}
+
+/**
+ * Describes the enum pos.v1.PaymentMethod.
+ */
+export const PaymentMethodSchema: GenEnum<PaymentMethod> = /*@__PURE__*/
+  enumDesc(file_pos_v1_sale, 0);
 
 /**
  * @generated from service pos.v1.SaleService
@@ -123,6 +1202,126 @@ export const SaleService: GenService<{
     methodKind: "unary";
     input: typeof CreateSaleRequestSchema;
     output: typeof CreateSaleResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.SaleService.GetReceipt
+   */
+  getReceipt: {
+    methodKind: "unary";
+    input: typeof GetReceiptRequestSchema;
+    output: typeof GetReceiptResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.SaleService.GetStoreReceiptSettings
+   */
+  getStoreReceiptSettings: {
+    methodKind: "unary";
+    input: typeof GetStoreReceiptSettingsRequestSchema;
+    output: typeof GetStoreReceiptSettingsResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.SaleService.UpdateStoreReceiptSettings
+   */
+  updateStoreReceiptSettings: {
+    methodKind: "unary";
+    input: typeof UpdateStoreReceiptSettingsRequestSchema;
+    output: typeof UpdateStoreReceiptSettingsResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.SaleService.GetQrisSettings
+   */
+  getQrisSettings: {
+    methodKind: "unary";
+    input: typeof GetQrisSettingsRequestSchema;
+    output: typeof GetQrisSettingsResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.SaleService.UpdateQrisSettings
+   */
+  updateQrisSettings: {
+    methodKind: "unary";
+    input: typeof UpdateQrisSettingsRequestSchema;
+    output: typeof UpdateQrisSettingsResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.SaleService.CreateQrisPayment
+   */
+  createQrisPayment: {
+    methodKind: "unary";
+    input: typeof CreateQrisPaymentRequestSchema;
+    output: typeof CreateQrisPaymentResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.SaleService.ConfirmQrisPayment
+   */
+  confirmQrisPayment: {
+    methodKind: "unary";
+    input: typeof ConfirmQrisPaymentRequestSchema;
+    output: typeof CreateSaleResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.SaleService.GetStockFeatureSetting
+   */
+  getStockFeatureSetting: {
+    methodKind: "unary";
+    input: typeof GetStockFeatureSettingRequestSchema;
+    output: typeof GetStockFeatureSettingResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.SaleService.UpdateStockFeatureSetting
+   */
+  updateStockFeatureSetting: {
+    methodKind: "unary";
+    input: typeof UpdateStockFeatureSettingRequestSchema;
+    output: typeof UpdateStockFeatureSettingResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.SaleService.VoidSale
+   */
+  voidSale: {
+    methodKind: "unary";
+    input: typeof VoidSaleRequestSchema;
+    output: typeof VoidSaleResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.SaleService.GetVoidSettings
+   */
+  getVoidSettings: {
+    methodKind: "unary";
+    input: typeof GetVoidSettingsRequestSchema;
+    output: typeof GetVoidSettingsResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.SaleService.SetVoidPin
+   */
+  setVoidPin: {
+    methodKind: "unary";
+    input: typeof SetVoidPinRequestSchema;
+    output: typeof SetVoidPinResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.SaleService.UpdateVoidSettings
+   */
+  updateVoidSettings: {
+    methodKind: "unary";
+    input: typeof UpdateVoidSettingsRequestSchema;
+    output: typeof UpdateVoidSettingsResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.SaleService.SyncOfflineSales
+   */
+  syncOfflineSales: {
+    methodKind: "unary";
+    input: typeof SyncOfflineSalesRequestSchema;
+    output: typeof SyncOfflineSalesResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.SaleService.MarkSaleReviewed
+   */
+  markSaleReviewed: {
+    methodKind: "unary";
+    input: typeof MarkSaleReviewedRequestSchema;
+    output: typeof MarkSaleReviewedResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_pos_v1_sale, 0);

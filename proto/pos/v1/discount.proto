@@ -1,0 +1,188 @@
+syntax = "proto3";
+
+package pos.v1;
+
+import "pos/v1/sale.proto";
+
+enum DiscountType {
+  PERCENT = 0;
+  FIXED = 1;
+}
+
+enum DiscountScope {
+  ALL = 0;
+  CATEGORIES = 1;
+  PRODUCTS = 2;
+}
+
+enum DiscountTrigger {
+  AUTO = 0;
+  COUPON = 1;
+}
+
+message Discount {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  bool is_active = 4;
+  DiscountType type = 5;
+  int64 value = 6;
+  int64 max_discount_amount = 7; // 0 = tidak ada plafon
+  int64 min_purchase_amount = 8; // 0 = tidak ada minimal
+  DiscountScope scope = 9;
+  DiscountTrigger trigger = 10;
+  string coupon_code = 11;
+  int32 usage_limit = 12; // 0 = tanpa batas
+  int32 used_count = 13;
+  string starts_at = 14; // RFC3339
+  string ends_at = 15;   // RFC3339 opsional
+  int32 days_of_week = 16; // bitmask Sen(1)..Min(64), 0 = semua hari
+  string time_start = 17;  // HH:MM opsional
+  string time_end = 18;    // HH:MM opsional
+  repeated string category_ids = 19;
+  repeated string product_ids = 20;
+  string created_at = 21;
+  bool show_in_pos = 22;
+}
+
+message ListDiscountsRequest {}
+message ListDiscountsResponse {
+  repeated Discount discounts = 1;
+}
+
+message CreateDiscountRequest {
+  string name = 1;
+  string description = 2;
+  bool is_active = 3;
+  DiscountType type = 4;
+  int64 value = 5;
+  int64 max_discount_amount = 6;
+  int64 min_purchase_amount = 7;
+  DiscountScope scope = 8;
+  DiscountTrigger trigger = 9;
+  string coupon_code = 10;
+  int32 usage_limit = 11;
+  string starts_at = 12;
+  string ends_at = 13;
+  int32 days_of_week = 14;
+  string time_start = 15;
+  string time_end = 16;
+  repeated string category_ids = 17;
+  repeated string product_ids = 18;
+  bool show_in_pos = 19;
+}
+message CreateDiscountResponse {
+  Discount discount = 1;
+}
+
+message UpdateDiscountRequest {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  bool is_active = 4;
+  DiscountType type = 5;
+  int64 value = 6;
+  int64 max_discount_amount = 7;
+  int64 min_purchase_amount = 8;
+  DiscountScope scope = 9;
+  DiscountTrigger trigger = 10;
+  string coupon_code = 11;
+  int32 usage_limit = 12;
+  string starts_at = 13;
+  string ends_at = 14;
+  int32 days_of_week = 15;
+  string time_start = 16;
+  string time_end = 17;
+  repeated string category_ids = 18;
+  repeated string product_ids = 19;
+  bool show_in_pos = 20;
+}
+message UpdateDiscountResponse {
+  Discount discount = 1;
+}
+
+message SetDiscountActiveRequest {
+  string id = 1;
+  bool is_active = 2;
+}
+message SetDiscountActiveResponse {
+  Discount discount = 1;
+}
+
+message DeleteDiscountRequest {
+  string id = 1;
+}
+message DeleteDiscountResponse {}
+
+message PreviewCartRequest {
+  repeated SaleItemInput items = 1;
+  string coupon_code = 2;
+  string selected_discount_id = 3;
+}
+
+message AppliedDiscountInfo {
+  string id = 1;
+  string name = 2;
+  int64 amount = 3;
+  string coupon_code = 4;
+}
+
+message PreviewCartResponse {
+  int64 subtotal = 1;
+  AppliedDiscountInfo applied_discount = 2;
+  int64 total = 3;
+  string coupon_error = 4;
+  string coupon_notice = 5;
+}
+
+message AvailableDiscount {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  DiscountType type = 4;
+  int64 value = 5;
+  int64 max_discount_amount = 6;
+  int64 min_purchase_amount = 7;
+  DiscountScope scope = 8;
+  int64 estimated_amount = 9;
+  bool eligible = 10;
+  string ineligible_reason = 11;
+  int32 remaining_quota = 12;
+  bool has_quota_limit = 13;
+  string scope_summary = 14;
+}
+
+message ListAvailableDiscountsRequest {
+  repeated SaleItemInput items = 1;
+}
+
+message ListAvailableDiscountsResponse {
+  repeated AvailableDiscount discounts = 1;
+  AppliedDiscountInfo auto_discount = 2;
+}
+
+message DiscountUsageAuditItem {
+  string discount_id = 1;
+  string discount_name = 2;
+  string cashier_id = 3;
+  string cashier_name = 4;
+  int64 usage_count = 5;
+  int64 total_discount_amount = 6;
+}
+
+message GetDiscountUsageAuditRequest {}
+
+message GetDiscountUsageAuditResponse {
+  repeated DiscountUsageAuditItem items = 1;
+}
+
+service DiscountService {
+  rpc ListDiscounts(ListDiscountsRequest) returns (ListDiscountsResponse);
+  rpc CreateDiscount(CreateDiscountRequest) returns (CreateDiscountResponse);
+  rpc UpdateDiscount(UpdateDiscountRequest) returns (UpdateDiscountResponse);
+  rpc SetDiscountActive(SetDiscountActiveRequest) returns (SetDiscountActiveResponse);
+  rpc DeleteDiscount(DeleteDiscountRequest) returns (DeleteDiscountResponse);
+  rpc PreviewCart(PreviewCartRequest) returns (PreviewCartResponse);
+  rpc ListAvailableDiscounts(ListAvailableDiscountsRequest) returns (ListAvailableDiscountsResponse);
+  rpc GetDiscountUsageAudit(GetDiscountUsageAuditRequest) returns (GetDiscountUsageAuditResponse);
+}

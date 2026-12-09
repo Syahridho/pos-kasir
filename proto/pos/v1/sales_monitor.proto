@@ -1,0 +1,92 @@
+syntax = "proto3";
+
+package pos.v1;
+
+import "pos/v1/sale.proto";
+
+message SaleEventItem {
+  string product_id = 1;
+  string product_name = 2;
+  int64 price = 3;
+  int64 qty = 4;
+  int64 subtotal = 5;
+}
+
+message SaleEvent {
+  string id = 1;
+  string receipt_no = 2;
+  string created_at = 3; // RFC3339
+  string cashier_id = 4;
+  string cashier_name = 5;
+  repeated SaleEventItem items = 6;
+  int64 total = 7;
+  int64 cash_received = 8;
+  int64 change = 9;
+  PaymentMethod payment_method = 10;
+  int64 subtotal = 11;
+  int64 discount_amount = 12;
+  string discount_name = 13;
+  string coupon_code = 14;
+  string event_type = 15; // "sale" (default) | "void"
+  string source = 16;     // "online" | "offline"
+}
+
+message TopProductSummary {
+  string product_id = 1;
+  string product_name = 2;
+  int64 total_qty = 3;
+  int64 total_revenue = 4;
+}
+
+message CashierSalesSummary {
+  string cashier_id = 1;
+  string cashier_name = 2;
+  int64 transaction_count = 3;
+  int64 total_revenue = 4;
+}
+
+message HourlySalesPoint {
+  int32 hour = 1; // 0..23 (Asia/Jakarta)
+  int64 transaction_count = 2;
+  int64 total_revenue = 3;
+}
+
+message GetTodaySummaryRequest {}
+
+message GetTodaySummaryResponse {
+  int64 total_revenue = 1;
+  int64 transaction_count = 2;
+  int64 average_order_value = 3;
+  repeated TopProductSummary top_products = 4;
+  repeated CashierSalesSummary by_cashier = 5;
+  repeated HourlySalesPoint hourly = 6;
+  int64 total_discount = 7;
+}
+
+message ListRecentSalesRequest {
+  string since_time = 1; // RFC3339 opsional
+  int32 limit = 2;
+}
+
+message ListRecentSalesResponse {
+  repeated SaleEvent sales = 1;
+}
+
+message StreamSalesRequest {}
+
+message Heartbeat {
+  string timestamp = 1;
+}
+
+message StreamSalesResponse {
+  oneof event {
+    SaleEvent sale = 1;
+    Heartbeat heartbeat = 2;
+  }
+}
+
+service SalesMonitorService {
+  rpc GetTodaySummary(GetTodaySummaryRequest) returns (GetTodaySummaryResponse);
+  rpc ListRecentSales(ListRecentSalesRequest) returns (ListRecentSalesResponse);
+  rpc StreamSales(StreamSalesRequest) returns (stream StreamSalesResponse);
+}

@@ -2,29 +2,181 @@ syntax = "proto3";
 
 package pos.v1;
 
+message ProductCategory {
+  string id = 1;
+  string name = 2;
+  int32 sort_order = 3;
+  int32 product_count = 4;
+}
+
 message Product {
   string id = 1;
   string name = 2;
   int64 price = 3;
   bool is_active = 4;
   string image_url = 5;
+  string category_id = 6;
+  bool track_stock = 7;
+  int32 stock_quantity = 8;
+  int32 low_stock_threshold = 9;
+  string archived_at = 10;
+  string updated_at = 11;
+}
+
+message StockMovement {
+  string id = 1;
+  string product_id = 2;
+  string type = 3; // "restock" | "sale" | "adjustment" | "initial"
+  int32 quantity_delta = 4;
+  int32 quantity_after = 5;
+  string note = 6;
+  string reference_id = 7;
+  string created_by_name = 8;
+  string created_at = 9; // RFC3339
 }
 
 message CreateProductRequest {
   string name = 1;
   int64 price = 2;
   string image_url = 3;
+  string category_id = 4;
 }
 message CreateProductResponse {
   Product product = 1;
 }
 
-message ListProductsRequest {}
+message ListProductsRequest {
+  bool include_archived = 1;
+  string search = 2;
+  string category_id = 3;
+}
 message ListProductsResponse {
   repeated Product products = 1;
+}
+
+message ListProductCategoriesRequest {}
+message ListProductCategoriesResponse {
+  repeated ProductCategory categories = 1;
+  int32 uncategorized_count = 2;
+}
+
+message UpdateProductRequest {
+  string id = 1;
+  string name = 2;
+  int64 price = 3;
+  string category_id = 4;
+  string image_url = 5;
+  bool clear_image = 6;
+  string updated_at = 7;
+}
+message UpdateProductResponse {
+  Product product = 1;
+}
+
+message ArchiveProductRequest {
+  string id = 1;
+}
+message ArchiveProductResponse {
+  Product product = 1;
+}
+
+message RestoreProductRequest {
+  string id = 1;
+}
+message RestoreProductResponse {
+  Product product = 1;
+}
+
+message CreateProductCategoryRequest {
+  string name = 1;
+}
+message CreateProductCategoryResponse {
+  ProductCategory category = 1;
+}
+
+message UpdateProductCategoryRequest {
+  string id = 1;
+  string name = 2;
+}
+message UpdateProductCategoryResponse {
+  ProductCategory category = 1;
+}
+
+message PreviewDeleteProductCategoryRequest {
+  string id = 1;
+}
+message PreviewDeleteProductCategoryResponse {
+  int32 affected_products = 1;
+  int32 affected_discounts = 2;
+}
+
+message DeleteProductCategoryRequest {
+  string id = 1;
+}
+message DeleteProductCategoryResponse {
+  int32 affected_products = 1;
+  int32 deactivated_discounts = 2;
+}
+
+message ReorderProductCategoriesRequest {
+  repeated string ids = 1;
+}
+message ReorderProductCategoriesResponse {}
+
+message AddStockRequest {
+  string product_id = 1;
+  int32 quantity = 2;
+  string note = 3;
+}
+message AddStockResponse {
+  Product product = 1;
+  StockMovement movement = 2;
+}
+
+message AdjustStockRequest {
+  string product_id = 1;
+  int32 new_quantity = 2;
+  string note = 3;
+}
+message AdjustStockResponse {
+  Product product = 1;
+  StockMovement movement = 2;
+}
+
+message UpdateStockSettingsRequest {
+  string product_id = 1;
+  bool track_stock = 2;
+  int32 low_stock_threshold = 3;
+  int32 initial_stock = 4;
+}
+message UpdateStockSettingsResponse {
+  Product product = 1;
+}
+
+message ListStockMovementsRequest {
+  string product_id = 1;
+  int32 limit = 2;
+  string cursor = 3; // RFC3339Nano opsional
+}
+message ListStockMovementsResponse {
+  repeated StockMovement movements = 1;
+  string next_cursor = 2;
 }
 
 service ProductService {
   rpc CreateProduct(CreateProductRequest) returns (CreateProductResponse);
   rpc ListProducts(ListProductsRequest) returns (ListProductsResponse);
+  rpc UpdateProduct(UpdateProductRequest) returns (UpdateProductResponse);
+  rpc ArchiveProduct(ArchiveProductRequest) returns (ArchiveProductResponse);
+  rpc RestoreProduct(RestoreProductRequest) returns (RestoreProductResponse);
+  rpc ListProductCategories(ListProductCategoriesRequest) returns (ListProductCategoriesResponse);
+  rpc CreateProductCategory(CreateProductCategoryRequest) returns (CreateProductCategoryResponse);
+  rpc UpdateProductCategory(UpdateProductCategoryRequest) returns (UpdateProductCategoryResponse);
+  rpc PreviewDeleteProductCategory(PreviewDeleteProductCategoryRequest) returns (PreviewDeleteProductCategoryResponse);
+  rpc DeleteProductCategory(DeleteProductCategoryRequest) returns (DeleteProductCategoryResponse);
+  rpc ReorderProductCategories(ReorderProductCategoriesRequest) returns (ReorderProductCategoriesResponse);
+  rpc AddStock(AddStockRequest) returns (AddStockResponse);
+  rpc AdjustStock(AdjustStockRequest) returns (AdjustStockResponse);
+  rpc UpdateStockSettings(UpdateStockSettingsRequest) returns (UpdateStockSettingsResponse);
+  rpc ListStockMovements(ListStockMovementsRequest) returns (ListStockMovementsResponse);
 }

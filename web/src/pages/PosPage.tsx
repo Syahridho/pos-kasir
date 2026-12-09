@@ -1,0 +1,333 @@
+import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
+
+import { getReceipt, imageSrc } from "@/api";
+import { useAppShell } from "@/hooks/useAppShell";
+import { useAuth } from "@/hooks/useAuth";
+import { useAvailableDiscounts } from "@/hooks/useAvailableDiscounts";
+import { useCart } from "@/hooks/useCart";
+import { useCartPreview } from "@/hooks/useCartPreview";
+import { useCheckout } from "@/hooks/useCheckout";
+import { useProducts } from "@/hooks/useProducts";
+import { useReceiptPrinter } from "@/hooks/useReceiptPrinter";
+import { useStockFeature } from "@/hooks/useStockFeature";
+import { cartTotal } from "@/lib/cart";
+import { formatRupiah } from "@/lib/format";
+import type { Notice } from "@/lib/pos";
+import type { PrintOutputMode } from "@/lib/printer/types";
+import { findLostSelectedPromo } from "@/lib/promo";
+import { formatWibDateTime } from "@/lib/reportFilter";
+import {
+  ALL_CATEGORIES,
+  countProductsByCategory,
+  filterProductsByCategory,
+  loadSavedCategory,
+  saveActiveCategory,
+} from "@/lib/productFilter";
+import type { ReceiptData } from "@/lib/receiptEscPos";
+import { PosView } from "@/views/PosView";
+
+export function PosPage() {
+  const { employee } = useAuth();
+  const navigate = useNavigate();
+  const { isOffline, storeSettings, enqueueSale } = useAppShell();
+
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
+  const [lastSaleId, setLastSaleId] = useState<string | null>(null);
+  const [lastLocalReceipt, setLastLocalReceipt] = useState<ReceiptData | null>(
+    null,
+  );
+
+  const printer = useReceiptPrinter();
+  const { stockFeatureEnabled } = useStockFeature();
+  const {
+    products,
+    categories,
+    isLoading,
+    error,
+    lastSyncAt,
+    isStale,
+    reload,
+    retryLoad,
+  } = useProducts();
+
+  const [activeCategory, setActiveCategory] = useState<string>(() =>
+    loadSavedCategory(),
+  );
+  const { cart, addToCart, changeQty, clearCart } = useCart(
+    stockFeatureEnabled,
+    employee?.id ?? null,
+  );
+  const [couponCode, setCouponCode] = useState("");
+  const [selectedDiscountId, setSelectedDiscountId] = useState("");
+  const promos = useAvailableDiscounts(isOffline ? [] : cart);
+  const preview = useCartPreview(
+    isOffline ? [] : cart,
+    isOffline ? "" : couponCode,
+    isOffline ? "" : selectedDiscountId,
+  );
+  const rawCartTotal = cartTotal(cart);
+  const subtotal = isOffline ? rawCartTotal : preview.subtotal;
+  const total = isOffline ? rawCartTotal : preview.total;
+
+  useEffect(() => {
+    if (promos.isLoading || !selectedDiscountId) return;
+    const { shouldClear, lostName } = findLostSelectedPromo(
+      selectedDiscountId,
+      promos.availableDiscounts,
+    );
+    if (shouldClear) {
+      setSelectedDiscountId("");
+      toast.info(
+        `Promo ${lostName || "terpilih"} dilepas karena syarat tidak terpenuhi`,
+      );
+    }
+  }, [promos.isLoading, promos.availableDiscounts, selectedDiscountId]);
+
+  const executePrint = useCallback(
+    async (saleId: string, forcedMode?: PrintOutputMode) => {
+      try {
+        const receipt = await getReceipt(saleId);
+        await printer.printReceipt(receipt, forcedMode);
+      } catch {
+        toast.error("Struk gagal dicetak", {
+          action: {
+            label: "Cetak PDF",
+            onClick: () => {
+              void executePrint(saleId, "pdf");
+            },
+          },
+          cancel: {
+            label: "Coba lagi",
+            onClick: () => {
+              void executePrint(saleId);
+            },
+          },
+        });
+      }
+    },
+    [printer],
+  );
+
+  const checkout = useCheckout({
+    cart,
+    total,
+    couponCode,
+    selectedDiscountId,
+    isOffline,
+    onEnqueueOffline: enqueueSale,
+    onOfflineSaved: (clientReceiptNo, change, cashReceived, itemsSnap, totalAmt) => {
+      setPaymentDialogOpen(false);
+      setLastSaleId(null);
+      const localRec: ReceiptData = {
+        transactionId: clientReceiptNo,
+        receiptNo: clientReceiptNo,
+        createdAt: new Date().toISOString(),
+        cashierName: employee?.name || employee?.email || "Kasir",
+        paymentMethod: "cash",
+        items: itemsSnap.map((it) => ({
+          name: it.product.name,
+          price: Number(it.product.price),
+          qty: it.qty,
+          subtotal: Number(it.product.price) * it.qty,
+        })),
+        total: totalAmt,
+        cashReceived,
+        change,
+        status: "offline_pending",
+        store: storeSettings,
+      };
+      setLastLocalReceipt(localRec);
+      setNotice({
+        type: "ok",
+        text: `Tersimpan offline (${clientReceiptNo}). Akan disinkronkan saat online. Kembalian ${formatRupiah(change)}`,
+      });
+      if (printer.printEnabled) {
+        void printer.printReceipt(localRec).catch(() => {
+          toast.error("Struk gagal dicetak");
+        });
+      }
+    },
+    clearCart: () => {
+      clearCart();
+      setCouponCode("");
+      setSelectedDiscountId("");
+    },
+    onPaid: (saleId, receiptNo, change, method, discountAmount) => {
+      setPaymentDialogOpen(false);
+      setLastSaleId(saleId);
+      setLastLocalReceipt(null);
+      const discText =
+        discountAmount > 0 ? ` (Diskon ${formatRupiah(discountAmount)})` : "";
+      setNotice({
+        type: "ok",
+        text:
+          method === "qris"
+            ? `${receiptNo} berhasil (QRIS)${discText}.`
+            : `${receiptNo} berhasil (Cash)${discText}. Kembalian ${formatRupiah(change)}`,
+      });
+      if (printer.printEnabled) {
+        void executePrint(saleId);
+      }
+      void reload().catch(() => {});
+    },
+    onError: (text) => {
+      setPaymentDialogOpen(false);
+      setNotice({ type: "error", text });
+      preview.recalculate();
+      void reload().catch(() => {});
+    },
+  });
+
+  const loadErrorMessage = error
+    ? "Produk gagal dimuat. Periksa koneksi lalu coba lagi."
+    : null;
+
+  const items = products.map((product) => ({
+    product,
+    imageSrc: product.imageUrl ? imageSrc(product.imageUrl) : null,
+  }));
+
+  const validCategory =
+    activeCategory === ALL_CATEGORIES ||
+    categories.some((c) => c.id === activeCategory)
+      ? activeCategory
+      : ALL_CATEGORIES;
+  const filteredItems = filterProductsByCategory(items, validCategory);
+  const countsByCategory = countProductsByCategory(products);
+
+  const handleSelectCategory = (categoryId: string) => {
+    setActiveCategory(categoryId);
+    saveActiveCategory(categoryId);
+  };
+
+  // RootPage hanya merender halaman ini saat sesi siap.
+  if (!employee) return null;
+
+  const buildPreviewReceipt = (method: "cash" | "qris"): ReceiptData => {
+    const cashVal = Number(checkout.cash || 0);
+    return {
+      transactionId: "preview",
+      receiptNo: "KSR1-PREVIEW",
+      createdAt: new Date().toISOString(),
+      cashierName: employee.name || employee.email,
+      paymentMethod: method,
+      items: cart.map((it) => ({
+        name: it.product.name,
+        price: Number(it.product.price),
+        qty: it.qty,
+        subtotal: Number(it.product.price) * it.qty,
+      })),
+      total,
+      cashReceived: method === "qris" ? total : cashVal,
+      change: method === "qris" ? 0 : Math.max(0, cashVal - total),
+      store: storeSettings,
+    };
+  };
+
+  return (
+    <PosView
+      isOffline={isOffline}
+      staleProductsWarning={
+        isOffline && isStale && lastSyncAt
+          ? `Data produk terakhir diperbarui ${formatWibDateTime(new Date(lastSyncAt).toISOString())} WIB`
+          : null
+      }
+      onOpenProducts={
+        employee.role === "owner" ? () => navigate("/produk") : undefined
+      }
+      stockFeatureEnabled={stockFeatureEnabled}
+      canManageProducts={employee.role === "owner" && !isOffline}
+      products={filteredItems}
+      categories={categories}
+      activeCategory={validCategory}
+      totalProductsCount={products.length}
+      countsByCategory={countsByCategory}
+      onSelectCategory={handleSelectCategory}
+      isLoading={isLoading}
+      loadError={loadErrorMessage}
+      onRetryLoad={retryLoad}
+      onSelectProduct={addToCart}
+      cart={cart}
+      subtotal={subtotal}
+      appliedDiscount={isOffline ? null : preview.appliedDiscount}
+      total={total}
+      isCalculatingDiscount={isOffline ? false : preview.isCalculating}
+      availableDiscounts={isOffline ? [] : promos.availableDiscounts}
+      autoDiscount={isOffline ? null : promos.autoDiscount}
+      isLoadingPromos={isOffline ? false : promos.isLoading}
+      promosError={isOffline ? null : promos.error}
+      onRetryPromos={promos.retry}
+      selectedDiscountId={isOffline ? "" : selectedDiscountId}
+      onTogglePromo={(discountId, checked) => {
+        if (checked) {
+          setSelectedDiscountId(discountId);
+          setCouponCode("");
+        } else if (selectedDiscountId === discountId) {
+          setSelectedDiscountId("");
+        }
+      }}
+      couponCode={couponCode}
+      couponError={preview.couponError}
+      couponNotice={preview.couponNotice}
+      onApplyCoupon={(code) => {
+        setCouponCode(code);
+        setSelectedDiscountId("");
+      }}
+      onRemoveCoupon={() => setCouponCode("")}
+      cash={checkout.cash}
+      change={checkout.change}
+      canPayCash={checkout.canPay}
+      isPaying={checkout.isSubmitting || printer.isPrinting}
+      paymentDialogOpen={paymentDialogOpen}
+      onPaymentDialogOpenChange={setPaymentDialogOpen}
+      printProps={{
+        printEnabled: printer.printEnabled,
+        outputMode: printer.outputMode,
+        status: printer.status,
+        printer: printer.printer,
+        isBrowserSupported: printer.isBrowserSupported,
+        onTogglePrint: printer.setPrintEnabled,
+        onChangeOutput: printer.setOutputMode,
+        onConnectPrinter: () => {
+          void printer.connectPrinter();
+        },
+        onCheckPrinter: printer.checkPrinter,
+      }}
+      buildPreviewReceipt={buildPreviewReceipt}
+      canReprint={lastSaleId !== null || lastLocalReceipt !== null}
+      onReprint={() => {
+        if (lastSaleId) {
+          void executePrint(lastSaleId);
+        } else if (lastLocalReceipt) {
+          void printer.printReceipt(lastLocalReceipt).catch(() => {
+            toast.error("Struk gagal dicetak");
+          });
+        }
+      }}
+      notice={notice}
+      onChangeQty={changeQty}
+      onCashChange={checkout.changeCash}
+      onSetCash={checkout.fillCash}
+      onResetCash={checkout.resetCash}
+      onOpenPayment={() => {
+        setNotice(null);
+        setPaymentDialogOpen(true);
+      }}
+      onConfirmCash={() => {
+        void checkout.payCash();
+      }}
+      onCreateQris={checkout.createQris}
+      onConfirmQris={(transactionId) => {
+        void checkout.confirmQris(transactionId);
+      }}
+      onClearCart={() => {
+        clearCart();
+        setCouponCode("");
+        setSelectedDiscountId("");
+      }}
+    />
+  );
+}

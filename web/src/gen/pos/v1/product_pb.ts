@@ -10,7 +10,39 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file pos/v1/product.proto.
  */
 export const file_pos_v1_product: GenFile = /*@__PURE__*/
-  fileDesc("ChRwb3MvdjEvcHJvZHVjdC5wcm90bxIGcG9zLnYxIlgKB1Byb2R1Y3QSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVwcmljZRgDIAEoAxIRCglpc19hY3RpdmUYBCABKAgSEQoJaW1hZ2VfdXJsGAUgASgJIkYKFENyZWF0ZVByb2R1Y3RSZXF1ZXN0EgwKBG5hbWUYASABKAkSDQoFcHJpY2UYAiABKAMSEQoJaW1hZ2VfdXJsGAMgASgJIjkKFUNyZWF0ZVByb2R1Y3RSZXNwb25zZRIgCgdwcm9kdWN0GAEgASgLMg8ucG9zLnYxLlByb2R1Y3QiFQoTTGlzdFByb2R1Y3RzUmVxdWVzdCI5ChRMaXN0UHJvZHVjdHNSZXNwb25zZRIhCghwcm9kdWN0cxgBIAMoCzIPLnBvcy52MS5Qcm9kdWN0MqkBCg5Qcm9kdWN0U2VydmljZRJMCg1DcmVhdGVQcm9kdWN0EhwucG9zLnYxLkNyZWF0ZVByb2R1Y3RSZXF1ZXN0Gh0ucG9zLnYxLkNyZWF0ZVByb2R1Y3RSZXNwb25zZRJJCgxMaXN0UHJvZHVjdHMSGy5wb3MudjEuTGlzdFByb2R1Y3RzUmVxdWVzdBocLnBvcy52MS5MaXN0UHJvZHVjdHNSZXNwb25zZWIGcHJvdG8z");
+  fileDesc("ChRwb3MvdjEvcHJvZHVjdC5wcm90bxIGcG9zLnYxIlYKD1Byb2R1Y3RDYXRlZ29yeRIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhIKCnNvcnRfb3JkZXIYAyABKAUSFQoNcHJvZHVjdF9jb3VudBgEIAEoBSLgAQoHUHJvZHVjdBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBXByaWNlGAMgASgDEhEKCWlzX2FjdGl2ZRgEIAEoCBIRCglpbWFnZV91cmwYBSABKAkSEwoLY2F0ZWdvcnlfaWQYBiABKAkSEwoLdHJhY2tfc3RvY2sYByABKAgSFgoOc3RvY2tfcXVhbnRpdHkYCCABKAUSGwoTbG93X3N0b2NrX3RocmVzaG9sZBgJIAEoBRITCgthcmNoaXZlZF9hdBgKIAEoCRISCgp1cGRhdGVkX2F0GAsgASgJIr4BCg1TdG9ja01vdmVtZW50EgoKAmlkGAEgASgJEhIKCnByb2R1Y3RfaWQYAiABKAkSDAoEdHlwZRgDIAEoCRIWCg5xdWFudGl0eV9kZWx0YRgEIAEoBRIWCg5xdWFudGl0eV9hZnRlchgFIAEoBRIMCgRub3RlGAYgASgJEhQKDHJlZmVyZW5jZV9pZBgHIAEoCRIXCg9jcmVhdGVkX2J5X25hbWUYCCABKAkSEgoKY3JlYXRlZF9hdBgJIAEoCSJbChRDcmVhdGVQcm9kdWN0UmVxdWVzdBIMCgRuYW1lGAEgASgJEg0KBXByaWNlGAIgASgDEhEKCWltYWdlX3VybBgDIAEoCRITCgtjYXRlZ29yeV9pZBgEIAEoCSI5ChVDcmVhdGVQcm9kdWN0UmVzcG9uc2USIAoHcHJvZHVjdBgBIAEoCzIPLnBvcy52MS5Qcm9kdWN0IlQKE0xpc3RQcm9kdWN0c1JlcXVlc3QSGAoQaW5jbHVkZV9hcmNoaXZlZBgBIAEoCBIOCgZzZWFyY2gYAiABKAkSEwoLY2F0ZWdvcnlfaWQYAyABKAkiOQoUTGlzdFByb2R1Y3RzUmVzcG9uc2USIQoIcHJvZHVjdHMYASADKAsyDy5wb3MudjEuUHJvZHVjdCIeChxMaXN0UHJvZHVjdENhdGVnb3JpZXNSZXF1ZXN0ImkKHUxpc3RQcm9kdWN0Q2F0ZWdvcmllc1Jlc3BvbnNlEisKCmNhdGVnb3JpZXMYASADKAsyFy5wb3MudjEuUHJvZHVjdENhdGVnb3J5EhsKE3VuY2F0ZWdvcml6ZWRfY291bnQYAiABKAUikAEKFFVwZGF0ZVByb2R1Y3RSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDQoFcHJpY2UYAyABKAMSEwoLY2F0ZWdvcnlfaWQYBCABKAkSEQoJaW1hZ2VfdXJsGAUgASgJEhMKC2NsZWFyX2ltYWdlGAYgASgIEhIKCnVwZGF0ZWRfYXQYByABKAkiOQoVVXBkYXRlUHJvZHVjdFJlc3BvbnNlEiAKB3Byb2R1Y3QYASABKAsyDy5wb3MudjEuUHJvZHVjdCIjChVBcmNoaXZlUHJvZHVjdFJlcXVlc3QSCgoCaWQYASABKAkiOgoWQXJjaGl2ZVByb2R1Y3RSZXNwb25zZRIgCgdwcm9kdWN0GAEgASgLMg8ucG9zLnYxLlByb2R1Y3QiIwoVUmVzdG9yZVByb2R1Y3RSZXF1ZXN0EgoKAmlkGAEgASgJIjoKFlJlc3RvcmVQcm9kdWN0UmVzcG9uc2USIAoHcHJvZHVjdBgBIAEoCzIPLnBvcy52MS5Qcm9kdWN0IiwKHENyZWF0ZVByb2R1Y3RDYXRlZ29yeVJlcXVlc3QSDAoEbmFtZRgBIAEoCSJKCh1DcmVhdGVQcm9kdWN0Q2F0ZWdvcnlSZXNwb25zZRIpCghjYXRlZ29yeRgBIAEoCzIXLnBvcy52MS5Qcm9kdWN0Q2F0ZWdvcnkiOAocVXBkYXRlUHJvZHVjdENhdGVnb3J5UmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJIkoKHVVwZGF0ZVByb2R1Y3RDYXRlZ29yeVJlc3BvbnNlEikKCGNhdGVnb3J5GAEgASgLMhcucG9zLnYxLlByb2R1Y3RDYXRlZ29yeSIxCiNQcmV2aWV3RGVsZXRlUHJvZHVjdENhdGVnb3J5UmVxdWVzdBIKCgJpZBgBIAEoCSJdCiRQcmV2aWV3RGVsZXRlUHJvZHVjdENhdGVnb3J5UmVzcG9uc2USGQoRYWZmZWN0ZWRfcHJvZHVjdHMYASABKAUSGgoSYWZmZWN0ZWRfZGlzY291bnRzGAIgASgFIioKHERlbGV0ZVByb2R1Y3RDYXRlZ29yeVJlcXVlc3QSCgoCaWQYASABKAkiWQodRGVsZXRlUHJvZHVjdENhdGVnb3J5UmVzcG9uc2USGQoRYWZmZWN0ZWRfcHJvZHVjdHMYASABKAUSHQoVZGVhY3RpdmF0ZWRfZGlzY291bnRzGAIgASgFIi4KH1Jlb3JkZXJQcm9kdWN0Q2F0ZWdvcmllc1JlcXVlc3QSCwoDaWRzGAEgAygJIiIKIFJlb3JkZXJQcm9kdWN0Q2F0ZWdvcmllc1Jlc3BvbnNlIkUKD0FkZFN0b2NrUmVxdWVzdBISCgpwcm9kdWN0X2lkGAEgASgJEhAKCHF1YW50aXR5GAIgASgFEgwKBG5vdGUYAyABKAkiXQoQQWRkU3RvY2tSZXNwb25zZRIgCgdwcm9kdWN0GAEgASgLMg8ucG9zLnYxLlByb2R1Y3QSJwoIbW92ZW1lbnQYAiABKAsyFS5wb3MudjEuU3RvY2tNb3ZlbWVudCJMChJBZGp1c3RTdG9ja1JlcXVlc3QSEgoKcHJvZHVjdF9pZBgBIAEoCRIUCgxuZXdfcXVhbnRpdHkYAiABKAUSDAoEbm90ZRgDIAEoCSJgChNBZGp1c3RTdG9ja1Jlc3BvbnNlEiAKB3Byb2R1Y3QYASABKAsyDy5wb3MudjEuUHJvZHVjdBInCghtb3ZlbWVudBgCIAEoCzIVLnBvcy52MS5TdG9ja01vdmVtZW50InkKGlVwZGF0ZVN0b2NrU2V0dGluZ3NSZXF1ZXN0EhIKCnByb2R1Y3RfaWQYASABKAkSEwoLdHJhY2tfc3RvY2sYAiABKAgSGwoTbG93X3N0b2NrX3RocmVzaG9sZBgDIAEoBRIVCg1pbml0aWFsX3N0b2NrGAQgASgFIj8KG1VwZGF0ZVN0b2NrU2V0dGluZ3NSZXNwb25zZRIgCgdwcm9kdWN0GAEgASgLMg8ucG9zLnYxLlByb2R1Y3QiTgoZTGlzdFN0b2NrTW92ZW1lbnRzUmVxdWVzdBISCgpwcm9kdWN0X2lkGAEgASgJEg0KBWxpbWl0GAIgASgFEg4KBmN1cnNvchgDIAEoCSJbChpMaXN0U3RvY2tNb3ZlbWVudHNSZXNwb25zZRIoCgltb3ZlbWVudHMYASADKAsyFS5wb3MudjEuU3RvY2tNb3ZlbWVudBITCgtuZXh0X2N1cnNvchgCIAEoCTLfCgoOUHJvZHVjdFNlcnZpY2USTAoNQ3JlYXRlUHJvZHVjdBIcLnBvcy52MS5DcmVhdGVQcm9kdWN0UmVxdWVzdBodLnBvcy52MS5DcmVhdGVQcm9kdWN0UmVzcG9uc2USSQoMTGlzdFByb2R1Y3RzEhsucG9zLnYxLkxpc3RQcm9kdWN0c1JlcXVlc3QaHC5wb3MudjEuTGlzdFByb2R1Y3RzUmVzcG9uc2USTAoNVXBkYXRlUHJvZHVjdBIcLnBvcy52MS5VcGRhdGVQcm9kdWN0UmVxdWVzdBodLnBvcy52MS5VcGRhdGVQcm9kdWN0UmVzcG9uc2USTwoOQXJjaGl2ZVByb2R1Y3QSHS5wb3MudjEuQXJjaGl2ZVByb2R1Y3RSZXF1ZXN0Gh4ucG9zLnYxLkFyY2hpdmVQcm9kdWN0UmVzcG9uc2USTwoOUmVzdG9yZVByb2R1Y3QSHS5wb3MudjEuUmVzdG9yZVByb2R1Y3RSZXF1ZXN0Gh4ucG9zLnYxLlJlc3RvcmVQcm9kdWN0UmVzcG9uc2USZAoVTGlzdFByb2R1Y3RDYXRlZ29yaWVzEiQucG9zLnYxLkxpc3RQcm9kdWN0Q2F0ZWdvcmllc1JlcXVlc3QaJS5wb3MudjEuTGlzdFByb2R1Y3RDYXRlZ29yaWVzUmVzcG9uc2USZAoVQ3JlYXRlUHJvZHVjdENhdGVnb3J5EiQucG9zLnYxLkNyZWF0ZVByb2R1Y3RDYXRlZ29yeVJlcXVlc3QaJS5wb3MudjEuQ3JlYXRlUHJvZHVjdENhdGVnb3J5UmVzcG9uc2USZAoVVXBkYXRlUHJvZHVjdENhdGVnb3J5EiQucG9zLnYxLlVwZGF0ZVByb2R1Y3RDYXRlZ29yeVJlcXVlc3QaJS5wb3MudjEuVXBkYXRlUHJvZHVjdENhdGVnb3J5UmVzcG9uc2USeQocUHJldmlld0RlbGV0ZVByb2R1Y3RDYXRlZ29yeRIrLnBvcy52MS5QcmV2aWV3RGVsZXRlUHJvZHVjdENhdGVnb3J5UmVxdWVzdBosLnBvcy52MS5QcmV2aWV3RGVsZXRlUHJvZHVjdENhdGVnb3J5UmVzcG9uc2USZAoVRGVsZXRlUHJvZHVjdENhdGVnb3J5EiQucG9zLnYxLkRlbGV0ZVByb2R1Y3RDYXRlZ29yeVJlcXVlc3QaJS5wb3MudjEuRGVsZXRlUHJvZHVjdENhdGVnb3J5UmVzcG9uc2USbQoYUmVvcmRlclByb2R1Y3RDYXRlZ29yaWVzEicucG9zLnYxLlJlb3JkZXJQcm9kdWN0Q2F0ZWdvcmllc1JlcXVlc3QaKC5wb3MudjEuUmVvcmRlclByb2R1Y3RDYXRlZ29yaWVzUmVzcG9uc2USPQoIQWRkU3RvY2sSFy5wb3MudjEuQWRkU3RvY2tSZXF1ZXN0GhgucG9zLnYxLkFkZFN0b2NrUmVzcG9uc2USRgoLQWRqdXN0U3RvY2sSGi5wb3MudjEuQWRqdXN0U3RvY2tSZXF1ZXN0GhsucG9zLnYxLkFkanVzdFN0b2NrUmVzcG9uc2USXgoTVXBkYXRlU3RvY2tTZXR0aW5ncxIiLnBvcy52MS5VcGRhdGVTdG9ja1NldHRpbmdzUmVxdWVzdBojLnBvcy52MS5VcGRhdGVTdG9ja1NldHRpbmdzUmVzcG9uc2USWwoSTGlzdFN0b2NrTW92ZW1lbnRzEiEucG9zLnYxLkxpc3RTdG9ja01vdmVtZW50c1JlcXVlc3QaIi5wb3MudjEuTGlzdFN0b2NrTW92ZW1lbnRzUmVzcG9uc2VCfgoKY29tLnBvcy52MUIMUHJvZHVjdFByb3RvUAFaKWdpdGh1Yi5jb20vc3lhaHJpZGhvL3Bvcy9nZW4vcG9zL3YxO3Bvc3YxogIDUFhYqgIGUG9zLlYxygIGUG9zXFYx4gISUG9zXFYxXEdQQk1ldGFkYXRh6gIHUG9zOjpWMWIGcHJvdG8z");
+
+/**
+ * @generated from message pos.v1.ProductCategory
+ */
+export type ProductCategory = Message<"pos.v1.ProductCategory"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: int32 sort_order = 3;
+   */
+  sortOrder: number;
+
+  /**
+   * @generated from field: int32 product_count = 4;
+   */
+  productCount: number;
+};
+
+/**
+ * Describes the message pos.v1.ProductCategory.
+ * Use `create(ProductCategorySchema)` to create a new message.
+ */
+export const ProductCategorySchema: GenMessage<ProductCategory> = /*@__PURE__*/
+  messageDesc(file_pos_v1_product, 0);
 
 /**
  * @generated from message pos.v1.Product
@@ -40,6 +72,36 @@ export type Product = Message<"pos.v1.Product"> & {
    * @generated from field: string image_url = 5;
    */
   imageUrl: string;
+
+  /**
+   * @generated from field: string category_id = 6;
+   */
+  categoryId: string;
+
+  /**
+   * @generated from field: bool track_stock = 7;
+   */
+  trackStock: boolean;
+
+  /**
+   * @generated from field: int32 stock_quantity = 8;
+   */
+  stockQuantity: number;
+
+  /**
+   * @generated from field: int32 low_stock_threshold = 9;
+   */
+  lowStockThreshold: number;
+
+  /**
+   * @generated from field: string archived_at = 10;
+   */
+  archivedAt: string;
+
+  /**
+   * @generated from field: string updated_at = 11;
+   */
+  updatedAt: string;
 };
 
 /**
@@ -47,7 +109,68 @@ export type Product = Message<"pos.v1.Product"> & {
  * Use `create(ProductSchema)` to create a new message.
  */
 export const ProductSchema: GenMessage<Product> = /*@__PURE__*/
-  messageDesc(file_pos_v1_product, 0);
+  messageDesc(file_pos_v1_product, 1);
+
+/**
+ * @generated from message pos.v1.StockMovement
+ */
+export type StockMovement = Message<"pos.v1.StockMovement"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string product_id = 2;
+   */
+  productId: string;
+
+  /**
+   * "restock" | "sale" | "adjustment" | "initial"
+   *
+   * @generated from field: string type = 3;
+   */
+  type: string;
+
+  /**
+   * @generated from field: int32 quantity_delta = 4;
+   */
+  quantityDelta: number;
+
+  /**
+   * @generated from field: int32 quantity_after = 5;
+   */
+  quantityAfter: number;
+
+  /**
+   * @generated from field: string note = 6;
+   */
+  note: string;
+
+  /**
+   * @generated from field: string reference_id = 7;
+   */
+  referenceId: string;
+
+  /**
+   * @generated from field: string created_by_name = 8;
+   */
+  createdByName: string;
+
+  /**
+   * RFC3339
+   *
+   * @generated from field: string created_at = 9;
+   */
+  createdAt: string;
+};
+
+/**
+ * Describes the message pos.v1.StockMovement.
+ * Use `create(StockMovementSchema)` to create a new message.
+ */
+export const StockMovementSchema: GenMessage<StockMovement> = /*@__PURE__*/
+  messageDesc(file_pos_v1_product, 2);
 
 /**
  * @generated from message pos.v1.CreateProductRequest
@@ -67,6 +190,11 @@ export type CreateProductRequest = Message<"pos.v1.CreateProductRequest"> & {
    * @generated from field: string image_url = 3;
    */
   imageUrl: string;
+
+  /**
+   * @generated from field: string category_id = 4;
+   */
+  categoryId: string;
 };
 
 /**
@@ -74,7 +202,7 @@ export type CreateProductRequest = Message<"pos.v1.CreateProductRequest"> & {
  * Use `create(CreateProductRequestSchema)` to create a new message.
  */
 export const CreateProductRequestSchema: GenMessage<CreateProductRequest> = /*@__PURE__*/
-  messageDesc(file_pos_v1_product, 1);
+  messageDesc(file_pos_v1_product, 3);
 
 /**
  * @generated from message pos.v1.CreateProductResponse
@@ -91,12 +219,26 @@ export type CreateProductResponse = Message<"pos.v1.CreateProductResponse"> & {
  * Use `create(CreateProductResponseSchema)` to create a new message.
  */
 export const CreateProductResponseSchema: GenMessage<CreateProductResponse> = /*@__PURE__*/
-  messageDesc(file_pos_v1_product, 2);
+  messageDesc(file_pos_v1_product, 4);
 
 /**
  * @generated from message pos.v1.ListProductsRequest
  */
 export type ListProductsRequest = Message<"pos.v1.ListProductsRequest"> & {
+  /**
+   * @generated from field: bool include_archived = 1;
+   */
+  includeArchived: boolean;
+
+  /**
+   * @generated from field: string search = 2;
+   */
+  search: string;
+
+  /**
+   * @generated from field: string category_id = 3;
+   */
+  categoryId: string;
 };
 
 /**
@@ -104,7 +246,7 @@ export type ListProductsRequest = Message<"pos.v1.ListProductsRequest"> & {
  * Use `create(ListProductsRequestSchema)` to create a new message.
  */
 export const ListProductsRequestSchema: GenMessage<ListProductsRequest> = /*@__PURE__*/
-  messageDesc(file_pos_v1_product, 3);
+  messageDesc(file_pos_v1_product, 5);
 
 /**
  * @generated from message pos.v1.ListProductsResponse
@@ -121,7 +263,553 @@ export type ListProductsResponse = Message<"pos.v1.ListProductsResponse"> & {
  * Use `create(ListProductsResponseSchema)` to create a new message.
  */
 export const ListProductsResponseSchema: GenMessage<ListProductsResponse> = /*@__PURE__*/
-  messageDesc(file_pos_v1_product, 4);
+  messageDesc(file_pos_v1_product, 6);
+
+/**
+ * @generated from message pos.v1.ListProductCategoriesRequest
+ */
+export type ListProductCategoriesRequest = Message<"pos.v1.ListProductCategoriesRequest"> & {
+};
+
+/**
+ * Describes the message pos.v1.ListProductCategoriesRequest.
+ * Use `create(ListProductCategoriesRequestSchema)` to create a new message.
+ */
+export const ListProductCategoriesRequestSchema: GenMessage<ListProductCategoriesRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_product, 7);
+
+/**
+ * @generated from message pos.v1.ListProductCategoriesResponse
+ */
+export type ListProductCategoriesResponse = Message<"pos.v1.ListProductCategoriesResponse"> & {
+  /**
+   * @generated from field: repeated pos.v1.ProductCategory categories = 1;
+   */
+  categories: ProductCategory[];
+
+  /**
+   * @generated from field: int32 uncategorized_count = 2;
+   */
+  uncategorizedCount: number;
+};
+
+/**
+ * Describes the message pos.v1.ListProductCategoriesResponse.
+ * Use `create(ListProductCategoriesResponseSchema)` to create a new message.
+ */
+export const ListProductCategoriesResponseSchema: GenMessage<ListProductCategoriesResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_product, 8);
+
+/**
+ * @generated from message pos.v1.UpdateProductRequest
+ */
+export type UpdateProductRequest = Message<"pos.v1.UpdateProductRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: int64 price = 3;
+   */
+  price: bigint;
+
+  /**
+   * @generated from field: string category_id = 4;
+   */
+  categoryId: string;
+
+  /**
+   * @generated from field: string image_url = 5;
+   */
+  imageUrl: string;
+
+  /**
+   * @generated from field: bool clear_image = 6;
+   */
+  clearImage: boolean;
+
+  /**
+   * @generated from field: string updated_at = 7;
+   */
+  updatedAt: string;
+};
+
+/**
+ * Describes the message pos.v1.UpdateProductRequest.
+ * Use `create(UpdateProductRequestSchema)` to create a new message.
+ */
+export const UpdateProductRequestSchema: GenMessage<UpdateProductRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_product, 9);
+
+/**
+ * @generated from message pos.v1.UpdateProductResponse
+ */
+export type UpdateProductResponse = Message<"pos.v1.UpdateProductResponse"> & {
+  /**
+   * @generated from field: pos.v1.Product product = 1;
+   */
+  product?: Product | undefined;
+};
+
+/**
+ * Describes the message pos.v1.UpdateProductResponse.
+ * Use `create(UpdateProductResponseSchema)` to create a new message.
+ */
+export const UpdateProductResponseSchema: GenMessage<UpdateProductResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_product, 10);
+
+/**
+ * @generated from message pos.v1.ArchiveProductRequest
+ */
+export type ArchiveProductRequest = Message<"pos.v1.ArchiveProductRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message pos.v1.ArchiveProductRequest.
+ * Use `create(ArchiveProductRequestSchema)` to create a new message.
+ */
+export const ArchiveProductRequestSchema: GenMessage<ArchiveProductRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_product, 11);
+
+/**
+ * @generated from message pos.v1.ArchiveProductResponse
+ */
+export type ArchiveProductResponse = Message<"pos.v1.ArchiveProductResponse"> & {
+  /**
+   * @generated from field: pos.v1.Product product = 1;
+   */
+  product?: Product | undefined;
+};
+
+/**
+ * Describes the message pos.v1.ArchiveProductResponse.
+ * Use `create(ArchiveProductResponseSchema)` to create a new message.
+ */
+export const ArchiveProductResponseSchema: GenMessage<ArchiveProductResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_product, 12);
+
+/**
+ * @generated from message pos.v1.RestoreProductRequest
+ */
+export type RestoreProductRequest = Message<"pos.v1.RestoreProductRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message pos.v1.RestoreProductRequest.
+ * Use `create(RestoreProductRequestSchema)` to create a new message.
+ */
+export const RestoreProductRequestSchema: GenMessage<RestoreProductRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_product, 13);
+
+/**
+ * @generated from message pos.v1.RestoreProductResponse
+ */
+export type RestoreProductResponse = Message<"pos.v1.RestoreProductResponse"> & {
+  /**
+   * @generated from field: pos.v1.Product product = 1;
+   */
+  product?: Product | undefined;
+};
+
+/**
+ * Describes the message pos.v1.RestoreProductResponse.
+ * Use `create(RestoreProductResponseSchema)` to create a new message.
+ */
+export const RestoreProductResponseSchema: GenMessage<RestoreProductResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_product, 14);
+
+/**
+ * @generated from message pos.v1.CreateProductCategoryRequest
+ */
+export type CreateProductCategoryRequest = Message<"pos.v1.CreateProductCategoryRequest"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+};
+
+/**
+ * Describes the message pos.v1.CreateProductCategoryRequest.
+ * Use `create(CreateProductCategoryRequestSchema)` to create a new message.
+ */
+export const CreateProductCategoryRequestSchema: GenMessage<CreateProductCategoryRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_product, 15);
+
+/**
+ * @generated from message pos.v1.CreateProductCategoryResponse
+ */
+export type CreateProductCategoryResponse = Message<"pos.v1.CreateProductCategoryResponse"> & {
+  /**
+   * @generated from field: pos.v1.ProductCategory category = 1;
+   */
+  category?: ProductCategory | undefined;
+};
+
+/**
+ * Describes the message pos.v1.CreateProductCategoryResponse.
+ * Use `create(CreateProductCategoryResponseSchema)` to create a new message.
+ */
+export const CreateProductCategoryResponseSchema: GenMessage<CreateProductCategoryResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_product, 16);
+
+/**
+ * @generated from message pos.v1.UpdateProductCategoryRequest
+ */
+export type UpdateProductCategoryRequest = Message<"pos.v1.UpdateProductCategoryRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+};
+
+/**
+ * Describes the message pos.v1.UpdateProductCategoryRequest.
+ * Use `create(UpdateProductCategoryRequestSchema)` to create a new message.
+ */
+export const UpdateProductCategoryRequestSchema: GenMessage<UpdateProductCategoryRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_product, 17);
+
+/**
+ * @generated from message pos.v1.UpdateProductCategoryResponse
+ */
+export type UpdateProductCategoryResponse = Message<"pos.v1.UpdateProductCategoryResponse"> & {
+  /**
+   * @generated from field: pos.v1.ProductCategory category = 1;
+   */
+  category?: ProductCategory | undefined;
+};
+
+/**
+ * Describes the message pos.v1.UpdateProductCategoryResponse.
+ * Use `create(UpdateProductCategoryResponseSchema)` to create a new message.
+ */
+export const UpdateProductCategoryResponseSchema: GenMessage<UpdateProductCategoryResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_product, 18);
+
+/**
+ * @generated from message pos.v1.PreviewDeleteProductCategoryRequest
+ */
+export type PreviewDeleteProductCategoryRequest = Message<"pos.v1.PreviewDeleteProductCategoryRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message pos.v1.PreviewDeleteProductCategoryRequest.
+ * Use `create(PreviewDeleteProductCategoryRequestSchema)` to create a new message.
+ */
+export const PreviewDeleteProductCategoryRequestSchema: GenMessage<PreviewDeleteProductCategoryRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_product, 19);
+
+/**
+ * @generated from message pos.v1.PreviewDeleteProductCategoryResponse
+ */
+export type PreviewDeleteProductCategoryResponse = Message<"pos.v1.PreviewDeleteProductCategoryResponse"> & {
+  /**
+   * @generated from field: int32 affected_products = 1;
+   */
+  affectedProducts: number;
+
+  /**
+   * @generated from field: int32 affected_discounts = 2;
+   */
+  affectedDiscounts: number;
+};
+
+/**
+ * Describes the message pos.v1.PreviewDeleteProductCategoryResponse.
+ * Use `create(PreviewDeleteProductCategoryResponseSchema)` to create a new message.
+ */
+export const PreviewDeleteProductCategoryResponseSchema: GenMessage<PreviewDeleteProductCategoryResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_product, 20);
+
+/**
+ * @generated from message pos.v1.DeleteProductCategoryRequest
+ */
+export type DeleteProductCategoryRequest = Message<"pos.v1.DeleteProductCategoryRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message pos.v1.DeleteProductCategoryRequest.
+ * Use `create(DeleteProductCategoryRequestSchema)` to create a new message.
+ */
+export const DeleteProductCategoryRequestSchema: GenMessage<DeleteProductCategoryRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_product, 21);
+
+/**
+ * @generated from message pos.v1.DeleteProductCategoryResponse
+ */
+export type DeleteProductCategoryResponse = Message<"pos.v1.DeleteProductCategoryResponse"> & {
+  /**
+   * @generated from field: int32 affected_products = 1;
+   */
+  affectedProducts: number;
+
+  /**
+   * @generated from field: int32 deactivated_discounts = 2;
+   */
+  deactivatedDiscounts: number;
+};
+
+/**
+ * Describes the message pos.v1.DeleteProductCategoryResponse.
+ * Use `create(DeleteProductCategoryResponseSchema)` to create a new message.
+ */
+export const DeleteProductCategoryResponseSchema: GenMessage<DeleteProductCategoryResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_product, 22);
+
+/**
+ * @generated from message pos.v1.ReorderProductCategoriesRequest
+ */
+export type ReorderProductCategoriesRequest = Message<"pos.v1.ReorderProductCategoriesRequest"> & {
+  /**
+   * @generated from field: repeated string ids = 1;
+   */
+  ids: string[];
+};
+
+/**
+ * Describes the message pos.v1.ReorderProductCategoriesRequest.
+ * Use `create(ReorderProductCategoriesRequestSchema)` to create a new message.
+ */
+export const ReorderProductCategoriesRequestSchema: GenMessage<ReorderProductCategoriesRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_product, 23);
+
+/**
+ * @generated from message pos.v1.ReorderProductCategoriesResponse
+ */
+export type ReorderProductCategoriesResponse = Message<"pos.v1.ReorderProductCategoriesResponse"> & {
+};
+
+/**
+ * Describes the message pos.v1.ReorderProductCategoriesResponse.
+ * Use `create(ReorderProductCategoriesResponseSchema)` to create a new message.
+ */
+export const ReorderProductCategoriesResponseSchema: GenMessage<ReorderProductCategoriesResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_product, 24);
+
+/**
+ * @generated from message pos.v1.AddStockRequest
+ */
+export type AddStockRequest = Message<"pos.v1.AddStockRequest"> & {
+  /**
+   * @generated from field: string product_id = 1;
+   */
+  productId: string;
+
+  /**
+   * @generated from field: int32 quantity = 2;
+   */
+  quantity: number;
+
+  /**
+   * @generated from field: string note = 3;
+   */
+  note: string;
+};
+
+/**
+ * Describes the message pos.v1.AddStockRequest.
+ * Use `create(AddStockRequestSchema)` to create a new message.
+ */
+export const AddStockRequestSchema: GenMessage<AddStockRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_product, 25);
+
+/**
+ * @generated from message pos.v1.AddStockResponse
+ */
+export type AddStockResponse = Message<"pos.v1.AddStockResponse"> & {
+  /**
+   * @generated from field: pos.v1.Product product = 1;
+   */
+  product?: Product | undefined;
+
+  /**
+   * @generated from field: pos.v1.StockMovement movement = 2;
+   */
+  movement?: StockMovement | undefined;
+};
+
+/**
+ * Describes the message pos.v1.AddStockResponse.
+ * Use `create(AddStockResponseSchema)` to create a new message.
+ */
+export const AddStockResponseSchema: GenMessage<AddStockResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_product, 26);
+
+/**
+ * @generated from message pos.v1.AdjustStockRequest
+ */
+export type AdjustStockRequest = Message<"pos.v1.AdjustStockRequest"> & {
+  /**
+   * @generated from field: string product_id = 1;
+   */
+  productId: string;
+
+  /**
+   * @generated from field: int32 new_quantity = 2;
+   */
+  newQuantity: number;
+
+  /**
+   * @generated from field: string note = 3;
+   */
+  note: string;
+};
+
+/**
+ * Describes the message pos.v1.AdjustStockRequest.
+ * Use `create(AdjustStockRequestSchema)` to create a new message.
+ */
+export const AdjustStockRequestSchema: GenMessage<AdjustStockRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_product, 27);
+
+/**
+ * @generated from message pos.v1.AdjustStockResponse
+ */
+export type AdjustStockResponse = Message<"pos.v1.AdjustStockResponse"> & {
+  /**
+   * @generated from field: pos.v1.Product product = 1;
+   */
+  product?: Product | undefined;
+
+  /**
+   * @generated from field: pos.v1.StockMovement movement = 2;
+   */
+  movement?: StockMovement | undefined;
+};
+
+/**
+ * Describes the message pos.v1.AdjustStockResponse.
+ * Use `create(AdjustStockResponseSchema)` to create a new message.
+ */
+export const AdjustStockResponseSchema: GenMessage<AdjustStockResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_product, 28);
+
+/**
+ * @generated from message pos.v1.UpdateStockSettingsRequest
+ */
+export type UpdateStockSettingsRequest = Message<"pos.v1.UpdateStockSettingsRequest"> & {
+  /**
+   * @generated from field: string product_id = 1;
+   */
+  productId: string;
+
+  /**
+   * @generated from field: bool track_stock = 2;
+   */
+  trackStock: boolean;
+
+  /**
+   * @generated from field: int32 low_stock_threshold = 3;
+   */
+  lowStockThreshold: number;
+
+  /**
+   * @generated from field: int32 initial_stock = 4;
+   */
+  initialStock: number;
+};
+
+/**
+ * Describes the message pos.v1.UpdateStockSettingsRequest.
+ * Use `create(UpdateStockSettingsRequestSchema)` to create a new message.
+ */
+export const UpdateStockSettingsRequestSchema: GenMessage<UpdateStockSettingsRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_product, 29);
+
+/**
+ * @generated from message pos.v1.UpdateStockSettingsResponse
+ */
+export type UpdateStockSettingsResponse = Message<"pos.v1.UpdateStockSettingsResponse"> & {
+  /**
+   * @generated from field: pos.v1.Product product = 1;
+   */
+  product?: Product | undefined;
+};
+
+/**
+ * Describes the message pos.v1.UpdateStockSettingsResponse.
+ * Use `create(UpdateStockSettingsResponseSchema)` to create a new message.
+ */
+export const UpdateStockSettingsResponseSchema: GenMessage<UpdateStockSettingsResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_product, 30);
+
+/**
+ * @generated from message pos.v1.ListStockMovementsRequest
+ */
+export type ListStockMovementsRequest = Message<"pos.v1.ListStockMovementsRequest"> & {
+  /**
+   * @generated from field: string product_id = 1;
+   */
+  productId: string;
+
+  /**
+   * @generated from field: int32 limit = 2;
+   */
+  limit: number;
+
+  /**
+   * RFC3339Nano opsional
+   *
+   * @generated from field: string cursor = 3;
+   */
+  cursor: string;
+};
+
+/**
+ * Describes the message pos.v1.ListStockMovementsRequest.
+ * Use `create(ListStockMovementsRequestSchema)` to create a new message.
+ */
+export const ListStockMovementsRequestSchema: GenMessage<ListStockMovementsRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_product, 31);
+
+/**
+ * @generated from message pos.v1.ListStockMovementsResponse
+ */
+export type ListStockMovementsResponse = Message<"pos.v1.ListStockMovementsResponse"> & {
+  /**
+   * @generated from field: repeated pos.v1.StockMovement movements = 1;
+   */
+  movements: StockMovement[];
+
+  /**
+   * @generated from field: string next_cursor = 2;
+   */
+  nextCursor: string;
+};
+
+/**
+ * Describes the message pos.v1.ListStockMovementsResponse.
+ * Use `create(ListStockMovementsResponseSchema)` to create a new message.
+ */
+export const ListStockMovementsResponseSchema: GenMessage<ListStockMovementsResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_product, 32);
 
 /**
  * @generated from service pos.v1.ProductService
@@ -142,6 +830,110 @@ export const ProductService: GenService<{
     methodKind: "unary";
     input: typeof ListProductsRequestSchema;
     output: typeof ListProductsResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.ProductService.UpdateProduct
+   */
+  updateProduct: {
+    methodKind: "unary";
+    input: typeof UpdateProductRequestSchema;
+    output: typeof UpdateProductResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.ProductService.ArchiveProduct
+   */
+  archiveProduct: {
+    methodKind: "unary";
+    input: typeof ArchiveProductRequestSchema;
+    output: typeof ArchiveProductResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.ProductService.RestoreProduct
+   */
+  restoreProduct: {
+    methodKind: "unary";
+    input: typeof RestoreProductRequestSchema;
+    output: typeof RestoreProductResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.ProductService.ListProductCategories
+   */
+  listProductCategories: {
+    methodKind: "unary";
+    input: typeof ListProductCategoriesRequestSchema;
+    output: typeof ListProductCategoriesResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.ProductService.CreateProductCategory
+   */
+  createProductCategory: {
+    methodKind: "unary";
+    input: typeof CreateProductCategoryRequestSchema;
+    output: typeof CreateProductCategoryResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.ProductService.UpdateProductCategory
+   */
+  updateProductCategory: {
+    methodKind: "unary";
+    input: typeof UpdateProductCategoryRequestSchema;
+    output: typeof UpdateProductCategoryResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.ProductService.PreviewDeleteProductCategory
+   */
+  previewDeleteProductCategory: {
+    methodKind: "unary";
+    input: typeof PreviewDeleteProductCategoryRequestSchema;
+    output: typeof PreviewDeleteProductCategoryResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.ProductService.DeleteProductCategory
+   */
+  deleteProductCategory: {
+    methodKind: "unary";
+    input: typeof DeleteProductCategoryRequestSchema;
+    output: typeof DeleteProductCategoryResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.ProductService.ReorderProductCategories
+   */
+  reorderProductCategories: {
+    methodKind: "unary";
+    input: typeof ReorderProductCategoriesRequestSchema;
+    output: typeof ReorderProductCategoriesResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.ProductService.AddStock
+   */
+  addStock: {
+    methodKind: "unary";
+    input: typeof AddStockRequestSchema;
+    output: typeof AddStockResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.ProductService.AdjustStock
+   */
+  adjustStock: {
+    methodKind: "unary";
+    input: typeof AdjustStockRequestSchema;
+    output: typeof AdjustStockResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.ProductService.UpdateStockSettings
+   */
+  updateStockSettings: {
+    methodKind: "unary";
+    input: typeof UpdateStockSettingsRequestSchema;
+    output: typeof UpdateStockSettingsResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.ProductService.ListStockMovements
+   */
+  listStockMovements: {
+    methodKind: "unary";
+    input: typeof ListStockMovementsRequestSchema;
+    output: typeof ListStockMovementsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_pos_v1_product, 0);

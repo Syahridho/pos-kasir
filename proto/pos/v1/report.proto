@@ -1,0 +1,133 @@
+syntax = "proto3";
+
+package pos.v1;
+
+import "pos/v1/sale.proto";
+
+enum ReportGroupBy {
+  DAY = 0;
+  HOUR = 1;
+}
+
+message SaleSummaryRow {
+  string id = 1;
+  string receipt_no = 2;
+  string created_at = 3; // RFC3339
+  string cashier_id = 4;
+  string cashier_name = 5;
+  PaymentMethod payment_method = 6;
+  int64 subtotal = 7;
+  int64 discount_amount = 8;
+  string discount_name = 9;
+  int64 total = 10;
+  string status = 11; // "paid" | "voided"
+  string void_reason_code = 12;
+  string source = 13;
+  bool needs_review = 14;
+  string review_reason = 15;
+  string client_receipt_no = 16;
+}
+
+message ListSalesRequest {
+  string from = 1; // YYYY-MM-DD (Asia/Jakarta) atau RFC3339
+  string to = 2;   // YYYY-MM-DD (Asia/Jakarta) atau RFC3339
+  string cashier_id = 3;
+  string payment_method = 4; // "" | "cash" | "qris"
+  string status = 5;         // "" | "paid" | "voided"
+  string search = 6;
+  int32 page_size = 7;
+  string cursor = 8;
+  bool only_needs_review = 9;
+}
+
+message ListSalesResponse {
+  repeated SaleSummaryRow sales = 1;
+  string next_cursor = 2;
+  bool has_more = 3;
+}
+
+message GetSalesDetailRequest {
+  string sale_id = 1;
+}
+
+message GetSalesDetailResponse {
+  Receipt receipt = 1;
+}
+
+message ReportSummary {
+  int64 gross_subtotal = 1;
+  int64 total_discount = 2;
+  int64 net_revenue = 3;
+  int64 paid_count = 4;
+  int64 average_order_value = 5;
+  int64 voided_count = 6;
+  int64 voided_amount = 7;
+}
+
+message ReportTrendPoint {
+  string label = 1; // "YYYY-MM-DD" atau "00".."23"
+  int64 transaction_count = 2;
+  int64 net_revenue = 3;
+  int64 total_discount = 4;
+}
+
+message PaymentMethodSummary {
+  PaymentMethod payment_method = 1;
+  int64 transaction_count = 2;
+  int64 net_revenue = 3;
+}
+
+message ReportCashierSummary {
+  string cashier_id = 1;
+  string cashier_name = 2;
+  int64 transaction_count = 3;
+  int64 net_revenue = 4;
+  int64 total_discount = 5;
+}
+
+message ReportProductSummary {
+  string product_id = 1;
+  string product_name = 2;
+  int64 total_qty = 3;
+  int64 total_revenue = 4;
+}
+
+message ReportCategorySummary {
+  string category_name = 1;
+  int64 total_qty = 2;
+  int64 total_revenue = 3;
+}
+
+message GetSalesReportRequest {
+  string from = 1;
+  string to = 2;
+  ReportGroupBy group_by = 3;
+}
+
+message GetSalesReportResponse {
+  ReportSummary summary = 1;
+  repeated ReportTrendPoint trend = 2;
+  repeated PaymentMethodSummary by_payment_method = 3;
+  repeated ReportCashierSummary by_cashier = 4;
+  repeated ReportProductSummary top_products = 5;
+  repeated ReportCategorySummary by_category = 6;
+}
+
+message ExportSalesReportRequest {
+  string from = 1;
+  string to = 2;
+  string format = 3; // "xlsx"
+}
+
+message ExportSalesReportResponse {
+  bytes data = 1;
+  string filename = 2;
+  string content_type = 3;
+}
+
+service ReportService {
+  rpc ListSales(ListSalesRequest) returns (ListSalesResponse);
+  rpc GetSalesDetail(GetSalesDetailRequest) returns (GetSalesDetailResponse);
+  rpc GetSalesReport(GetSalesReportRequest) returns (GetSalesReportResponse);
+  rpc ExportSalesReport(ExportSalesReportRequest) returns (ExportSalesReportResponse);
+}

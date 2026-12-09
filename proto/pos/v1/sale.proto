@@ -2,6 +2,11 @@ syntax = "proto3";
 
 package pos.v1;
 
+enum PaymentMethod {
+  CASH = 0;
+  QRIS = 1;
+}
+
 message SaleItemInput {
   string product_id = 1;
   int64 qty = 2;
@@ -12,6 +17,9 @@ message CreateSaleRequest {
   string receipt_no = 2;
   repeated SaleItemInput items = 3;
   int64 cash_received = 4;
+  PaymentMethod payment_method = 5;
+  string coupon_code = 6;
+  string selected_discount_id = 7;
 }
 
 message CreateSaleResponse {
@@ -21,8 +29,241 @@ message CreateSaleResponse {
   int64 cash_received = 4;
   int64 change = 5;
   bool duplicate = 6;      // true jika transaksi ini sudah pernah masuk
+  string cashier_id = 7;   // diisi server dari sesi
+  string cashier_name = 8;
+  PaymentMethod payment_method = 9;
+  int64 subtotal = 10;
+  int64 discount_amount = 11;
+  string discount_name = 12;
+  string coupon_code = 13;
+}
+
+message StoreReceiptSettings {
+  string store_name = 1;
+  string address = 2;
+  string phone = 3;
+  string footer_text = 4;
+}
+
+message ReceiptItem {
+  string name = 1;
+  int64 price = 2;
+  int64 qty = 3;
+  int64 subtotal = 4;
+}
+
+message Receipt {
+  string transaction_id = 1;
+  string receipt_no = 2;
+  string created_at = 3; // RFC3339
+  string cashier_name = 4;
+  PaymentMethod payment_method = 5;
+  repeated ReceiptItem items = 6;
+  int64 total = 7;
+  int64 cash_received = 8;
+  int64 change = 9;
+  StoreReceiptSettings store = 10;
+  int64 subtotal = 11;
+  int64 discount_amount = 12;
+  string discount_name = 13;
+  string coupon_code = 14;
+  string status = 15;
+  string voided_at = 16;
+  string voided_by_name = 17;
+  string void_reason_code = 18;
+  string void_note = 19;
+  int64 refund_amount = 20;
+  string refund_method = 21;
+  string source = 22;
+  bool needs_review = 23;
+  string review_reason = 24;
+  string client_receipt_no = 25;
+}
+
+message GetReceiptRequest {
+  string transaction_id = 1;
+}
+
+message GetReceiptResponse {
+  Receipt receipt = 1;
+}
+
+message GetStoreReceiptSettingsRequest {}
+
+message GetStoreReceiptSettingsResponse {
+  StoreReceiptSettings settings = 1;
+}
+
+message UpdateStoreReceiptSettingsRequest {
+  StoreReceiptSettings settings = 1;
+}
+
+message UpdateStoreReceiptSettingsResponse {
+  StoreReceiptSettings settings = 1;
+}
+
+message QrisSettings {
+  bool configured = 1;
+  string merchant_name = 2;
+  string nmid = 3;
+}
+
+message GetQrisSettingsRequest {}
+message GetQrisSettingsResponse {
+  QrisSettings settings = 1;
+}
+
+message UpdateQrisSettingsRequest {
+  string qris_static_payload = 1;
+}
+message UpdateQrisSettingsResponse {
+  QrisSettings settings = 1;
+}
+
+message CreateQrisPaymentRequest {
+  string id = 1; // UUID idempotensi
+  string receipt_no = 2;
+  repeated SaleItemInput items = 3;
+  string coupon_code = 4;
+  string selected_discount_id = 5;
+}
+
+message CreateQrisPaymentResponse {
+  string transaction_id = 1;
+  string receipt_no = 2;
+  int64 total = 3;
+  string dynamic_payload = 4;
+  string merchant_name = 5;
+  int64 subtotal = 6;
+  int64 discount_amount = 7;
+  string discount_name = 8;
+  string coupon_code = 9;
+}
+
+message ConfirmQrisPaymentRequest {
+  string transaction_id = 1;
+}
+
+message GetStockFeatureSettingRequest {}
+message GetStockFeatureSettingResponse {
+  bool enabled = 1;
+}
+
+message UpdateStockFeatureSettingRequest {
+  bool enabled = 1;
+}
+message UpdateStockFeatureSettingResponse {
+  bool enabled = 1;
+}
+
+message VoidSaleRequest {
+  string sale_id = 1;
+  string reason_code = 2;
+  string note = 3;
+  string owner_pin = 4;
+}
+
+message VoidedStockItem {
+  string product_id = 1;
+  string product_name = 2;
+  int32 restored_qty = 3;
+}
+
+message VoidSaleResponse {
+  string sale_id = 1;
+  string receipt_no = 2;
+  string status = 3;
+  string voided_at = 4;
+  repeated VoidedStockItem restored_items = 5;
+  bool coupon_restored = 6;
+  int64 refund_amount = 7;
+  string refund_method = 8;
+}
+
+message VoidSettings {
+  bool has_pin = 1;
+  int32 employee_void_window_minutes = 2;
+}
+
+message GetVoidSettingsRequest {}
+message GetVoidSettingsResponse {
+  VoidSettings settings = 1;
+}
+
+message SetVoidPinRequest {
+  string new_pin = 1;
+  string current_pin = 2;
+}
+message SetVoidPinResponse {
+  bool has_pin = 1;
+}
+
+message UpdateVoidSettingsRequest {
+  int32 employee_void_window_minutes = 1;
+}
+message UpdateVoidSettingsResponse {
+  VoidSettings settings = 1;
+}
+
+message OfflineSaleItemInput {
+  string product_id = 1;
+  int64 qty = 2;
+  int64 client_unit_price = 3;
+  string product_name = 4;
+}
+
+message OfflineSaleInput {
+  string client_sale_id = 1;
+  string client_receipt_no = 2;
+  string device_id = 3;
+  string occurred_at = 4;
+  string cashier_id = 5;
+  repeated OfflineSaleItemInput items = 6;
+  int64 cash_received = 7;
+}
+
+message SyncOfflineSalesRequest {
+  repeated OfflineSaleInput sales = 1;
+}
+
+message OfflineSyncItemResult {
+  string client_sale_id = 1;
+  string status = 2; // "created" | "duplicate" | "conflict" | "error"
+  string sale_id = 3;
+  string receipt_no = 4;
+  bool needs_review = 5;
+  string review_reason = 6;
+  string message = 7;
+}
+
+message SyncOfflineSalesResponse {
+  repeated OfflineSyncItemResult results = 1;
+}
+
+message MarkSaleReviewedRequest {
+  string sale_id = 1;
+}
+
+message MarkSaleReviewedResponse {
+  string sale_id = 1;
+  bool needs_review = 2;
 }
 
 service SaleService {
   rpc CreateSale(CreateSaleRequest) returns (CreateSaleResponse);
+  rpc GetReceipt(GetReceiptRequest) returns (GetReceiptResponse);
+  rpc GetStoreReceiptSettings(GetStoreReceiptSettingsRequest) returns (GetStoreReceiptSettingsResponse);
+  rpc UpdateStoreReceiptSettings(UpdateStoreReceiptSettingsRequest) returns (UpdateStoreReceiptSettingsResponse);
+  rpc GetQrisSettings(GetQrisSettingsRequest) returns (GetQrisSettingsResponse);
+  rpc UpdateQrisSettings(UpdateQrisSettingsRequest) returns (UpdateQrisSettingsResponse);
+  rpc CreateQrisPayment(CreateQrisPaymentRequest) returns (CreateQrisPaymentResponse);
+  rpc ConfirmQrisPayment(ConfirmQrisPaymentRequest) returns (CreateSaleResponse);
+  rpc GetStockFeatureSetting(GetStockFeatureSettingRequest) returns (GetStockFeatureSettingResponse);
+  rpc UpdateStockFeatureSetting(UpdateStockFeatureSettingRequest) returns (UpdateStockFeatureSettingResponse);
+  rpc VoidSale(VoidSaleRequest) returns (VoidSaleResponse);
+  rpc GetVoidSettings(GetVoidSettingsRequest) returns (GetVoidSettingsResponse);
+  rpc SetVoidPin(SetVoidPinRequest) returns (SetVoidPinResponse);
+  rpc UpdateVoidSettings(UpdateVoidSettingsRequest) returns (UpdateVoidSettingsResponse);
+  rpc SyncOfflineSales(SyncOfflineSalesRequest) returns (SyncOfflineSalesResponse);
+  rpc MarkSaleReviewed(MarkSaleReviewedRequest) returns (MarkSaleReviewedResponse);
 }

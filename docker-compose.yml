@@ -7,9 +7,18 @@ services:
       POSTGRES_PASSWORD: pos123
       POSTGRES_DB: pos
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - pos-pgdata:/var/lib/postgresql/data
 
+  redis:
+    image: redis:7-alpine
+    container_name: pos-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - pos-redisdata:/data
+
 volumes:
   pos-pgdata:
+  pos-redisdata:

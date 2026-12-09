@@ -1,0 +1,141 @@
+import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
+
+import { saleClient } from "@/api";
+import { useAppShell } from "@/hooks/useAppShell";
+import { useAuth } from "@/hooks/useAuth";
+import { useReceiptPrinter } from "@/hooks/useReceiptPrinter";
+import { useReports } from "@/hooks/useReports";
+import { errorText } from "@/lib/pos";
+import type { ReceiptData } from "@/lib/receiptEscPos";
+import {
+  buildReportSearchParams,
+  parseReportFiltersFromSearch,
+  type ReportFilters,
+} from "@/lib/reportFilter";
+import { downloadSalesReportPdf } from "@/lib/reportPdf";
+import { ReportsView } from "@/views/ReportsView";
+
+export function ReportsPage() {
+  const { employee } = useAuth();
+  const { storeSettings } = useAppShell();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const printer = useReceiptPrinter();
+
+  const isOwner = employee?.role === "owner";
+  const [filters, setFilters] = useState<ReportFilters>(() =>
+    parseReportFiltersFromSearch(searchParams.toString(), isOwner),
+  );
+  const storeName = storeSettings?.storeName || "Toko POS";
+
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [detailReceipt, setDetailReceipt] = useState<ReceiptData | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+
+  const [voidOpen, setVoidOpen] = useState(false);
+  const [voidTarget, setVoidTarget] = useState<ReceiptData | null>(null);
+
+  const updateFilters = useCallback((patch: Partial<ReportFilters>) => {
+    setFilters((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  useEffect(() => {
+    setSearchParams(buildReportSearchParams(filters), { replace: true });
+  }, [filters, setSearchParams]);
+
+  const rep = useReports(filters, isOwner);
+
+  if (!employee) return null;
+
+  const handleOpenDetail = async (saleId: string) => {
+    setDetailOpen(true);
+    setDetailLoading(true);
+    setDetailError(null);
+    try {
+      const r = await rep.fetchDetail(saleId);
+      setDetailReceipt(r);
+    } catch (e) {
+      setDetailError(errorText(e));
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const handleReprint = async (receipt: ReceiptData) => {
+    try {
+      await printer.printReceipt(receipt);
+    } catch {
+      toast.error("Gagal mencetak ulang struk.");
+    }
+  };
+
+  return (
+    <ReportsView
+      isOwner={isOwner}
+      filters={filters}
+      onFiltersChange={updateFilters}
+      sales={rep.sales}
+      hasMore={rep.hasMore}
+      isLoadingList={rep.isLoadingList}
+      isLoadingMore={rep.isLoadingMore}
+      listError={rep.listError}
+      report={rep.report}
+      isLoadingReport={rep.isLoadingReport}
+      reportError={rep.reportError}
+      cashiers={rep.cashiers}
+      isExporting={rep.isExporting}
+      onRetry={rep.reload}
+      onLoadMore={() => {
+        void rep.loadMore();
+      }}
+      onExportExcel={() => {
+        void rep.exportExcel();
+      }}
+      onExportPdf={() => {
+        if (!rep.report) return;
+        downloadSalesReportPdf({
+          storeName,
+          from: filters.from,
+          to: filters.to,
+          report: rep.report,
+        });
+      }}
+      detailOpen={detailOpen}
+      detailReceipt={detailReceipt}
+      detailLoading={detailLoading}
+      detailError={detailError}
+      onOpenDetail={(id) => {
+        void handleOpenDetail(id);
+      }}
+      onDetailOpenChange={setDetailOpen}
+      onReprintReceipt={(r) => {
+        void handleReprint(r);
+      }}
+      onMarkReviewed={(saleId) => {
+        saleClient
+          .markSaleReviewed({ saleId })
+          .then(() => {
+            toast.success("Transaksi ditandai sudah ditinjau.");
+            setDetailReceipt((prev) =>
+              prev ? { ...prev, needsReview: false } : prev,
+            );
+            rep.reload();
+          })
+          .catch((e) => toast.error(errorText(e)));
+      }}
+      voidOpen={voidOpen}
+      voidTarget={voidTarget}
+      onOpenVoid={(r) => {
+        setDetailOpen(false);
+        setVoidTarget(r);
+        setVoidOpen(true);
+      }}
+      onVoidOpenChange={setVoidOpen}
+      onVoidSuccess={() => {
+        rep.reload();
+      }}
+    />
+  );
+}

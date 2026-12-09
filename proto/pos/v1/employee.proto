@@ -1,0 +1,61 @@
+syntax = "proto3";
+
+package pos.v1;
+
+message Employee {
+  string id = 1;
+  string name = 2;
+  string email = 3;
+  string phone = 4;
+  string role = 5; // "owner" atau "cashier"
+  bool is_active = 6;
+  string status = 7; // "pending", "active", atau "inactive"
+  string avatar_url = 8;
+  string created_at = 9;
+}
+
+message GetMeRequest {}
+message GetMeResponse {
+  Employee employee = 1;
+}
+
+message ListEmployeesRequest {}
+message ListEmployeesResponse {
+  repeated Employee employees = 1;
+}
+
+message CreateEmployeeRequest {
+  string name = 1;
+  string email = 2;
+  string phone = 3;
+  string role = 4;
+}
+message CreateEmployeeResponse {
+  Employee employee = 1;
+}
+
+message UpdateEmployeeRequest {
+  string id = 1;
+  string name = 2;
+  string phone = 3;
+  string role = 4;
+  bool is_active = 5;
+}
+message UpdateEmployeeResponse {
+  Employee employee = 1;
+}
+
+message RemoveEmployeeRequest {
+  string id = 1;
+}
+message RemoveEmployeeResponse {
+  Employee employee = 1;
+}
+
+service EmployeeService {
+  rpc GetMe(GetMeRequest) returns (GetMeResponse);
+  rpc ListEmployees(ListEmployeesRequest) returns (ListEmployeesResponse);
+  rpc CreateEmployee(CreateEmployeeRequest) returns (CreateEmployeeResponse);
+  rpc UpdateEmployee(UpdateEmployeeRequest) returns (UpdateEmployeeResponse);
+  rpc RemoveEmployee(RemoveEmployeeRequest) returns (RemoveEmployeeResponse);
+}
