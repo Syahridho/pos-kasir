@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 import { mergeProps } from "@base-ui/react/merge-props"
 import { useRender } from "@base-ui/react/use-render"
 import { cva, type VariantProps } from "class-variance-authority"
@@ -8,15 +9,25 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground [a]:hover:bg-primary/80",
+        default: "bg-primary text-primary-foreground [a]:hover:bg-primary/90",
         secondary:
-          "bg-secondary text-secondary-foreground [a]:hover:bg-secondary/80",
+          "border-border bg-surface-muted text-foreground [a]:hover:bg-muted",
+        neutral:
+          "border-border bg-surface-muted text-muted-foreground",
+        success:
+          "border-transparent bg-success-soft text-success-soft-foreground",
+        warning:
+          "border-transparent bg-warning-soft text-warning-soft-foreground",
+        danger:
+          "border-transparent bg-danger-soft text-danger-soft-foreground",
+        info:
+          "border-transparent bg-info-soft text-info-soft-foreground",
         destructive:
-          "bg-destructive/10 text-destructive focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:focus-visible:ring-destructive/40 [a]:hover:bg-destructive/20",
+          "border-transparent bg-danger-soft text-danger-soft-foreground focus-visible:ring-destructive/20",
         outline:
-          "border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground",
+          "border-2 border-border text-foreground [a]:hover:bg-muted",
         ghost:
-          "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
+          "hover:bg-muted hover:text-muted-foreground",
         link: "text-primary underline-offset-4 hover:underline",
       },
     },

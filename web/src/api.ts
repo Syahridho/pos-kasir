@@ -14,6 +14,8 @@ import { ProductService } from "./gen/pos/v1/product_pb";
 import { PaymentMethod, SaleService } from "./gen/pos/v1/sale_pb";
 import { ReportService } from "./gen/pos/v1/report_pb";
 import { SalesMonitorService } from "./gen/pos/v1/sales_monitor_pb";
+import { ShiftService } from "./gen/pos/v1/shift_pb";
+import { WorkScheduleService } from "./gen/pos/v1/work_schedule_pb";
 
 /** Satu tempat untuk alamat backend. Kosong = memakai origin yang sama (proxy dev). */
 export const API_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
@@ -43,6 +45,30 @@ export const employeeClient = createClient(EmployeeService, transport);
 export const salesMonitorClient = createClient(SalesMonitorService, transport);
 export const discountClient = createClient(DiscountService, transport);
 export const reportClient = createClient(ReportService, transport);
+export const shiftClient = createClient(ShiftService, transport);
+export const workScheduleClient = createClient(WorkScheduleService, transport);
+
+/** Unggah lampiran gambar surat dokter/cuti (maks 2 MB). */
+export async function uploadWorkAttachment(file: File): Promise<string> {
+  const form = new FormData();
+  form.append("image", file);
+  const res = await fetch(`${API_URL}/work/upload-attachment`, {
+    method: "POST",
+    body: form,
+    credentials: "include",
+  });
+  const body = (await res.json().catch(() => ({}))) as {
+    image_url?: string;
+    error?: string;
+  };
+  if (res.status === 401) {
+    onUnauthenticated?.();
+  }
+  if (!res.ok || !body.image_url) {
+    throw new Error(body.error || "Gagal mengunggah lampiran.");
+  }
+  return body.image_url;
+}
 
 /** Alamat yang bisa dipakai di <img src>, termasuk untuk path relatif dari server. */
 export const imageSrc = (path: string) =>

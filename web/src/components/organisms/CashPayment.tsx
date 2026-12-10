@@ -56,6 +56,7 @@ export function CashPayment({
         <Input
           id="cash-dialog-input"
           inputMode="numeric"
+          autoComplete="off"
           autoFocus
           value={formattedCash}
           onChange={(e) => onCashChange(e.target.value)}

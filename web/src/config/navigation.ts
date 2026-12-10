@@ -20,6 +20,7 @@ export type NavItem = {
   icon: LucideIcon;
   roles: readonly UserRole[];
   requiresStockFeature?: boolean;
+  requiresScheduleFeature?: boolean;
 };
 
 export const NAV_ITEMS: readonly NavItem[] = [
@@ -80,15 +81,25 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: FileBarChart2,
     roles: ["cashier"],
   },
+  {
+    id: "jadwal-kerja",
+    label: "Jadwal Kerja",
+    path: "/karyawan",
+    icon: Users,
+    roles: ["cashier"],
+    requiresScheduleFeature: true,
+  },
 ];
 
 export function getVisibleNavItems(
   role: UserRole,
   stockFeatureEnabled: boolean,
+  scheduleFeatureEnabled = false,
 ): NavItem[] {
   return NAV_ITEMS.filter((item) => {
     if (!item.roles.includes(role)) return false;
     if (item.requiresStockFeature && !stockFeatureEnabled) return false;
+    if (item.requiresScheduleFeature && !scheduleFeatureEnabled) return false;
     return true;
   });
 }

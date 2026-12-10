@@ -1,42 +1,45 @@
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { useAppShell } from "@/hooks/useAppShell";
 import { useAuth } from "@/hooks/useAuth";
 import { useEmployees } from "@/hooks/useEmployees";
+import { useWorkSchedule } from "@/hooks/useWorkSchedule";
+import { useWorkScheduleSettings } from "@/hooks/useWorkScheduleSettings";
 import type { Employee } from "@/lib/auth";
 import { errorText } from "@/lib/pos";
 import { EmployeesView } from "@/views/EmployeesView";
 
 export function EmployeesPage() {
   const { employee } = useAuth();
+  const { isOffline } = useAppShell();
+  const isOwner = employee?.role === "owner";
   const [dialogOpen, setDialogOpen] = useState(false);
 
+  const empState = useEmployees();
   const {
-    employees,
-    isLoading,
-    error,
-    isSubmitting,
-    removingId,
-    addEmployee,
-    deleteEmployee,
-    retryLoad,
-  } = useEmployees();
+    settings: workSettings,
+    pendingLeaveCount,
+    pendingSwapCount,
+    refresh: refreshSettings,
+  } = useWorkScheduleSettings();
+  const sched = useWorkSchedule(workSettings.scheduleEnabled, isOffline);
 
   const handleAddEmployee = async (email: string, name?: string) => {
     try {
-      await addEmployee(email, name);
+      await empState.addEmployee(email, name);
       setDialogOpen(false);
       toast.success(`Karyawan ${email} berhasil ditambahkan.`);
     } catch (e) {
       const msg = errorText(e);
       toast.error(msg);
-      throw new Error(msg);
+      throw new Error(msg, { cause: e });
     }
   };
 
   const handleRemoveEmployee = async (target: Employee) => {
     try {
-      await deleteEmployee(target.id);
+      await empState.deleteEmployee(target.id);
       toast.success(`Akses ${target.name || target.email} telah dicabut.`);
     } catch (e) {
       toast.error(errorText(e));
@@ -45,20 +48,46 @@ export function EmployeesPage() {
 
   return (
     <EmployeesView
-      employees={employees}
+      isOwner={isOwner}
+      isOffline={isOffline}
+      employees={isOwner ? empState.employees : []}
       currentEmployeeId={employee?.id ?? ""}
-      isLoading={isLoading}
-      loadError={error}
+      isLoading={isOwner ? empState.isLoading : false}
+      loadError={isOwner ? empState.error : null}
       dialogOpen={dialogOpen}
-      isSubmitting={isSubmitting}
-      removingId={removingId}
+      isSubmitting={empState.isSubmitting}
+      removingId={empState.removingId}
       onDialogOpenChange={setDialogOpen}
       onAddEmployee={handleAddEmployee}
       onRemoveEmployee={(target) => {
         void handleRemoveEmployee(target);
       }}
       onRetryLoad={() => {
-        void retryLoad();
+        void empState.retryLoad();
+      }}
+      workSettings={workSettings}
+      pendingRequestsCount={pendingLeaveCount + pendingSwapCount}
+      weekStart={sched.weekStart}
+      templates={sched.templates}
+      workEmployees={sched.employees}
+      schedules={sched.schedules}
+      holidays={sched.holidays}
+      isScheduleLoading={sched.isLoading}
+      scheduleError={sched.error}
+      onPrevWeek={sched.prevWeek}
+      onNextWeek={sched.nextWeek}
+      onThisWeek={sched.thisWeek}
+      onRetrySchedule={() => {
+        void sched.reload();
+      }}
+      onCopyLastWeek={sched.copyLastWeek}
+      onUndoSchedule={sched.undoLast}
+      onAssignSchedule={sched.assignSchedule}
+      onCreateTemplate={sched.createTemplate}
+      onUpdateTemplate={sched.updateTemplate}
+      onRefreshWorkAll={() => {
+        void sched.reload();
+        void refreshSettings();
       }}
     />
   );

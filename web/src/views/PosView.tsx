@@ -5,16 +5,24 @@ import {
   ProductCatalog,
   type ProductCardItem,
 } from "@/components/organisms/ProductCatalog";
+import {
+  CashMovementDialog,
+  CloseShiftDialog,
+  OpenShiftDialog,
+} from "@/components/organisms/ShiftDialogs";
 import { ProductCategoryFilter } from "@/components/molecules/ProductCategoryFilter";
 import { ProductGrid } from "@/components/organisms/ProductGrid";
 import { ProductGridSkeleton } from "@/components/organisms/ProductGridSkeleton";
 import { PosLayout } from "@/components/templates/PosLayout";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { AvailableDiscount } from "@/gen/pos/v1/discount_pb";
 import type { Product, ProductCategory } from "@/gen/pos/v1/product_pb";
 import type { AppliedDiscount } from "@/hooks/useCartPreview";
 import type { DynamicQrisSession } from "@/hooks/useCheckout";
+import type { ShiftData, ShiftSummaryData } from "@/hooks/useShift";
 import type { CartItem } from "@/lib/cart";
+import { formatRupiah } from "@/lib/format";
 import type { Notice } from "@/lib/pos";
 import type { ReceiptData } from "@/lib/receiptEscPos";
 
@@ -24,6 +32,24 @@ type PosViewProps = {
   onOpenProducts?: () => void;
   stockFeatureEnabled: boolean;
   canManageProducts: boolean;
+  shift: ShiftData | null;
+  shiftSummary: ShiftSummaryData | null;
+  hasOpenShift: boolean;
+  isShiftLoading: boolean;
+  isShiftMutating: boolean;
+  openShiftDialogOpen: boolean;
+  cashMovementDialogOpen: boolean;
+  closeShiftDialogOpen: boolean;
+  onOpenShiftDialogChange: (open: boolean) => void;
+  onCashMovementDialogChange: (open: boolean) => void;
+  onCloseShiftDialogChange: (open: boolean) => void;
+  onOpenShiftSubmit: (openingCash: number, note: string) => Promise<void>;
+  onCashMovementSubmit: (
+    type: "in" | "out",
+    amount: number,
+    reason: string,
+  ) => Promise<void>;
+  onCloseShiftConfirm: (closingCash: number, note: string) => Promise<void>;
   products: ProductCardItem[];
   categories: ProductCategory[];
   activeCategory: string;
@@ -57,6 +83,7 @@ type PosViewProps = {
   canPayCash: boolean;
   isPaying: boolean;
   paymentDialogOpen: boolean;
+  paymentSessionKey: number;
   onPaymentDialogOpenChange: (open: boolean) => void;
   printProps: Omit<PrintReceiptProps, "disabled" | "onPreview">;
   buildPreviewReceipt: (method: "cash" | "qris") => ReceiptData;
@@ -80,6 +107,20 @@ export function PosView({
   onOpenProducts,
   stockFeatureEnabled,
   canManageProducts,
+  shift,
+  shiftSummary,
+  hasOpenShift,
+  isShiftLoading,
+  isShiftMutating,
+  openShiftDialogOpen,
+  cashMovementDialogOpen,
+  closeShiftDialogOpen,
+  onOpenShiftDialogChange,
+  onCashMovementDialogChange,
+  onCloseShiftDialogChange,
+  onOpenShiftSubmit,
+  onCashMovementSubmit,
+  onCloseShiftConfirm,
   products,
   categories,
   activeCategory,
@@ -112,6 +153,7 @@ export function PosView({
   canPayCash,
   isPaying,
   paymentDialogOpen,
+  paymentSessionKey,
   onPaymentDialogOpenChange,
   printProps,
   buildPreviewReceipt,
@@ -132,6 +174,65 @@ export function PosView({
     <PosLayout
       products={
         <div className="space-y-3">
+          {!isShiftLoading && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-background px-3 py-2 text-xs">
+              {hasOpenShift && shift ? (
+                <>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge className="bg-emerald-600 text-white hover:bg-emerald-600">
+                      Shift Aktif
+                    </Badge>
+                    <span className="text-muted-foreground">
+                      Modal awal:{" "}
+                      <strong className="text-foreground">
+                        {formatRupiah(shift.openingCash)}
+                      </strong>
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      disabled={isOffline}
+                      title={isOffline ? "Butuh internet" : undefined}
+                      onClick={() => onCashMovementDialogChange(true)}
+                    >
+                      Kas Masuk/Keluar
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      disabled={isOffline}
+                      title={isOffline ? "Butuh internet" : undefined}
+                      onClick={() => onCloseShiftDialogChange(true)}
+                    >
+                      Tutup Kasir
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="destructive">Kasir Belum Dibuka</Badge>
+                    <span className="text-muted-foreground">
+                      Buka kasir dengan modal awal sebelum transaksi.
+                    </span>
+                  </div>
+                  <Button
+                    type="button"
+                    size="xs"
+                    disabled={isOffline}
+                    title={isOffline ? "Butuh internet" : undefined}
+                    onClick={() => onOpenShiftDialogChange(true)}
+                  >
+                    Buka Kasir
+                  </Button>
+                </>
+              )}
+            </div>
+          )}
           {staleProductsWarning && (
             <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
               {staleProductsWarning}
@@ -211,6 +312,8 @@ export function PosView({
             couponError={couponError}
             couponNotice={couponNotice}
             stockEnabled={stockFeatureEnabled}
+            hasOpenShift={hasOpenShift}
+            onOpenShift={() => onOpenShiftDialogChange(true)}
             notice={notice}
             canReprint={canReprint}
             onReprint={onReprint}
@@ -221,6 +324,7 @@ export function PosView({
             onClear={onClearCart}
           />
           <PaymentMethodDialog
+            key={paymentSessionKey}
             open={paymentDialogOpen}
             isOwner={canManageProducts}
             isOffline={isOffline}
@@ -238,6 +342,29 @@ export function PosView({
             onCreateQris={onCreateQris}
             onConfirmQris={onConfirmQris}
             onResetCash={onResetCash}
+          />
+          <OpenShiftDialog
+            open={openShiftDialogOpen}
+            isSubmitting={isShiftMutating}
+            isOffline={isOffline}
+            onOpenChange={onOpenShiftDialogChange}
+            onSubmit={onOpenShiftSubmit}
+          />
+          <CashMovementDialog
+            open={cashMovementDialogOpen}
+            isSubmitting={isShiftMutating}
+            isOffline={isOffline}
+            onOpenChange={onCashMovementDialogChange}
+            onSubmit={onCashMovementSubmit}
+          />
+          <CloseShiftDialog
+            open={closeShiftDialogOpen}
+            shift={shift}
+            summary={shiftSummary}
+            isSubmitting={isShiftMutating}
+            isOffline={isOffline}
+            onOpenChange={onCloseShiftDialogChange}
+            onConfirm={onCloseShiftConfirm}
           />
         </>
       }

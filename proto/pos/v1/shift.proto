@@ -1,0 +1,127 @@
+syntax = "proto3";
+
+package pos.v1;
+
+import "pos/v1/sale.proto";
+
+message Shift {
+  string id = 1;
+  string cashier_id = 2;
+  string cashier_name = 3;
+  string opened_at = 4; // RFC3339
+  string closed_at = 5; // RFC3339 atau kosong jika masih open
+  int64 opening_cash = 6;
+  int64 closing_cash = 7;
+  int64 expected_cash = 8;
+  int64 difference = 9;
+  string status = 10; // "open" | "closed"
+  string note_open = 11;
+  string note_close = 12;
+  bool has_closing_cash = 13;
+}
+
+message ShiftSummary {
+  int64 opening_cash = 1;
+  int64 cash_sales_total = 2;
+  int64 non_cash_sales_total = 3;
+  int64 cash_in_total = 4;
+  int64 cash_out_total = 5;
+  int64 cash_refund_total = 6;
+  int64 expected_cash = 7;
+  int64 paid_sales_count = 8;
+}
+
+message CashMovement {
+  string id = 1;
+  string shift_id = 2;
+  string type = 3; // "in" | "out"
+  int64 amount = 4;
+  string reason = 5;
+  string created_by = 6;
+  string created_by_name = 7;
+  string created_at = 8; // RFC3339
+}
+
+message ShiftSaleItem {
+  string id = 1;
+  string receipt_no = 2;
+  string occurred_at = 3; // RFC3339
+  PaymentMethod payment_method = 4;
+  int64 total = 5;
+  string status = 6;
+  int64 refund_amount = 7;
+  string refund_method = 8;
+}
+
+message OpenShiftRequest {
+  int64 opening_cash = 1;
+  string note = 2;
+}
+
+message OpenShiftResponse {
+  Shift shift = 1;
+  ShiftSummary summary = 2;
+}
+
+message GetCurrentShiftRequest {}
+
+message GetCurrentShiftResponse {
+  bool has_open_shift = 1;
+  Shift shift = 2;
+  ShiftSummary summary = 3;
+}
+
+message CloseShiftRequest {
+  string shift_id = 1; // opsional: bila kosong menutup shift aktif milik pemanggil
+  int64 closing_cash = 2;
+  string note = 3;
+}
+
+message CloseShiftResponse {
+  Shift shift = 1;
+  ShiftSummary summary = 2;
+}
+
+message CreateCashMovementRequest {
+  string shift_id = 1;
+  string type = 2; // "in" | "out"
+  int64 amount = 3;
+  string reason = 4;
+}
+
+message CreateCashMovementResponse {
+  CashMovement movement = 1;
+  ShiftSummary summary = 2;
+}
+
+message ListShiftsRequest {
+  string from = 1; // YYYY-MM-DD (WIB)
+  string to = 2;   // YYYY-MM-DD (WIB)
+  string cashier_id = 3;
+  string status = 4; // "" | "open" | "closed"
+  int32 limit = 5;
+}
+
+message ListShiftsResponse {
+  repeated Shift shifts = 1;
+}
+
+message GetShiftDetailRequest {
+  string shift_id = 1;
+}
+
+message GetShiftDetailResponse {
+  Shift shift = 1;
+  ShiftSummary summary = 2;
+  repeated CashMovement movements = 3;
+  repeated ShiftSaleItem sales = 4;
+}
+
+service ShiftService {
+  rpc OpenShift(OpenShiftRequest) returns (OpenShiftResponse);
+  rpc GetCurrentShift(GetCurrentShiftRequest) returns (GetCurrentShiftResponse);
+  rpc CloseShift(CloseShiftRequest) returns (CloseShiftResponse);
+  rpc CreateCashMovement(CreateCashMovementRequest) returns (CreateCashMovementResponse);
+  rpc ListShifts(ListShiftsRequest) returns (ListShiftsResponse);
+  rpc GetShiftDetail(GetShiftDetailRequest) returns (GetShiftDetailResponse);
+}

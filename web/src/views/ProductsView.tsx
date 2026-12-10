@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Archive,
   ArchiveRestore,
@@ -138,6 +138,31 @@ export function ProductsView({
     return () => clearTimeout(t);
   }, [searchInput]);
 
+  const categoryOptions = useMemo(
+    () => [
+      { value: "all", label: "Semua kategori" },
+      { value: "none", label: "Tanpa kategori" },
+      ...categories.map((c) => ({ value: c.id, label: c.name })),
+    ],
+    [categories],
+  );
+
+  const isCategoryFilterValid =
+    categoryFilter === "all" ||
+    categoryFilter === "none" ||
+    categories.some((c) => c.id === categoryFilter);
+  const activeCategoryFilter = isCategoryFilterValid ? categoryFilter : "all";
+  const selectedCategoryLabel =
+    categoryOptions.find((opt) => opt.value === activeCategoryFilter)?.label ??
+    "Semua kategori";
+
+  useEffect(() => {
+    if (!isLoading && !isCategoryFilterValid) {
+      const id = requestAnimationFrame(() => setCategoryFilter("all"));
+      return () => cancelAnimationFrame(id);
+    }
+  }, [isLoading, isCategoryFilterValid]);
+
   const catMap = new Map(categories.map((c) => [c.id, c.name]));
 
   const activeCount = products.filter((p) => !p.archivedAt && p.isActive).length;
@@ -148,12 +173,8 @@ export function ProductsView({
     if (statusTab === "active" && isArchived) return false;
     if (statusTab === "archived" && !isArchived) return false;
     if (search && !p.name.toLowerCase().includes(search)) return false;
-    if (categoryFilter === "none" && p.categoryId !== "") return false;
-    if (
-      categoryFilter !== "all" &&
-      categoryFilter !== "none" &&
-      p.categoryId !== categoryFilter
-    ) {
+    if (activeCategoryFilter === "none") return !p.categoryId;
+    if (activeCategoryFilter !== "all" && p.categoryId !== activeCategoryFilter) {
       return false;
     }
     return true;
@@ -243,20 +264,24 @@ export function ProductsView({
             </div>
 
             <Select
-              value={categoryFilter}
+              value={activeCategoryFilter}
+              items={categoryOptions}
               onValueChange={(v) => setCategoryFilter(v || "all")}
             >
-              <SelectTrigger className="w-44 bg-background">
-                <SelectValue placeholder="Kategori" />
+              <SelectTrigger
+                aria-label="Filter kategori produk"
+                className="w-48 bg-background"
+              >
+                <SelectValue placeholder="Kategori">
+                  {selectedCategoryLabel}
+                </SelectValue>
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent align="start" alignItemWithTrigger={false}>
                 <SelectGroup>
                   <SelectLabel>Filter Kategori</SelectLabel>
-                  <SelectItem value="all">Semua kategori</SelectItem>
-                  <SelectItem value="none">Tanpa kategori</SelectItem>
-                  {categories.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.name}
+                  {categoryOptions.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
                     </SelectItem>
                   ))}
                 </SelectGroup>

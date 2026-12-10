@@ -23,6 +23,8 @@ import (
 type offlineStore interface {
 	GetStockFeatureSetting(ctx context.Context) (bool, error)
 	GetSaleByClientSaleID(ctx context.Context, clientSaleID pgtype.UUID) (db.GetSaleByClientSaleIDRow, error)
+	GetOpenShiftByCashier(ctx context.Context, cashierID uuid.UUID) (db.GetOpenShiftByCashierRow, error)
+	GetShiftByID(ctx context.Context, id uuid.UUID) (db.GetShiftByIDRow, error)
 	GetProductAnyStatusForUpdate(ctx context.Context, id uuid.UUID) (db.Product, error)
 	InsertOfflineSale(ctx context.Context, arg db.InsertOfflineSaleParams) error
 	InsertSaleItem(ctx context.Context, arg db.InsertSaleItemParams) error
@@ -225,6 +227,20 @@ func (s *Service) syncOneOfflineSale(
 			locked = append(locked, lockedLine{product: p, qty: it.Qty})
 		}
 
+		var shiftID pgtype.UUID
+		if rawShift := strings.TrimSpace(in.ShiftId); rawShift != "" {
+			if parsedShift, sParseErr := uuid.Parse(rawShift); sParseErr == nil {
+				if sh, shErr := qtx.GetShiftByID(ctx, parsedShift); shErr == nil && sh.CashierID == caller.ID {
+					shiftID = pgtype.UUID{Bytes: sh.ID, Valid: true}
+					if sh.Status != "open" {
+						addReason("shift_sudah_tutup")
+					}
+				}
+			}
+		} else if openSh, shErr := qtx.GetOpenShiftByCashier(ctx, caller.ID); shErr == nil {
+			shiftID = pgtype.UUID{Bytes: openSh.ID, Valid: true}
+		}
+
 		needsReview := len(reasons) > 0
 		reviewReason := strings.Join(reasons, ",")
 
@@ -247,6 +263,7 @@ func (s *Service) syncOneOfflineSale(
 			OccurredAt:      pgtype.Timestamptz{Time: occurredAt, Valid: true},
 			NeedsReview:     needsReview,
 			ReviewReason:    reviewReason,
+			ShiftID:         shiftID,
 		}); err != nil {
 			return err
 		}

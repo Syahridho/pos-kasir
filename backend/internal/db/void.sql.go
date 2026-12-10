@@ -13,7 +13,7 @@ import (
 )
 
 const getSaleForUpdate = `-- name: GetSaleForUpdate :one
-SELECT id, receipt_no, total, status, created_at, cashier_id, payment_method, subtotal_amount, discount_amount, discount_id, discount_name, coupon_code, voided_at, voided_by, authorized_by, void_reason_code, void_note, refund_amount, refund_method, client_sale_id, device_id, client_receipt_no, occurred_at, source, needs_review, review_reason, reviewed_by, reviewed_at FROM sales WHERE id = $1 FOR UPDATE
+SELECT id, receipt_no, total, status, created_at, cashier_id, payment_method, subtotal_amount, discount_amount, discount_id, discount_name, coupon_code, voided_at, voided_by, authorized_by, void_reason_code, void_note, refund_amount, refund_method, client_sale_id, device_id, client_receipt_no, occurred_at, source, needs_review, review_reason, reviewed_by, reviewed_at, shift_id FROM sales WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) GetSaleForUpdate(ctx context.Context, id uuid.UUID) (Sale, error) {
@@ -48,6 +48,7 @@ func (q *Queries) GetSaleForUpdate(ctx context.Context, id uuid.UUID) (Sale, err
 		&i.ReviewReason,
 		&i.ReviewedBy,
 		&i.ReviewedAt,
+		&i.ShiftID,
 	)
 	return i, err
 }
@@ -170,7 +171,7 @@ SET status = 'voided',
     refund_amount = $7,
     refund_method = $8
 WHERE id = $1
-RETURNING id, receipt_no, total, status, created_at, cashier_id, payment_method, subtotal_amount, discount_amount, discount_id, discount_name, coupon_code, voided_at, voided_by, authorized_by, void_reason_code, void_note, refund_amount, refund_method, client_sale_id, device_id, client_receipt_no, occurred_at, source, needs_review, review_reason, reviewed_by, reviewed_at
+RETURNING id, receipt_no, total, status, created_at, cashier_id, payment_method, subtotal_amount, discount_amount, discount_id, discount_name, coupon_code, voided_at, voided_by, authorized_by, void_reason_code, void_note, refund_amount, refund_method, client_sale_id, device_id, client_receipt_no, occurred_at, source, needs_review, review_reason, reviewed_by, reviewed_at, shift_id
 `
 
 type MarkSaleVoidedParams struct {
@@ -225,6 +226,7 @@ func (q *Queries) MarkSaleVoided(ctx context.Context, arg MarkSaleVoidedParams) 
 		&i.ReviewReason,
 		&i.ReviewedBy,
 		&i.ReviewedAt,
+		&i.ShiftID,
 	)
 	return i, err
 }

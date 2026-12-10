@@ -7,6 +7,7 @@ import { useAppShell } from "@/hooks/useAppShell";
 import { useAuth } from "@/hooks/useAuth";
 import { useReceiptPrinter } from "@/hooks/useReceiptPrinter";
 import { useReports } from "@/hooks/useReports";
+import { useShiftHistory } from "@/hooks/useShiftHistory";
 import { errorText } from "@/lib/pos";
 import type { ReceiptData } from "@/lib/receiptEscPos";
 import {
@@ -46,6 +47,12 @@ export function ReportsPage() {
   }, [filters, setSearchParams]);
 
   const rep = useReports(filters, isOwner);
+  const shiftHist = useShiftHistory({
+    from: filters.from,
+    to: filters.to,
+    cashierId: isOwner ? filters.cashierId : "",
+    enabled: filters.tab === "shift",
+  });
 
   if (!employee) return null;
 
@@ -136,6 +143,13 @@ export function ReportsPage() {
       onVoidSuccess={() => {
         rep.reload();
       }}
+      shifts={shiftHist.shifts}
+      isLoadingShifts={shiftHist.isLoading}
+      shiftsError={shiftHist.error}
+      onRetryShifts={() => {
+        void shiftHist.reload();
+      }}
+      onFetchShiftDetail={shiftHist.fetchDetail}
     />
   );
 }

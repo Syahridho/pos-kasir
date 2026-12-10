@@ -51,6 +51,7 @@ export function useOfflineQueue(params: {
     async (input: {
       clientSaleId?: string;
       clientReceiptNo?: string;
+      shiftId?: string;
       items: CartItem[];
       subtotal: number;
       cashReceived: number;
@@ -70,6 +71,7 @@ export function useOfflineQueue(params: {
         clientReceiptNo,
         serverReceiptNo: "",
         serverSaleId: "",
+        shiftId: input.shiftId || "",
         occurredAt: toLocalIsoWithOffset(now),
         items: input.items.map((it) => ({
           productId: it.product.id,
@@ -130,6 +132,7 @@ export function useOfflineQueue(params: {
               deviceId: it.deviceId,
               occurredAt: it.occurredAt,
               cashierId: it.userId,
+              shiftId: it.shiftId || "",
               items: it.items.map((line) => ({
                 productId: line.productId,
                 qty: BigInt(line.qty),

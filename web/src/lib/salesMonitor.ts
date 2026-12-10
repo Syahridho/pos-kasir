@@ -49,6 +49,9 @@ export type TodaySummary = {
   transactionCount: number;
   averageOrderValue: number;
   totalDiscount: number;
+  openShiftOpeningCash?: number;
+  estimatedDrawerCash?: number;
+  openShiftCount?: number;
   topProducts: TopProduct[];
   byCashier: CashierSales[];
   hourly: HourlySales[];
@@ -166,6 +169,11 @@ export function applySaleToSummary(
     transactionCount,
     averageOrderValue,
     totalDiscount: prev.totalDiscount + (sale.discountAmount ?? 0),
+    openShiftOpeningCash: prev.openShiftOpeningCash ?? 0,
+    estimatedDrawerCash:
+      (prev.estimatedDrawerCash ?? 0) +
+      (sale.paymentMethod === "cash" ? sale.total : 0),
+    openShiftCount: prev.openShiftCount ?? 0,
     topProducts,
     byCashier,
     hourly,

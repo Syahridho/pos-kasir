@@ -117,6 +117,9 @@ export function SalesMonitorView({
               transactionCount={summary?.transactionCount ?? 0}
               averageOrderValue={summary?.averageOrderValue ?? 0}
               totalDiscount={summary?.totalDiscount ?? 0}
+              openShiftOpeningCash={summary?.openShiftOpeningCash ?? 0}
+              estimatedDrawerCash={summary?.estimatedDrawerCash ?? 0}
+              openShiftCount={summary?.openShiftCount ?? 0}
             />
 
             <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">

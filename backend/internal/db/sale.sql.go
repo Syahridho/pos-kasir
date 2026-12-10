@@ -513,9 +513,9 @@ func (q *Queries) InsertPaymentWithStatus(ctx context.Context, arg InsertPayment
 const insertSale = `-- name: InsertSale :exec
 INSERT INTO sales (
     id, receipt_no, total, cashier_id, payment_method,
-    subtotal_amount, discount_amount, discount_id, discount_name, coupon_code
+    subtotal_amount, discount_amount, discount_id, discount_name, coupon_code, shift_id
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 `
 
 type InsertSaleParams struct {
@@ -529,6 +529,7 @@ type InsertSaleParams struct {
 	DiscountID     pgtype.UUID
 	DiscountName   string
 	CouponCode     string
+	ShiftID        pgtype.UUID
 }
 
 func (q *Queries) InsertSale(ctx context.Context, arg InsertSaleParams) error {
@@ -543,6 +544,7 @@ func (q *Queries) InsertSale(ctx context.Context, arg InsertSaleParams) error {
 		arg.DiscountID,
 		arg.DiscountName,
 		arg.CouponCode,
+		arg.ShiftID,
 	)
 	return err
 }
@@ -576,9 +578,9 @@ func (q *Queries) InsertSaleItem(ctx context.Context, arg InsertSaleItemParams) 
 const insertSaleWithStatus = `-- name: InsertSaleWithStatus :exec
 INSERT INTO sales (
     id, receipt_no, total, cashier_id, payment_method, status,
-    subtotal_amount, discount_amount, discount_id, discount_name, coupon_code
+    subtotal_amount, discount_amount, discount_id, discount_name, coupon_code, shift_id
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 `
 
 type InsertSaleWithStatusParams struct {
@@ -593,6 +595,7 @@ type InsertSaleWithStatusParams struct {
 	DiscountID     pgtype.UUID
 	DiscountName   string
 	CouponCode     string
+	ShiftID        pgtype.UUID
 }
 
 func (q *Queries) InsertSaleWithStatus(ctx context.Context, arg InsertSaleWithStatusParams) error {
@@ -608,6 +611,7 @@ func (q *Queries) InsertSaleWithStatus(ctx context.Context, arg InsertSaleWithSt
 		arg.DiscountID,
 		arg.DiscountName,
 		arg.CouponCode,
+		arg.ShiftID,
 	)
 	return err
 }

@@ -27,7 +27,9 @@ import (
 	"github.com/syahridho/pos/internal/report"
 	"github.com/syahridho/pos/internal/sale"
 	"github.com/syahridho/pos/internal/salesmonitor"
+	"github.com/syahridho/pos/internal/shift"
 	"github.com/syahridho/pos/internal/upload"
+	"github.com/syahridho/pos/internal/workschedule"
 )
 
 const uploadDir = "uploads"
@@ -112,7 +114,12 @@ func main() {
 	protected.Handle(path, handler)
 	path, handler = posv1connect.NewReportServiceHandler(report.NewService(queries), interceptors)
 	protected.Handle(path, handler)
+	path, handler = posv1connect.NewShiftServiceHandler(shift.NewService(pool, queries), interceptors)
+	protected.Handle(path, handler)
+	path, handler = posv1connect.NewWorkScheduleServiceHandler(workschedule.NewService(pool, queries), interceptors)
+	protected.Handle(path, handler)
 	protected.Handle("POST /upload", upload.NewHandler(uploadDir))
+	protected.Handle("POST /work/upload-attachment", upload.NewAttachmentHandler(uploadDir))
 	protected.Handle("/auth/logout", http.HandlerFunc(authHandlers.Logout))
 
 	open.Handle("/", auth.RequireSession(queries, sessions, protected))

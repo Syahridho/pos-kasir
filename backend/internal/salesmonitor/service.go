@@ -31,6 +31,7 @@ type Store interface {
 	GetTodayHourlySales(ctx context.Context, arg db.GetTodayHourlySalesParams) ([]db.GetTodayHourlySalesRow, error)
 	ListRecentSales(ctx context.Context, arg db.ListRecentSalesParams) ([]db.ListRecentSalesRow, error)
 	ListSaleItemsBySaleIDs(ctx context.Context, saleIds []uuid.UUID) ([]db.ListSaleItemsBySaleIDsRow, error)
+	GetStoreOpenShiftsTotals(ctx context.Context) (db.GetStoreOpenShiftsTotalsRow, error)
 }
 
 type Service struct {
@@ -61,6 +62,7 @@ func (s *Service) GetTodaySummary(
 	dateKey := nowWIB.Format("2006-01-02")
 	if s.broker != nil {
 		if cached, ok := s.broker.GetSummaryCache(ctx, dateKey); ok {
+			s.attachOpenShiftTotals(ctx, cached)
 			return connect.NewResponse(cached), nil
 		}
 	}
@@ -150,7 +152,18 @@ func (s *Service) GetTodaySummary(
 	if s.broker != nil {
 		s.broker.SetSummaryCache(ctx, dateKey, res)
 	}
+	s.attachOpenShiftTotals(ctx, res)
 	return connect.NewResponse(res), nil
+}
+
+func (s *Service) attachOpenShiftTotals(ctx context.Context, res *posv1.GetTodaySummaryResponse) {
+	sh, err := s.q.GetStoreOpenShiftsTotals(ctx)
+	if err != nil {
+		return
+	}
+	res.OpenShiftOpeningCash = sh.OpeningCashTotal
+	res.OpenShiftCount = sh.OpenShiftCount
+	res.EstimatedDrawerCash = sh.OpeningCashTotal + sh.CashSalesTotal + sh.CashInTotal - sh.CashOutTotal - sh.CashRefundTotal
 }
 
 func (s *Service) ListRecentSales(

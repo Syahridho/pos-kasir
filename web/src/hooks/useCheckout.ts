@@ -21,10 +21,12 @@ type Params = {
   total: number;
   couponCode: string;
   selectedDiscountId: string;
+  shiftId?: string;
   isOffline?: boolean;
   clearCart: () => void;
   onEnqueueOffline?: (input: {
     clientSaleId: string;
+    shiftId?: string;
     items: CartItem[];
     subtotal: number;
     cashReceived: number;
@@ -59,6 +61,7 @@ export function useCheckout({
   total,
   couponCode,
   selectedDiscountId,
+  shiftId,
   isOffline = false,
   clearCart,
   onEnqueueOffline,
@@ -89,6 +92,7 @@ export function useCheckout({
     const itemsSnapshot = [...cart];
     const queued = await onEnqueueOffline({
       clientSaleId,
+      shiftId,
       items: itemsSnapshot,
       subtotal: total,
       cashReceived: cashNum,

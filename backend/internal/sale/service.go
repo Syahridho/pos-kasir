@@ -134,6 +134,14 @@ func (s *Service) CreateSale(
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
+	openShift, err := qtx.GetOpenShiftByCashier(ctx, cashier.ID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("buka kasir terlebih dahulu sebelum melakukan transaksi"))
+	}
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+
 	var lines []line
 	var total int64
 	for _, it := range m.Items {
@@ -220,6 +228,7 @@ func (s *Service) CreateSale(
 		DiscountID:     discountID,
 		DiscountName:   discountName,
 		CouponCode:     couponCode,
+		ShiftID:        pgtype.UUID{Bytes: openShift.ID, Valid: true},
 	}); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}

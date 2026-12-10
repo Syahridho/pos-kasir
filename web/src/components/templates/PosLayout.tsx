@@ -11,11 +11,11 @@ type PosLayoutProps = {
 
 export function PosLayout({ products, cart, children }: PosLayoutProps) {
   return (
-    <div className="p-4 md:p-6">
+    <div className="px-4 py-6 sm:px-6 lg:px-8">
       {children ? (
-        <div className="mx-auto max-w-6xl">{children}</div>
+        <div className="mx-auto max-w-[1200px] space-y-6">{children}</div>
       ) : (
-        <div className="mx-auto flex max-w-6xl flex-col gap-6 portrait:flex-col landscape:lg:grid landscape:lg:grid-cols-[1fr_380px]">
+        <div className="mx-auto flex max-w-[1200px] flex-col gap-6 portrait:flex-col landscape:lg:grid landscape:lg:grid-cols-[1fr_380px]">
           <div className="space-y-6">{products}</div>
           {cart}
         </div>

@@ -50,6 +50,9 @@ function toTodaySummary(res: GetTodaySummaryResponse): TodaySummary {
     transactionCount: Number(res.transactionCount),
     averageOrderValue: Number(res.averageOrderValue),
     totalDiscount: Number(res.totalDiscount || 0),
+    openShiftOpeningCash: Number(res.openShiftOpeningCash || 0),
+    estimatedDrawerCash: Number(res.estimatedDrawerCash || 0),
+    openShiftCount: Number(res.openShiftCount || 0),
     topProducts: res.topProducts.map((p) => ({
       productId: p.productId,
       productName: p.productName,

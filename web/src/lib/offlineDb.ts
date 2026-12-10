@@ -40,6 +40,30 @@ export type OfflineCartRow = {
   updatedAt: number;
 };
 
+export type OfflineShiftRow = {
+  key: "current";
+  userId: string;
+  shift: {
+    id: string;
+    cashierId: string;
+    cashierName: string;
+    openedAt: string;
+    openingCash: number;
+    noteOpen: string;
+  };
+  summary: {
+    openingCash: number;
+    cashSalesTotal: number;
+    nonCashSalesTotal: number;
+    cashInTotal: number;
+    cashOutTotal: number;
+    cashRefundTotal: number;
+    expectedCash: number;
+    paidSalesCount: number;
+  };
+  updatedAt: number;
+};
+
 export type OfflineQueueStatus =
   | "pending"
   | "syncing"
@@ -54,6 +78,7 @@ export type OfflineQueueItem = {
   clientReceiptNo: string;
   serverReceiptNo: string;
   serverSaleId: string;
+  shiftId?: string;
   occurredAt: string; // ISO dengan offset lokal
   items: {
     productId: string;
@@ -86,6 +111,7 @@ class PosOfflineDatabase extends Dexie {
   cart!: Table<OfflineCartRow, string>;
   salesQueue!: Table<OfflineQueueItem, string>;
   meta!: Table<OfflineMetaRow, string>;
+  currentShift!: Table<OfflineShiftRow, "current">;
 
   constructor() {
     super("pos_kasir_offline_v1");
@@ -97,6 +123,16 @@ class PosOfflineDatabase extends Dexie {
       cart: "key",
       salesQueue: "clientSaleId, userId, status, occurredAt, createdAtMs",
       meta: "key",
+    });
+    this.version(2).stores({
+      products: "id, categoryId, name",
+      categories: "id, sortOrder",
+      storeSettings: "key",
+      session: "key",
+      cart: "key",
+      salesQueue: "clientSaleId, userId, status, occurredAt, createdAtMs",
+      meta: "key",
+      currentShift: "key",
     });
   }
 }

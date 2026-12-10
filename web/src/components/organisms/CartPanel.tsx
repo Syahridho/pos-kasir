@@ -43,6 +43,8 @@ type CartPanelProps = {
   couponError: string;
   couponNotice: string;
   stockEnabled?: boolean;
+  hasOpenShift?: boolean;
+  onOpenShift?: () => void;
   notice: Notice | null;
   canReprint?: boolean;
   onReprint?: () => void;
@@ -71,6 +73,8 @@ export function CartPanel({
   couponError,
   couponNotice,
   stockEnabled = false,
+  hasOpenShift = true,
+  onOpenShift,
   notice,
   canReprint,
   onReprint,
@@ -345,10 +349,25 @@ export function CartPanel({
       </CardContent>
 
       <CardFooter className="flex-col gap-2">
+        {!hasOpenShift && (
+          <div className="flex w-full items-center justify-between gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+            <span>Buka kasir dulu untuk transaksi.</span>
+            {onOpenShift ? (
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                onClick={onOpenShift}
+              >
+                Buka Kasir
+              </Button>
+            ) : null}
+          </div>
+        )}
         <Button
           className="w-full"
           size="lg"
-          disabled={items.length === 0 || isCalculating}
+          disabled={items.length === 0 || isCalculating || !hasOpenShift}
           onClick={onPay}
         >
           Bayar

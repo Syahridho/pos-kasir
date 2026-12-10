@@ -33,7 +33,7 @@ type errorResponse struct {
 	Error string `json:"error"`
 }
 
-// NewHandler menangani POST /upload dan menyimpan gambar ke folder dir.
+// NewHandler menangani POST /upload dan menyimpan gambar ke folder dir (khusus owner).
 func NewHandler(dir string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -44,54 +44,72 @@ func NewHandler(dir string) http.Handler {
 			writeError(w, http.StatusForbidden, "Akses ditolak. Hanya pemilik yang dapat mengunggah gambar.")
 			return
 		}
+		saveUploadedImage(w, r, dir, "/uploads/")
+	})
+}
 
-		r.Body = http.MaxBytesReader(w, r.Body, MaxImageSize+multipartOverhead)
-		if err := r.ParseMultipartForm(MaxImageSize); err != nil {
-			var tooLarge *http.MaxBytesError
-			if errors.As(err, &tooLarge) {
-				writeError(w, http.StatusRequestEntityTooLarge, "Gambar terlalu besar. Maksimal 2 MB.")
-				return
-			}
-			writeError(w, http.StatusBadRequest, "Berkas tidak terbaca. Coba pilih ulang gambar.")
+// NewAttachmentHandler menangani POST /work/upload-attachment untuk lampiran cuti/sakit.
+func NewAttachmentHandler(dir string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			writeError(w, http.StatusMethodNotAllowed, "Hanya metode POST yang didukung.")
 			return
 		}
-
-		file, _, err := r.FormFile("image")
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "Gambar belum dipilih.")
+		if _, ok := auth.FromContext(r.Context()); !ok {
+			writeError(w, http.StatusUnauthorized, "Sesi tidak valid.")
 			return
 		}
-		defer file.Close()
+		saveUploadedImage(w, r, filepath.Join(dir, "attachments"), "/uploads/attachments/")
+	})
+}
 
-		data, err := io.ReadAll(io.LimitReader(file, MaxImageSize+1))
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "Gambar gagal dibaca.")
-			return
-		}
-		if len(data) > MaxImageSize {
+func saveUploadedImage(w http.ResponseWriter, r *http.Request, targetDir, urlPrefix string) {
+	r.Body = http.MaxBytesReader(w, r.Body, MaxImageSize+multipartOverhead)
+	if err := r.ParseMultipartForm(MaxImageSize); err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
 			writeError(w, http.StatusRequestEntityTooLarge, "Gambar terlalu besar. Maksimal 2 MB.")
 			return
 		}
+		writeError(w, http.StatusBadRequest, "Berkas tidak terbaca. Coba pilih ulang gambar.")
+		return
+	}
 
-		ext, ok := allowedTypes[http.DetectContentType(data)]
-		if !ok {
-			writeError(w, http.StatusUnsupportedMediaType, "Format gambar harus JPG, PNG, atau WebP.")
-			return
-		}
+	file, _, err := r.FormFile("image")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "Gambar belum dipilih.")
+		return
+	}
+	defer file.Close()
 
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			writeError(w, http.StatusInternalServerError, "Folder gambar tidak bisa dibuat.")
-			return
-		}
+	data, err := io.ReadAll(io.LimitReader(file, MaxImageSize+1))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "Gambar gagal dibaca.")
+		return
+	}
+	if len(data) > MaxImageSize {
+		writeError(w, http.StatusRequestEntityTooLarge, "Gambar terlalu besar. Maksimal 2 MB.")
+		return
+	}
 
-		name := uuid.NewString() + ext
-		if err := os.WriteFile(filepath.Join(dir, name), data, 0o644); err != nil {
-			writeError(w, http.StatusInternalServerError, "Gambar gagal disimpan.")
-			return
-		}
+	ext, ok := allowedTypes[http.DetectContentType(data)]
+	if !ok {
+		writeError(w, http.StatusUnsupportedMediaType, "Format gambar harus JPG, PNG, atau WebP.")
+		return
+	}
 
-		writeJSON(w, http.StatusCreated, response{ImageURL: "/uploads/" + name})
-	})
+	if err := os.MkdirAll(targetDir, 0o755); err != nil {
+		writeError(w, http.StatusInternalServerError, "Folder gambar tidak bisa dibuat.")
+		return
+	}
+
+	name := uuid.NewString() + ext
+	if err := os.WriteFile(filepath.Join(targetDir, name), data, 0o644); err != nil {
+		writeError(w, http.StatusInternalServerError, "Gambar gagal disimpan.")
+		return
+	}
+
+	writeJSON(w, http.StatusCreated, response{ImageURL: urlPrefix + name})
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {

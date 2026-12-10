@@ -28,6 +28,12 @@ type fakeOfflineStore struct {
 func (f *fakeOfflineStore) GetStockFeatureSetting(_ context.Context) (bool, error) {
 	return f.stockEnabled, nil
 }
+func (f *fakeOfflineStore) GetOpenShiftByCashier(_ context.Context, _ uuid.UUID) (db.GetOpenShiftByCashierRow, error) {
+	return db.GetOpenShiftByCashierRow{}, pgx.ErrNoRows
+}
+func (f *fakeOfflineStore) GetShiftByID(_ context.Context, _ uuid.UUID) (db.GetShiftByIDRow, error) {
+	return db.GetShiftByIDRow{}, pgx.ErrNoRows
+}
 func (f *fakeOfflineStore) GetSaleByClientSaleID(_ context.Context, cid pgtype.UUID) (db.GetSaleByClientSaleIDRow, error) {
 	s, ok := f.salesByCid[uuid.UUID(cid.Bytes)]
 	if !ok {

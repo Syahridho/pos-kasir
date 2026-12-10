@@ -13,6 +13,7 @@ import type { DateRange } from "react-day-picker";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
 import { SaleDetailSheet } from "@/components/organisms/SaleDetailSheet";
+import { ShiftHistoryPanel } from "@/components/organisms/ShiftHistoryPanel";
 import { VoidSaleDialog } from "@/components/organisms/VoidSaleDialog";
 import { PosLayout } from "@/components/templates/PosLayout";
 import { Badge } from "@/components/ui/badge";
@@ -62,6 +63,8 @@ import type {
   SaleSummaryRow,
 } from "@/gen/pos/v1/report_pb";
 import { PaymentMethod } from "@/gen/pos/v1/sale_pb";
+import type { GetShiftDetailResponse } from "@/gen/pos/v1/shift_pb";
+import type { ShiftData } from "@/hooks/useShift";
 import type { Employee } from "@/lib/auth";
 import { formatRupiah } from "@/lib/format";
 import type { ReceiptData } from "@/lib/receiptEscPos";
@@ -105,6 +108,11 @@ type ReportsViewProps = {
   onOpenVoid: (receipt: ReceiptData) => void;
   onVoidOpenChange: (open: boolean) => void;
   onVoidSuccess: () => void;
+  shifts: ShiftData[];
+  isLoadingShifts: boolean;
+  shiftsError: string | null;
+  onRetryShifts: () => void;
+  onFetchShiftDetail: (shiftId: string) => Promise<GetShiftDetailResponse>;
 };
 
 function parseDayLocal(ymd: string): Date | undefined {
@@ -144,6 +152,11 @@ export function ReportsView({
   onOpenVoid,
   onVoidOpenChange,
   onVoidSuccess,
+  shifts,
+  isLoadingShifts,
+  shiftsError,
+  onRetryShifts,
+  onFetchShiftDetail,
 }: ReportsViewProps) {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [productSort, setProductSort] = useState<"revenue" | "qty">("revenue");
@@ -384,16 +397,28 @@ export function ReportsView({
         </div>
 
         <Tabs
-          value={isOwner ? filters.tab : "transaksi"}
+          value={
+            isOwner
+              ? filters.tab
+              : filters.tab === "shift"
+                ? "shift"
+                : "transaksi"
+          }
           onValueChange={(v) =>
             onFiltersChange({ tab: v as ReportTab })
           }
         >
-          {isOwner && (
+          {isOwner ? (
             <TabsList>
               <TabsTrigger value="ringkasan">Ringkasan</TabsTrigger>
               <TabsTrigger value="transaksi">Transaksi</TabsTrigger>
               <TabsTrigger value="produk">Produk & Kategori</TabsTrigger>
+              <TabsTrigger value="shift">Riwayat Shift</TabsTrigger>
+            </TabsList>
+          ) : (
+            <TabsList>
+              <TabsTrigger value="transaksi">Transaksi</TabsTrigger>
+              <TabsTrigger value="shift">Riwayat Shift</TabsTrigger>
             </TabsList>
           )}
 
@@ -877,6 +902,18 @@ export function ReportsView({
               )}
             </TabsContent>
           )}
+
+          <TabsContent value="shift" className="space-y-4 pt-2">
+            <ShiftHistoryPanel
+              shifts={shifts}
+              isLoading={isLoadingShifts}
+              error={shiftsError}
+              from={filters.from}
+              to={filters.to}
+              onRetry={onRetryShifts}
+              onFetchDetail={onFetchShiftDetail}
+            />
+          </TabsContent>
         </Tabs>
       </div>
 

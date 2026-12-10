@@ -84,6 +84,7 @@ export function PaymentMethodDialog({
   onResetCash,
 }: PaymentMethodDialogProps) {
   const [step, setStep] = useState<PaymentStep>("choose");
+  const [, setMethod] = useState<"cash" | "qris" | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [qrisFullscreenOpen, setQrisFullscreenOpen] = useState(false);
 
@@ -94,15 +95,38 @@ export function PaymentMethodDialog({
 
   const abortRef = useRef<AbortController | null>(null);
   const createQrisRef = useRef(onCreateQris);
-  createQrisRef.current = onCreateQris;
   const checkPrinterRef = useRef(printProps.onCheckPrinter);
-  checkPrinterRef.current = printProps.onCheckPrinter;
+  const resetCashRef = useRef(onResetCash);
+
+  useEffect(() => {
+    createQrisRef.current = onCreateQris;
+    checkPrinterRef.current = printProps.onCheckPrinter;
+    resetCashRef.current = onResetCash;
+  });
+
+  const resetPayment = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setStep("choose");
+    setMethod(null);
+    setPreviewOpen(false);
+    setQrisFullscreenOpen(false);
+    setQrisSession(null);
+    setQrisStatus("loading");
+    setQrisError(null);
+    setQrisRetryTick(0);
+    resetCashRef.current();
+  }, []);
 
   useEffect(() => {
     if (open) {
       void checkPrinterRef.current();
+      return;
     }
-  }, [open]);
+    abortRef.current?.abort();
+    const frameId = requestAnimationFrame(resetPayment);
+    return () => cancelAnimationFrame(frameId);
+  }, [open, resetPayment]);
 
   useEffect(() => {
     if (!open || step !== "qris") {
@@ -154,14 +178,7 @@ export function PaymentMethodDialog({
       return;
     }
     if (!next && !isSubmitting) {
-      abortRef.current?.abort();
-      setStep("choose");
-      setPreviewOpen(false);
-      setQrisFullscreenOpen(false);
-      setQrisSession(null);
-      setQrisStatus("loading");
-      setQrisError(null);
-      onResetCash();
+      resetPayment();
     }
     if (!isSubmitting) {
       onOpenChange(next);
@@ -205,7 +222,10 @@ export function PaymentMethodDialog({
               <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
-                  onClick={() => setStep("cash")}
+                  onClick={() => {
+                    setMethod("cash");
+                    setStep("cash");
+                  }}
                   className="flex flex-col items-center justify-center gap-2 rounded-lg border bg-background p-5 text-center transition hover:border-primary hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Banknote className="size-8 text-primary" />
@@ -219,7 +239,10 @@ export function PaymentMethodDialog({
                   type="button"
                   disabled={isOffline}
                   title={isOffline ? "Butuh internet" : undefined}
-                  onClick={() => setStep("qris")}
+                  onClick={() => {
+                    setMethod("qris");
+                    setStep("qris");
+                  }}
                   className="flex flex-col items-center justify-center gap-2 rounded-lg border bg-background p-5 text-center transition hover:border-primary hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <QrCode className="size-8 text-primary" />
@@ -243,10 +266,7 @@ export function PaymentMethodDialog({
               onCashChange={onCashChange}
               onSetCash={onSetCash}
               onConfirm={onConfirmCash}
-              onBack={() => {
-                onResetCash();
-                setStep("choose");
-              }}
+              onBack={resetPayment}
             />
           )}
 
@@ -266,12 +286,7 @@ export function PaymentMethodDialog({
                   onConfirmQris(qrisSession.transactionId);
                 }
               }}
-              onCancel={() => {
-                abortRef.current?.abort();
-                setQrisSession(null);
-                setQrisError(null);
-                setStep("choose");
-              }}
+              onCancel={resetPayment}
             />
           )}
         </DialogContent>

@@ -24,6 +24,16 @@ type AuditLog struct {
 	CreatedAt  pgtype.Timestamptz
 }
 
+type CashMovement struct {
+	ID        uuid.UUID
+	ShiftID   uuid.UUID
+	Type      string
+	Amount    int64
+	Reason    string
+	CreatedBy uuid.UUID
+	CreatedAt pgtype.Timestamptz
+}
+
 type Discount struct {
 	ID                uuid.UUID
 	Name              string
@@ -72,6 +82,23 @@ type Employee struct {
 	AvatarUrl string
 	InvitedBy pgtype.UUID
 	DeletedAt pgtype.Timestamptz
+}
+
+type LeaveRequest struct {
+	ID            uuid.UUID
+	StoreID       int32
+	EmployeeID    uuid.UUID
+	Type          string
+	StartDate     pgtype.Date
+	EndDate       pgtype.Date
+	Reason        string
+	AttachmentUrl string
+	Status        string
+	CreatedBy     uuid.UUID
+	ReviewedBy    pgtype.UUID
+	ReviewNote    string
+	ReviewedAt    pgtype.Timestamptz
+	CreatedAt     pgtype.Timestamptz
 }
 
 type Payment struct {
@@ -139,6 +166,7 @@ type Sale struct {
 	ReviewReason    string
 	ReviewedBy      pgtype.UUID
 	ReviewedAt      pgtype.Timestamptz
+	ShiftID         pgtype.UUID
 }
 
 type SaleItem struct {
@@ -158,6 +186,38 @@ type Session struct {
 	CreatedAt  pgtype.Timestamptz
 	ExpiresAt  pgtype.Timestamptz
 	LastSeenAt pgtype.Timestamptz
+}
+
+type Shift struct {
+	ID           uuid.UUID
+	StoreID      int32
+	CashierID    uuid.UUID
+	OpenedAt     pgtype.Timestamptz
+	ClosedAt     pgtype.Timestamptz
+	OpeningCash  int64
+	ClosingCash  pgtype.Int8
+	ExpectedCash pgtype.Int8
+	Difference   pgtype.Int8
+	Status       string
+	NoteOpen     string
+	NoteClose    string
+}
+
+type ShiftSwapRequest struct {
+	ID                  uuid.UUID
+	StoreID             int32
+	RequesterID         uuid.UUID
+	TargetID            uuid.UUID
+	Date                pgtype.Date
+	RequesterScheduleID uuid.UUID
+	TargetScheduleID    uuid.UUID
+	RequesterTemplateID pgtype.UUID
+	TargetTemplateID    pgtype.UUID
+	Reason              string
+	Status              string
+	ReviewedBy          pgtype.UUID
+	ReviewNote          string
+	CreatedAt           pgtype.Timestamptz
 }
 
 type StockMovement struct {
@@ -184,4 +244,58 @@ type StoreSetting struct {
 	VoidPinHash               pgtype.Text
 	EmployeeVoidWindowMinutes int32
 	CategoriesSeeded          bool
+}
+
+type WorkAuditLog struct {
+	ID         uuid.UUID
+	StoreID    int32
+	ActorID    uuid.UUID
+	Action     string
+	Entity     string
+	EntityID   uuid.UUID
+	BeforeJson []byte
+	AfterJson  []byte
+	CreatedAt  pgtype.Timestamptz
+}
+
+type WorkHoliday struct {
+	ID           uuid.UUID
+	StoreID      int32
+	Date         pgtype.Date
+	Name         string
+	Note         string
+	RepeatYearly bool
+	CreatedAt    pgtype.Timestamptz
+}
+
+type WorkSchedule struct {
+	ID             uuid.UUID
+	StoreID        int32
+	EmployeeID     uuid.UUID
+	Date           pgtype.Date
+	TemplateID     pgtype.UUID
+	Kind           string
+	LeaveRequestID pgtype.UUID
+	CreatedBy      uuid.UUID
+	UpdatedAt      pgtype.Timestamptz
+}
+
+type WorkScheduleSetting struct {
+	StoreID         int32
+	ScheduleEnabled bool
+	HolidayEnabled  bool
+	SwapEnabled     bool
+	LeaveEnabled    bool
+	UpdatedAt       pgtype.Timestamptz
+}
+
+type WorkShiftTemplate struct {
+	ID        uuid.UUID
+	StoreID   int32
+	Name      string
+	StartTime pgtype.Time
+	EndTime   pgtype.Time
+	Color     string
+	IsActive  bool
+	CreatedAt pgtype.Timestamptz
 }

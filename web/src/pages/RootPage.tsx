@@ -6,6 +6,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AppShellProvider } from "@/hooks/useAppShell";
 import { useAuth } from "@/hooks/useAuth";
 import { useStockFeature } from "@/hooks/useStockFeature";
+import {
+  useWorkScheduleSettings,
+  WorkScheduleSettingsProvider,
+} from "@/hooks/useWorkScheduleSettings";
 import { DiscountsPage } from "@/pages/DiscountsPage";
 import { EmployeesPage } from "@/pages/EmployeesPage";
 import { LoginPage } from "@/pages/LoginPage";
@@ -14,6 +18,7 @@ import { ProductsPage } from "@/pages/ProductsPage";
 import { ReportsPage } from "@/pages/ReportsPage";
 import { SalesMonitorPage } from "@/pages/SalesMonitorPage";
 import { StockPage } from "@/pages/StockPage";
+import { UiKitPage } from "@/pages/UiKitPage";
 
 function SessionLoadingFallback() {
   return (
@@ -27,41 +32,43 @@ function SessionLoadingFallback() {
   );
 }
 
-export function RootPage() {
-  const { status, employee } = useAuth();
+function AuthenticatedApp() {
+  const { employee } = useAuth();
   const { stockFeatureEnabled, isStockFeatureLoading } = useStockFeature();
+  const { settings: workSettings, isLoading: isWorkSettingsLoading } =
+    useWorkScheduleSettings();
 
-  // Jangan tampilkan login selagi sesi dipulihkan agar tidak berkedip.
-  if (status === "memuat") {
-    return <SessionLoadingFallback />;
-  }
+  if (!employee) return null;
 
-  if (status === "siap" && employee) {
-    return (
-      <AppShellProvider>
-        <Routes>
-          <Route element={<AppLayout />}>
-            <Route path="/" element={<PosPage />} />
-            <Route
-              path="/produk"
-              element={
-                employee.role === "owner" ? (
-                  <ProductsPage />
-                ) : (
-                  <Navigate to="/" replace />
-                )
-              }
-            />
-            <Route
-              path="/karyawan"
-              element={
-                employee.role === "owner" ? (
-                  <EmployeesPage />
-                ) : (
-                  <Navigate to="/" replace />
-                )
-              }
-            />
+  return (
+    <AppShellProvider>
+      <Routes>
+        <Route element={<AppLayout />}>
+          <Route path="/" element={<PosPage />} />
+          <Route
+            path="/produk"
+            element={
+              employee.role === "owner" ? (
+                <ProductsPage />
+              ) : (
+                <Navigate to="/" replace />
+              )
+            }
+          />
+          <Route
+            path="/karyawan"
+            element={
+              employee.role === "owner" ? (
+                <EmployeesPage />
+              ) : isWorkSettingsLoading ? (
+                <SessionLoadingFallback />
+              ) : workSettings.scheduleEnabled ? (
+                <EmployeesPage />
+              ) : (
+                <Navigate to="/" replace />
+              )
+            }
+          />
             <Route
               path="/pantau"
               element={
@@ -107,10 +114,29 @@ export function RootPage() {
               }
             />
             <Route path="/riwayat" element={<ReportsPage />} />
+            {import.meta.env.DEV ? (
+              <Route path="/ui-kit" element={<UiKitPage />} />
+            ) : null}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
-      </AppShellProvider>
+    </AppShellProvider>
+  );
+}
+
+export function RootPage() {
+  const { status, employee } = useAuth();
+
+  // Jangan tampilkan login selagi sesi dipulihkan agar tidak berkedip.
+  if (status === "memuat") {
+    return <SessionLoadingFallback />;
+  }
+
+  if (status === "siap" && employee) {
+    return (
+      <WorkScheduleSettingsProvider>
+        <AuthenticatedApp />
+      </WorkScheduleSettingsProvider>
     );
   }
 

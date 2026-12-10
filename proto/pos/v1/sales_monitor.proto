@@ -61,6 +61,9 @@ message GetTodaySummaryResponse {
   repeated CashierSalesSummary by_cashier = 5;
   repeated HourlySalesPoint hourly = 6;
   int64 total_discount = 7;
+  int64 open_shift_opening_cash = 8;
+  int64 estimated_drawer_cash = 9;
+  int64 open_shift_count = 10;
 }
 
 message ListRecentSalesRequest {

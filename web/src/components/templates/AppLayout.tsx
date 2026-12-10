@@ -18,10 +18,12 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { getVisibleNavItems } from "@/config/navigation";
 import { useAppShell } from "@/hooks/useAppShell";
 import { useAuth } from "@/hooks/useAuth";
 import { useStockFeature } from "@/hooks/useStockFeature";
+import { useWorkScheduleSettings } from "@/hooks/useWorkScheduleSettings";
 
 export function AppLayout() {
   const { status, employee, offlineExpired } = useAuth();
@@ -31,17 +33,22 @@ export function AppLayout() {
     setStockFeatureEnabled,
   } = useStockFeature();
   const shell = useAppShell();
+  const { settings: workSettings } = useWorkScheduleSettings();
   const location = useLocation();
   const navigate = useNavigate();
 
   if (!employee) return null;
 
-  const navItems = getVisibleNavItems(employee.role, stockFeatureEnabled);
+  const navItems = getVisibleNavItems(
+    employee.role,
+    stockFeatureEnabled,
+    workSettings.scheduleEnabled,
+  );
 
   return (
-    <div className="min-h-dvh bg-muted/40">
-      <header className="border-b bg-background pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 md:px-6">
+    <div className="min-h-dvh bg-surface-muted">
+      <header className="border-b-2 border-border bg-surface pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
+        <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-4">
             <span className="text-sm font-semibold text-foreground">
               POS Kasir
@@ -73,6 +80,7 @@ export function AppLayout() {
                       disabled={disabled}
                       title={disabled ? "Butuh internet" : undefined}
                       onClick={() => navigate(item.path)}
+                      className={active ? "border-primary/40 bg-accent text-accent-foreground" : undefined}
                     >
                       {item.label}
                     </Button>
@@ -95,6 +103,7 @@ export function AppLayout() {
               onOpenQueue={() => shell.setQueueSheetOpen(true)}
             />
             <DisplayControls />
+            <ThemeToggle />
             <UserMenu
               employee={employee}
               navItems={navItems}

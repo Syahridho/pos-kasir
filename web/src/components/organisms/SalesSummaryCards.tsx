@@ -6,6 +6,9 @@ type SalesSummaryCardsProps = {
   transactionCount: number;
   averageOrderValue: number;
   totalDiscount?: number;
+  openShiftOpeningCash?: number;
+  estimatedDrawerCash?: number;
+  openShiftCount?: number;
 };
 
 export function SalesSummaryCards({
@@ -13,9 +16,12 @@ export function SalesSummaryCards({
   transactionCount,
   averageOrderValue,
   totalDiscount = 0,
+  openShiftOpeningCash = 0,
+  estimatedDrawerCash = 0,
+  openShiftCount = 0,
 }: SalesSummaryCardsProps) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -64,6 +70,32 @@ export function SalesSummaryCards({
         <CardContent>
           <p className="text-2xl font-bold tabular-nums text-emerald-600">
             {formatRupiah(totalDiscount)}
+          </p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm font-medium text-muted-foreground">
+            Modal Awal Laci ({openShiftCount} shift aktif)
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-2xl font-bold tabular-nums">
+            {formatRupiah(openShiftOpeningCash)}
+          </p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm font-medium text-muted-foreground">
+            Uang di Laci (Estimasi)
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-2xl font-bold tabular-nums">
+            {formatRupiah(estimatedDrawerCash)}
           </p>
         </CardContent>
       </Card>

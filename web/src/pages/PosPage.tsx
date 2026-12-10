@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
@@ -11,6 +11,7 @@ import { useCartPreview } from "@/hooks/useCartPreview";
 import { useCheckout } from "@/hooks/useCheckout";
 import { useProducts } from "@/hooks/useProducts";
 import { useReceiptPrinter } from "@/hooks/useReceiptPrinter";
+import { useShift } from "@/hooks/useShift";
 import { useStockFeature } from "@/hooks/useStockFeature";
 import { cartTotal } from "@/lib/cart";
 import { formatRupiah } from "@/lib/format";
@@ -35,11 +36,17 @@ export function PosPage() {
 
   const [notice, setNotice] = useState<Notice | null>(null);
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
+  const [paymentSessionKey, setPaymentSessionKey] = useState(0);
+  const [openShiftDialogOpen, setOpenShiftDialogOpen] = useState(false);
+  const [cashMovementDialogOpen, setCashMovementDialogOpen] = useState(false);
+  const [closeShiftDialogOpen, setCloseShiftDialogOpen] = useState(false);
+  const autoPromptedShiftRef = useRef(false);
   const [lastSaleId, setLastSaleId] = useState<string | null>(null);
   const [lastLocalReceipt, setLastLocalReceipt] = useState<ReceiptData | null>(
     null,
   );
 
+  const shift = useShift(employee?.id ?? null, isOffline);
   const printer = useReceiptPrinter();
   const { stockFeatureEnabled } = useStockFeature();
   const {
@@ -86,6 +93,21 @@ export function PosPage() {
     }
   }, [promos.isLoading, promos.availableDiscounts, selectedDiscountId]);
 
+  useEffect(() => {
+    if (
+      !shift.isLoading &&
+      !shift.hasOpenShift &&
+      !isOffline &&
+      !autoPromptedShiftRef.current
+    ) {
+      autoPromptedShiftRef.current = true;
+      setOpenShiftDialogOpen(true);
+    }
+    if (shift.hasOpenShift) {
+      autoPromptedShiftRef.current = false;
+    }
+  }, [shift.isLoading, shift.hasOpenShift, isOffline]);
+
   const executePrint = useCallback(
     async (saleId: string, forcedMode?: PrintOutputMode) => {
       try {
@@ -116,6 +138,7 @@ export function PosPage() {
     total,
     couponCode,
     selectedDiscountId,
+    shiftId: shift.shift?.id,
     isOffline,
     onEnqueueOffline: enqueueSale,
     onOfflineSaved: (clientReceiptNo, change, cashReceived, itemsSnap, totalAmt) => {
@@ -172,6 +195,7 @@ export function PosPage() {
         void executePrint(saleId);
       }
       void reload().catch(() => {});
+      void shift.reload().catch(() => {});
     },
     onError: (text) => {
       setPaymentDialogOpen(false);
@@ -240,6 +264,44 @@ export function PosPage() {
       }
       stockFeatureEnabled={stockFeatureEnabled}
       canManageProducts={employee.role === "owner" && !isOffline}
+      shift={shift.shift}
+      shiftSummary={shift.summary}
+      hasOpenShift={shift.hasOpenShift}
+      isShiftLoading={shift.isLoading}
+      isShiftMutating={shift.isMutating}
+      openShiftDialogOpen={openShiftDialogOpen}
+      cashMovementDialogOpen={cashMovementDialogOpen}
+      closeShiftDialogOpen={closeShiftDialogOpen}
+      onOpenShiftDialogChange={setOpenShiftDialogOpen}
+      onCashMovementDialogChange={setCashMovementDialogOpen}
+      onCloseShiftDialogChange={setCloseShiftDialogOpen}
+      onOpenShiftSubmit={async (openingCash, note) => {
+        await shift.openShift(openingCash, note);
+        toast.success(`Kasir dibuka dengan modal ${formatRupiah(openingCash)}.`);
+      }}
+      onCashMovementSubmit={async (type, amount, reason) => {
+        await shift.addCashMovement(type, amount, reason);
+        toast.success(
+          type === "in"
+            ? `Kas masuk ${formatRupiah(amount)} dicatat.`
+            : `Kas keluar ${formatRupiah(amount)} dicatat.`,
+        );
+      }}
+      onCloseShiftConfirm={async (closingCash, note) => {
+        const closed = await shift.closeShift(closingCash, note);
+        if (closed && closed.difference !== null) {
+          const diff = closed.difference;
+          const label =
+            diff === 0
+              ? "Pas (Rp0)"
+              : diff > 0
+                ? `Lebih +${formatRupiah(diff)}`
+                : `Kurang -${formatRupiah(Math.abs(diff))}`;
+          toast.success(`Kasir ditutup. Selisih: ${label}.`);
+        } else {
+          toast.success("Kasir berhasil ditutup.");
+        }
+      }}
       products={filteredItems}
       categories={categories}
       activeCategory={validCategory}
@@ -282,6 +344,7 @@ export function PosPage() {
       canPayCash={checkout.canPay}
       isPaying={checkout.isSubmitting || printer.isPrinting}
       paymentDialogOpen={paymentDialogOpen}
+      paymentSessionKey={paymentSessionKey}
       onPaymentDialogOpenChange={setPaymentDialogOpen}
       printProps={{
         printEnabled: printer.printEnabled,
@@ -314,6 +377,8 @@ export function PosPage() {
       onResetCash={checkout.resetCash}
       onOpenPayment={() => {
         setNotice(null);
+        checkout.resetCash();
+        setPaymentSessionKey((k) => k + 1);
         setPaymentDialogOpen(true);
       }}
       onConfirmCash={() => {

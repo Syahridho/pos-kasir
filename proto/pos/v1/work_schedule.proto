@@ -1,0 +1,311 @@
+syntax = "proto3";
+
+package pos.v1;
+
+message WorkScheduleSettings {
+  bool schedule_enabled = 1;
+  bool holiday_enabled = 2;
+  bool swap_enabled = 3;
+  bool leave_enabled = 4;
+}
+
+message GetWorkScheduleSettingsRequest {}
+message GetWorkScheduleSettingsResponse {
+  WorkScheduleSettings settings = 1;
+  int32 pending_leave_count = 2;
+  int32 pending_swap_count = 3;
+}
+
+message UpdateWorkScheduleSettingsRequest {
+  WorkScheduleSettings settings = 1;
+}
+message UpdateWorkScheduleSettingsResponse {
+  WorkScheduleSettings settings = 1;
+}
+
+message WorkShiftTemplate {
+  string id = 1;
+  string name = 2;
+  string start_time = 3; // "HH:MM"
+  string end_time = 4;   // "HH:MM"
+  string color = 5;      // hex mis. "#3b82f6"
+  bool is_active = 6;
+}
+
+message ListWorkShiftTemplatesRequest {
+  bool only_active = 1;
+}
+message ListWorkShiftTemplatesResponse {
+  repeated WorkShiftTemplate templates = 1;
+}
+
+message CreateWorkShiftTemplateRequest {
+  string name = 1;
+  string start_time = 2;
+  string end_time = 3;
+  string color = 4;
+}
+message CreateWorkShiftTemplateResponse {
+  WorkShiftTemplate template = 1;
+}
+
+message UpdateWorkShiftTemplateRequest {
+  string id = 1;
+  string name = 2;
+  string start_time = 3;
+  string end_time = 4;
+  string color = 5;
+  bool is_active = 6;
+}
+message UpdateWorkShiftTemplateResponse {
+  WorkShiftTemplate template = 1;
+}
+
+message WorkEmployeeItem {
+  string id = 1;
+  string name = 2;
+  string status = 3;
+}
+
+message WorkScheduleEntry {
+  string id = 1;
+  string employee_id = 2;
+  string employee_name = 3;
+  string employee_status = 4;
+  string date = 5; // YYYY-MM-DD (WIB)
+  string template_id = 6;
+  string kind = 7; // "shift" | "off" | "leave"
+  string leave_request_id = 8;
+  string leave_type = 9; // "cuti" | "izin" | "sakit" (kosong untuk non-cuti / disembunyikan)
+  string template_name = 10;
+  string template_color = 11;
+  string template_start_time = 12;
+  string template_end_time = 13;
+}
+
+message WorkHoliday {
+  string id = 1;
+  string date = 2; // YYYY-MM-DD
+  string name = 3;
+  string note = 4;
+  bool repeat_yearly = 5;
+}
+
+message ListWorkSchedulesRequest {
+  string from_date = 1; // YYYY-MM-DD
+  string to_date = 2;   // YYYY-MM-DD
+}
+message ListWorkSchedulesResponse {
+  repeated WorkEmployeeItem employees = 1;
+  repeated WorkScheduleEntry schedules = 2;
+  repeated WorkHoliday holidays = 3;
+}
+
+message WorkScheduleMutation {
+  string employee_id = 1;
+  string date = 2;        // YYYY-MM-DD
+  string kind = 3;        // "shift" | "off" | "clear"
+  string template_id = 4; // wajib jika kind == "shift"
+}
+
+message UpsertWorkSchedulesRequest {
+  repeated WorkScheduleMutation items = 1;
+}
+message UpsertWorkSchedulesResponse {
+  repeated WorkScheduleEntry schedules = 1;
+  repeated string warnings = 2;
+}
+
+message CopyLastWeekSchedulesRequest {
+  string target_from_date = 1; // Senin minggu target YYYY-MM-DD
+}
+message CopyLastWeekSchedulesResponse {
+  int32 copied_count = 1;
+  int32 skipped_count = 2;
+}
+
+message ListWorkHolidaysRequest {
+  int32 year = 1; // opsional: 0 = semua
+}
+message ListWorkHolidaysResponse {
+  repeated WorkHoliday holidays = 1;
+}
+
+message CreateWorkHolidayRequest {
+  string date = 1;
+  string name = 2;
+  string note = 3;
+  bool repeat_yearly = 4;
+}
+message CreateWorkHolidayResponse {
+  WorkHoliday holiday = 1;
+}
+
+message UpdateWorkHolidayRequest {
+  string id = 1;
+  string date = 2;
+  string name = 3;
+  string note = 4;
+  bool repeat_yearly = 5;
+}
+message UpdateWorkHolidayResponse {
+  WorkHoliday holiday = 1;
+}
+
+message DeleteWorkHolidayRequest {
+  string id = 1;
+}
+message DeleteWorkHolidayResponse {}
+
+message LeaveRequestItem {
+  string id = 1;
+  string employee_id = 2;
+  string employee_name = 3;
+  string type = 4; // "cuti" | "izin" | "sakit"
+  string start_date = 5;
+  string end_date = 6;
+  string reason = 7;
+  string attachment_url = 8;
+  string status = 9; // "menunggu" | "disetujui" | "ditolak" | "dibatalkan"
+  string created_by = 10;
+  string reviewed_by_name = 11;
+  string review_note = 12;
+  string reviewed_at = 13;
+  string created_at = 14;
+}
+
+message ListLeaveRequestsRequest {
+  string status = 1; // opsional
+}
+message ListLeaveRequestsResponse {
+  repeated LeaveRequestItem items = 1;
+}
+
+message CreateLeaveRequestRequest {
+  string employee_id = 1; // opsional: kosong = diri sendiri; Owner bisa isi untuk catat langsung
+  string type = 2;        // "cuti" | "izin" | "sakit"
+  string start_date = 3;  // YYYY-MM-DD
+  string end_date = 4;    // YYYY-MM-DD
+  string reason = 5;
+  string attachment_url = 6;
+}
+message CreateLeaveRequestResponse {
+  LeaveRequestItem item = 1;
+}
+
+message CancelLeaveRequestRequest {
+  string id = 1;
+}
+message CancelLeaveRequestResponse {
+  LeaveRequestItem item = 1;
+}
+
+message ReviewLeaveRequestRequest {
+  string id = 1;
+  string note = 2;
+}
+message ReviewLeaveRequestResponse {
+  LeaveRequestItem item = 1;
+}
+
+message LeaveSummaryRow {
+  string employee_id = 1;
+  string employee_name = 2;
+  int32 cuti_days = 3;
+  int32 izin_days = 4;
+  int32 sakit_days = 5;
+  int32 total_days = 6;
+}
+
+message GetLeaveSummaryRequest {
+  int32 year = 1;  // mis. 2026
+  int32 month = 2; // opsional: 0 = sepanjang tahun, 1..12 = bulan tertentu
+}
+message GetLeaveSummaryResponse {
+  repeated LeaveSummaryRow rows = 1;
+}
+
+message ShiftSwapRequestItem {
+  string id = 1;
+  string requester_id = 2;
+  string requester_name = 3;
+  string target_id = 4;
+  string target_name = 5;
+  string date = 6;
+  string requester_schedule_id = 7;
+  string target_schedule_id = 8;
+  string requester_shift_name = 9;
+  string requester_shift_color = 10;
+  string target_shift_name = 11;
+  string target_shift_color = 12;
+  string reason = 13;
+  string status = 14; // "menunggu_karyawan" | "menunggu_owner" | "disetujui" | "ditolak" | "dibatalkan"
+  string review_note = 15;
+  string created_at = 16;
+}
+
+message ListShiftSwapRequestsRequest {}
+message ListShiftSwapRequestsResponse {
+  repeated ShiftSwapRequestItem items = 1;
+}
+
+message CreateShiftSwapRequestRequest {
+  string target_id = 1;
+  string date = 2; // YYYY-MM-DD
+  string reason = 3;
+}
+message CreateShiftSwapRequestResponse {
+  ShiftSwapRequestItem item = 1;
+}
+
+message ShiftSwapActionRequest {
+  string id = 1;
+  string note = 2;
+}
+message ShiftSwapActionResponse {
+  ShiftSwapRequestItem item = 1;
+}
+
+message DirectSwapShiftsRequest {
+  string requester_id = 1;
+  string target_id = 2;
+  string date = 3;
+  string reason = 4;
+}
+message DirectSwapShiftsResponse {
+  repeated WorkScheduleEntry schedules = 1;
+}
+
+service WorkScheduleService {
+  rpc GetWorkScheduleSettings(GetWorkScheduleSettingsRequest) returns (GetWorkScheduleSettingsResponse);
+  rpc UpdateWorkScheduleSettings(UpdateWorkScheduleSettingsRequest) returns (UpdateWorkScheduleSettingsResponse);
+
+  rpc ListWorkShiftTemplates(ListWorkShiftTemplatesRequest) returns (ListWorkShiftTemplatesResponse);
+  rpc CreateWorkShiftTemplate(CreateWorkShiftTemplateRequest) returns (CreateWorkShiftTemplateResponse);
+  rpc UpdateWorkShiftTemplate(UpdateWorkShiftTemplateRequest) returns (UpdateWorkShiftTemplateResponse);
+
+  rpc ListWorkSchedules(ListWorkSchedulesRequest) returns (ListWorkSchedulesResponse);
+  rpc UpsertWorkSchedules(UpsertWorkSchedulesRequest) returns (UpsertWorkSchedulesResponse);
+  rpc CopyLastWeekSchedules(CopyLastWeekSchedulesRequest) returns (CopyLastWeekSchedulesResponse);
+
+  rpc ListWorkHolidays(ListWorkHolidaysRequest) returns (ListWorkHolidaysResponse);
+  rpc CreateWorkHoliday(CreateWorkHolidayRequest) returns (CreateWorkHolidayResponse);
+  rpc UpdateWorkHoliday(UpdateWorkHolidayRequest) returns (UpdateWorkHolidayResponse);
+  rpc DeleteWorkHoliday(DeleteWorkHolidayRequest) returns (DeleteWorkHolidayResponse);
+
+  rpc ListLeaveRequests(ListLeaveRequestsRequest) returns (ListLeaveRequestsResponse);
+  rpc CreateLeaveRequest(CreateLeaveRequestRequest) returns (CreateLeaveRequestResponse);
+  rpc CancelLeaveRequest(CancelLeaveRequestRequest) returns (CancelLeaveRequestResponse);
+  rpc ApproveLeaveRequest(ReviewLeaveRequestRequest) returns (ReviewLeaveRequestResponse);
+  rpc RejectLeaveRequest(ReviewLeaveRequestRequest) returns (ReviewLeaveRequestResponse);
+  rpc GetLeaveSummary(GetLeaveSummaryRequest) returns (GetLeaveSummaryResponse);
+
+  rpc ListShiftSwapRequests(ListShiftSwapRequestsRequest) returns (ListShiftSwapRequestsResponse);
+  rpc CreateShiftSwapRequest(CreateShiftSwapRequestRequest) returns (CreateShiftSwapRequestResponse);
+  rpc AcceptShiftSwapRequest(ShiftSwapActionRequest) returns (ShiftSwapActionResponse);
+  rpc DeclineShiftSwapRequest(ShiftSwapActionRequest) returns (ShiftSwapActionResponse);
+  rpc ApproveShiftSwapRequest(ShiftSwapActionRequest) returns (ShiftSwapActionResponse);
+  rpc RejectShiftSwapRequest(ShiftSwapActionRequest) returns (ShiftSwapActionResponse);
+  rpc CancelShiftSwapRequest(ShiftSwapActionRequest) returns (ShiftSwapActionResponse);
+  rpc DirectSwapShifts(DirectSwapShiftsRequest) returns (DirectSwapShiftsResponse);
+}

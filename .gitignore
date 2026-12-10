@@ -1,3 +1,6 @@
 backend/uploads/
 backend/.env
-s
+docs/
+.agents/
+TODO.md
+PLAN.md

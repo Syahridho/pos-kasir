@@ -2224,6 +2224,7 @@ type OfflineSaleInput struct {
 	CashierId       string                  `protobuf:"bytes,5,opt,name=cashier_id,json=cashierId,proto3" json:"cashier_id,omitempty"`
 	Items           []*OfflineSaleItemInput `protobuf:"bytes,6,rep,name=items,proto3" json:"items,omitempty"`
 	CashReceived    int64                   `protobuf:"varint,7,opt,name=cash_received,json=cashReceived,proto3" json:"cash_received,omitempty"`
+	ShiftId         string                  `protobuf:"bytes,8,opt,name=shift_id,json=shiftId,proto3" json:"shift_id,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -2305,6 +2306,13 @@ func (x *OfflineSaleInput) GetCashReceived() int64 {
 		return x.CashReceived
 	}
 	return 0
+}
+
+func (x *OfflineSaleInput) GetShiftId() string {
+	if x != nil {
+		return x.ShiftId
+	}
+	return ""
 }
 
 type SyncOfflineSalesRequest struct {
@@ -2757,7 +2765,7 @@ const file_pos_v1_sale_proto_rawDesc = "" +
 	"product_id\x18\x01 \x01(\tR\tproductId\x12\x10\n" +
 	"\x03qty\x18\x02 \x01(\x03R\x03qty\x12*\n" +
 	"\x11client_unit_price\x18\x03 \x01(\x03R\x0fclientUnitPrice\x12!\n" +
-	"\fproduct_name\x18\x04 \x01(\tR\vproductName\"\x9a\x02\n" +
+	"\fproduct_name\x18\x04 \x01(\tR\vproductName\"\xb5\x02\n" +
 	"\x10OfflineSaleInput\x12$\n" +
 	"\x0eclient_sale_id\x18\x01 \x01(\tR\fclientSaleId\x12*\n" +
 	"\x11client_receipt_no\x18\x02 \x01(\tR\x0fclientReceiptNo\x12\x1b\n" +
@@ -2767,7 +2775,8 @@ const file_pos_v1_sale_proto_rawDesc = "" +
 	"\n" +
 	"cashier_id\x18\x05 \x01(\tR\tcashierId\x122\n" +
 	"\x05items\x18\x06 \x03(\v2\x1c.pos.v1.OfflineSaleItemInputR\x05items\x12#\n" +
-	"\rcash_received\x18\a \x01(\x03R\fcashReceived\"I\n" +
+	"\rcash_received\x18\a \x01(\x03R\fcashReceived\x12\x19\n" +
+	"\bshift_id\x18\b \x01(\tR\ashiftId\"I\n" +
 	"\x17SyncOfflineSalesRequest\x12.\n" +
 	"\x05sales\x18\x01 \x03(\v2\x18.pos.v1.OfflineSaleInputR\x05sales\"\xef\x01\n" +
 	"\x15OfflineSyncItemResult\x12$\n" +

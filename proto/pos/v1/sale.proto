@@ -220,6 +220,7 @@ message OfflineSaleInput {
   string cashier_id = 5;
   repeated OfflineSaleItemInput items = 6;
   int64 cash_received = 7;
+  string shift_id = 8;
 }
 
 message SyncOfflineSalesRequest {

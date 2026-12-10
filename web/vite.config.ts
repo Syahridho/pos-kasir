@@ -42,9 +42,15 @@ export default defineConfig({
         ],
       },
       workbox: {
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
         navigateFallback: "/index.html",
-        navigateFallbackDenylist: [/^\/pos\.v1\./, /^\/auth/, /^\/healthz/, /^\/upload/],
+        navigateFallbackDenylist: [
+          /^\/pos\.v1\./,
+          /^\/auth/,
+          /^\/healthz/,
+          /^\/upload/,
+        ],
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.pathname.startsWith("/uploads/"),
@@ -71,6 +77,10 @@ export default defineConfig({
   resolve: { alias: { "@": path.resolve(__dirname, "./src") } },
   server: {
     proxy: {
+      "/work/upload-attachment": {
+        target: "http://localhost:8080",
+        changeOrigin: true,
+      },
       "/pos.v1.": "http://localhost:8080",
       "/auth": "http://localhost:8080",
       "/upload": "http://localhost:8080",

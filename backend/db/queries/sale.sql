@@ -4,9 +4,9 @@ SELECT * FROM products WHERE id = $1 AND is_active = true;
 -- name: InsertSale :exec
 INSERT INTO sales (
     id, receipt_no, total, cashier_id, payment_method,
-    subtotal_amount, discount_amount, discount_id, discount_name, coupon_code
+    subtotal_amount, discount_amount, discount_id, discount_name, coupon_code, shift_id
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10);
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
 
 -- name: InsertSaleItem :exec
 INSERT INTO sale_items (sale_id, product_id, name_snapshot, price_snapshot, qty, subtotal)
@@ -170,9 +170,9 @@ RETURNING qris_static_payload;
 -- name: InsertSaleWithStatus :exec
 INSERT INTO sales (
     id, receipt_no, total, cashier_id, payment_method, status,
-    subtotal_amount, discount_amount, discount_id, discount_name, coupon_code
+    subtotal_amount, discount_amount, discount_id, discount_name, coupon_code, shift_id
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12);
 
 -- name: InsertPaymentWithStatus :exec
 INSERT INTO payments (sale_id, method, amount, cash_received, change_amount, status, payment_reference)

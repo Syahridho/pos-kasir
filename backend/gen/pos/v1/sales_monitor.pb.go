@@ -494,16 +494,19 @@ func (*GetTodaySummaryRequest) Descriptor() ([]byte, []int) {
 }
 
 type GetTodaySummaryResponse struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	TotalRevenue      int64                  `protobuf:"varint,1,opt,name=total_revenue,json=totalRevenue,proto3" json:"total_revenue,omitempty"`
-	TransactionCount  int64                  `protobuf:"varint,2,opt,name=transaction_count,json=transactionCount,proto3" json:"transaction_count,omitempty"`
-	AverageOrderValue int64                  `protobuf:"varint,3,opt,name=average_order_value,json=averageOrderValue,proto3" json:"average_order_value,omitempty"`
-	TopProducts       []*TopProductSummary   `protobuf:"bytes,4,rep,name=top_products,json=topProducts,proto3" json:"top_products,omitempty"`
-	ByCashier         []*CashierSalesSummary `protobuf:"bytes,5,rep,name=by_cashier,json=byCashier,proto3" json:"by_cashier,omitempty"`
-	Hourly            []*HourlySalesPoint    `protobuf:"bytes,6,rep,name=hourly,proto3" json:"hourly,omitempty"`
-	TotalDiscount     int64                  `protobuf:"varint,7,opt,name=total_discount,json=totalDiscount,proto3" json:"total_discount,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	TotalRevenue         int64                  `protobuf:"varint,1,opt,name=total_revenue,json=totalRevenue,proto3" json:"total_revenue,omitempty"`
+	TransactionCount     int64                  `protobuf:"varint,2,opt,name=transaction_count,json=transactionCount,proto3" json:"transaction_count,omitempty"`
+	AverageOrderValue    int64                  `protobuf:"varint,3,opt,name=average_order_value,json=averageOrderValue,proto3" json:"average_order_value,omitempty"`
+	TopProducts          []*TopProductSummary   `protobuf:"bytes,4,rep,name=top_products,json=topProducts,proto3" json:"top_products,omitempty"`
+	ByCashier            []*CashierSalesSummary `protobuf:"bytes,5,rep,name=by_cashier,json=byCashier,proto3" json:"by_cashier,omitempty"`
+	Hourly               []*HourlySalesPoint    `protobuf:"bytes,6,rep,name=hourly,proto3" json:"hourly,omitempty"`
+	TotalDiscount        int64                  `protobuf:"varint,7,opt,name=total_discount,json=totalDiscount,proto3" json:"total_discount,omitempty"`
+	OpenShiftOpeningCash int64                  `protobuf:"varint,8,opt,name=open_shift_opening_cash,json=openShiftOpeningCash,proto3" json:"open_shift_opening_cash,omitempty"`
+	EstimatedDrawerCash  int64                  `protobuf:"varint,9,opt,name=estimated_drawer_cash,json=estimatedDrawerCash,proto3" json:"estimated_drawer_cash,omitempty"`
+	OpenShiftCount       int64                  `protobuf:"varint,10,opt,name=open_shift_count,json=openShiftCount,proto3" json:"open_shift_count,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *GetTodaySummaryResponse) Reset() {
@@ -581,6 +584,27 @@ func (x *GetTodaySummaryResponse) GetHourly() []*HourlySalesPoint {
 func (x *GetTodaySummaryResponse) GetTotalDiscount() int64 {
 	if x != nil {
 		return x.TotalDiscount
+	}
+	return 0
+}
+
+func (x *GetTodaySummaryResponse) GetOpenShiftOpeningCash() int64 {
+	if x != nil {
+		return x.OpenShiftOpeningCash
+	}
+	return 0
+}
+
+func (x *GetTodaySummaryResponse) GetEstimatedDrawerCash() int64 {
+	if x != nil {
+		return x.EstimatedDrawerCash
+	}
+	return 0
+}
+
+func (x *GetTodaySummaryResponse) GetOpenShiftCount() int64 {
+	if x != nil {
+		return x.OpenShiftCount
 	}
 	return 0
 }
@@ -894,7 +918,7 @@ const file_pos_v1_sales_monitor_proto_rawDesc = "" +
 	"\x04hour\x18\x01 \x01(\x05R\x04hour\x12+\n" +
 	"\x11transaction_count\x18\x02 \x01(\x03R\x10transactionCount\x12#\n" +
 	"\rtotal_revenue\x18\x03 \x01(\x03R\ftotalRevenue\"\x18\n" +
-	"\x16GetTodaySummaryRequest\"\xee\x02\n" +
+	"\x16GetTodaySummaryRequest\"\x83\x04\n" +
 	"\x17GetTodaySummaryResponse\x12#\n" +
 	"\rtotal_revenue\x18\x01 \x01(\x03R\ftotalRevenue\x12+\n" +
 	"\x11transaction_count\x18\x02 \x01(\x03R\x10transactionCount\x12.\n" +
@@ -903,7 +927,11 @@ const file_pos_v1_sales_monitor_proto_rawDesc = "" +
 	"\n" +
 	"by_cashier\x18\x05 \x03(\v2\x1b.pos.v1.CashierSalesSummaryR\tbyCashier\x120\n" +
 	"\x06hourly\x18\x06 \x03(\v2\x18.pos.v1.HourlySalesPointR\x06hourly\x12%\n" +
-	"\x0etotal_discount\x18\a \x01(\x03R\rtotalDiscount\"M\n" +
+	"\x0etotal_discount\x18\a \x01(\x03R\rtotalDiscount\x125\n" +
+	"\x17open_shift_opening_cash\x18\b \x01(\x03R\x14openShiftOpeningCash\x122\n" +
+	"\x15estimated_drawer_cash\x18\t \x01(\x03R\x13estimatedDrawerCash\x12(\n" +
+	"\x10open_shift_count\x18\n" +
+	" \x01(\x03R\x0eopenShiftCount\"M\n" +
 	"\x16ListRecentSalesRequest\x12\x1d\n" +
 	"\n" +
 	"since_time\x18\x01 \x01(\tR\tsinceTime\x12\x14\n" +

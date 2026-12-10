@@ -1,4 +1,4 @@
-export type ReportTab = "ringkasan" | "transaksi" | "produk";
+export type ReportTab = "ringkasan" | "transaksi" | "produk" | "shift";
 
 export type ReportFilters = {
   from: string; // YYYY-MM-DD (WIB)
@@ -74,7 +74,9 @@ export function parseReportFiltersFromSearch(
   const status = stRaw === "paid" || stRaw === "voided" ? stRaw : "";
   const tabRaw = sp.get("tab");
   let tab: ReportTab = isOwner ? "ringkasan" : "transaksi";
-  if (isOwner && (tabRaw === "ringkasan" || tabRaw === "transaksi" || tabRaw === "produk")) {
+  if (tabRaw === "shift") {
+    tab = "shift";
+  } else if (isOwner && (tabRaw === "ringkasan" || tabRaw === "transaksi" || tabRaw === "produk")) {
     tab = tabRaw;
   }
   const groupBy = sp.get("group") === "hour" ? "hour" : "day";

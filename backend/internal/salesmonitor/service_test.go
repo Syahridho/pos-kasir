@@ -46,6 +46,9 @@ func (f *fakeStore) ListRecentSales(_ context.Context, _ db.ListRecentSalesParam
 func (f *fakeStore) ListSaleItemsBySaleIDs(_ context.Context, _ []uuid.UUID) ([]db.ListSaleItemsBySaleIDsRow, error) {
 	return f.recentItems, nil
 }
+func (f *fakeStore) GetStoreOpenShiftsTotals(_ context.Context) (db.GetStoreOpenShiftsTotalsRow, error) {
+	return db.GetStoreOpenShiftsTotalsRow{}, nil
+}
 
 type fakeBroker struct {
 	mu    sync.Mutex
