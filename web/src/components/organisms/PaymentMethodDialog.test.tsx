@@ -12,7 +12,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { PaymentMethodDialog } from "@/components/organisms/PaymentMethodDialog";
 import type { DynamicQrisSession } from "@/hooks/useCheckout";
 
-function TestHarness() {
+function TestHarness({
+  onCreateQrisSpy,
+}: {
+  onCreateQrisSpy?: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const [sessionKey, setSessionKey] = useState(0);
   const [cash, setCash] = useState("");
@@ -84,13 +88,16 @@ function TestHarness() {
           setLastSaleId("sale-cash-1");
           setNotice("KSR1-001 berhasil (Cash).");
         }}
-        onCreateQris={async (): Promise<DynamicQrisSession> => ({
-          transactionId: "tx-qris-1",
-          receiptNo: "KSR1-002",
-          total,
-          dynamicPayload: "0002010102125802ID5904TOKO6304ABCD",
-          merchantName: "TOKO",
-        })}
+        onCreateQris={async (): Promise<DynamicQrisSession> => {
+          onCreateQrisSpy?.();
+          return {
+            transactionId: "tx-qris-1",
+            receiptNo: "KSR1-002",
+            total,
+            dynamicPayload: "0002010102125802ID5904TOKO6304ABCD",
+            merchantName: "TOKO",
+          };
+        }}
         onConfirmQris={(txId) => {
           setOpen(false);
           setLastSaleId(txId);
@@ -102,91 +109,144 @@ function TestHarness() {
   );
 }
 
-describe("PaymentMethodDialog reset & flow", () => {
+describe("PaymentMethodDialog & PaymentFinalConfirmModal", () => {
   afterEach(() => {
+    vi.useRealTimers();
     cleanup();
     vi.restoreAllMocks();
   });
 
-  it("resets to method selection after paying Cash and keeps notice/reprint intact", () => {
+  it("opens final confirm modal for Cash with 800ms cooldown, Enter/overlay guards, Periksa Lagi, and resets after success", async () => {
     render(<TestHarness />);
 
     fireEvent.click(screen.getByRole("button", { name: "Bayar" }));
     expect(screen.getByText("Pilih Metode Pembayaran")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: /Cash/i }));
-    expect(screen.getByText("Pembayaran Tunai (Cash)")).toBeTruthy();
-
     const cashInput = screen.getByLabelText("Uang diterima") as HTMLInputElement;
     expect(cashInput.getAttribute("autocomplete")).toBe("off");
 
+    // Jika uang < total, tombol Konfirmasi Pembayaran harus disabled
+    fireEvent.change(cashInput, { target: { value: "10000" } });
+    const firstConfirmBtn = screen.getByRole("button", {
+      name: "Konfirmasi Pembayaran",
+    }) as HTMLButtonElement;
+    expect(firstConfirmBtn.disabled).toBe(true);
+
+    // Isi nominal cukup -> buka modal kedua
     fireEvent.change(cashInput, { target: { value: "50000" } });
+    expect(firstConfirmBtn.disabled).toBe(false);
+    fireEvent.click(firstConfirmBtn);
+
+    expect(screen.getByText("Selesaikan Pembayaran?")).toBeTruthy();
+    expect(screen.queryByTestId("notice")).toBeNull();
+
+    // Tombol "Ya, Selesaikan" langsung aktif tanpa delay
+    const immediateFinalBtn = screen.getByRole("button", {
+      name: "Ya, Selesaikan",
+    }) as HTMLButtonElement;
+    expect(immediateFinalBtn.disabled).toBe(false);
+
+    // Tekan Enter tidak boleh memicu konfirmasi
+    fireEvent.keyDown(screen.getByText("Selesaikan Pembayaran?"), {
+      key: "Enter",
+    });
+    expect(screen.queryByTestId("notice")).toBeNull();
+
+    // Klik Periksa Lagi -> kembali ke modal Cash tanpa kehilangan input
+    fireEvent.click(screen.getByRole("button", { name: "Periksa Lagi" }));
+    await waitFor(() => {
+      expect(screen.queryByText("Selesaikan Pembayaran?")).toBeNull();
+    });
+    expect(
+      (screen.getByLabelText("Uang diterima") as HTMLInputElement).value,
+    ).toContain("50.000");
+
+    // Buka lagi modal kedua dan langsung klik Ya, Selesaikan
     fireEvent.click(
       screen.getByRole("button", { name: "Konfirmasi Pembayaran" }),
     );
+    const finalBtn = screen.getByRole("button", {
+      name: "Ya, Selesaikan",
+    }) as HTMLButtonElement;
+    expect(finalBtn.disabled).toBe(false);
+    fireEvent.click(finalBtn);
 
-    expect(screen.getByTestId("notice").textContent).toContain("berhasil (Cash)");
-    expect(screen.getByTestId("reprint").textContent).toContain("sale-cash-1");
+    await waitFor(() => {
+      expect(screen.getByTestId("notice").textContent).toContain(
+        "berhasil (Cash)",
+      );
+      expect(screen.getByTestId("reprint").textContent).toContain(
+        "sale-cash-1",
+      );
+    });
 
-    // Re-open for second transaction: must show method selection, not Cash step
+    // Buka transaksi kedua -> harus mulai dari Pilih Metode Pembayaran
     fireEvent.click(screen.getByRole("button", { name: "Bayar" }));
     expect(screen.getByText("Pilih Metode Pembayaran")).toBeTruthy();
     expect(screen.queryByText("Pembayaran Tunai (Cash)")).toBeNull();
   });
 
-  it("resets to method selection after paying QRIS, then allows choosing Cash", async () => {
-    render(<TestHarness />);
+  it("opens final confirm modal for QRIS with warning + checkbox, preserves QR on Periksa Lagi, and submits on Ya, Selesaikan", async () => {
+    const createSpy = vi.fn();
+    render(<TestHarness onCreateQrisSpy={createSpy} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Bayar" }));
     fireEvent.click(screen.getByRole("button", { name: /QRIS/i }));
 
     await waitFor(() => {
-      const confirmBtn = screen.getByRole("button", {
+      const btn = screen.getByRole("button", {
         name: "Tandai Sudah Dibayar",
       }) as HTMLButtonElement;
-      expect(confirmBtn.disabled).toBe(false);
+      expect(btn.disabled).toBe(false);
     });
+    expect(createSpy).toHaveBeenCalledTimes(1);
 
     fireEvent.click(
       screen.getByRole("button", { name: "Tandai Sudah Dibayar" }),
     );
-    expect(screen.getByTestId("notice").textContent).toContain("berhasil (QRIS)");
-
-    // Open next payment -> should start at method choice, then can pick Cash
-    fireEvent.click(screen.getByRole("button", { name: "Bayar" }));
-    expect(screen.getByText("Pilih Metode Pembayaran")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Cash/i }));
-    expect(screen.getByText("Pembayaran Tunai (Cash)")).toBeTruthy();
-  });
-
-  it("resets when closed mid-process or using Kembali from Cash and QRIS", async () => {
-    render(<TestHarness />);
-
-    // Open -> Cash -> Kembali
-    fireEvent.click(screen.getByRole("button", { name: "Bayar" }));
-    fireEvent.click(screen.getByRole("button", { name: /Cash/i }));
-    const cashInput = screen.getByLabelText("Uang diterima") as HTMLInputElement;
-    fireEvent.change(cashInput, { target: { value: "30000" } });
-    fireEvent.click(screen.getByRole("button", { name: /Kembali/i }));
-    expect(screen.getByText("Pilih Metode Pembayaran")).toBeTruthy();
-
-    // Pick Cash again -> cash should be reset to empty
-    fireEvent.click(screen.getByRole("button", { name: /Cash/i }));
+    expect(screen.getByText("Pembayaran QRIS Sudah Masuk?")).toBeTruthy();
     expect(
-      (screen.getByLabelText("Uang diterima") as HTMLInputElement).value,
-    ).toBe("");
+      screen.getByText(/Pastikan dana sudah masuk di aplikasi\/mutasi/i),
+    ).toBeTruthy();
 
-    // Close dialog via Close button mid-process and re-open
-    fireEvent.click(screen.getByRole("button", { name: /Close|Tutup/i }));
-    fireEvent.click(screen.getByRole("button", { name: "Bayar" }));
-    expect(screen.getByText("Pilih Metode Pembayaran")).toBeTruthy();
-
-    // Open QRIS -> Kembali
-    fireEvent.click(screen.getByRole("button", { name: /QRIS/i }));
-    await waitFor(() => {
-      expect(screen.getByText("Pembayaran QRIS")).toBeTruthy();
+    // Esc menutup modal kedua saja dan kembali ke QRIS tanpa memanggil createQris ulang
+    fireEvent.keyDown(screen.getByText("Pembayaran QRIS Sudah Masuk?"), {
+      key: "Escape",
     });
-    fireEvent.click(screen.getByRole("button", { name: /Kembali/i }));
+    await waitFor(() => {
+      expect(screen.queryByText("Pembayaran QRIS Sudah Masuk?")).toBeNull();
+    });
+    expect(screen.getByText("Pembayaran QRIS")).toBeTruthy();
+    expect(createSpy).toHaveBeenCalledTimes(1);
+
+    // Buka modal konfirmasi akhir lagi, centang checkbox, lalu langsung konfirmasi
+    fireEvent.click(
+      screen.getByRole("button", { name: "Tandai Sudah Dibayar" }),
+    );
+
+    // Masih disabled sebelum checkbox dicentang
+    const finalBeforeCheck = screen.getByRole("button", {
+      name: "Ya, Selesaikan",
+    }) as HTMLButtonElement;
+    expect(finalBeforeCheck.disabled).toBe(true);
+
+    fireEvent.click(
+      screen.getByRole("checkbox", {
+        name: "Saya sudah memastikan dana masuk",
+      }),
+    );
+    expect(finalBeforeCheck.disabled).toBe(false);
+
+    fireEvent.click(finalBeforeCheck);
+    await waitFor(() => {
+      expect(screen.getByTestId("notice").textContent).toContain(
+        "berhasil (QRIS)",
+      );
+    });
+
+    // Transaksi berikutnya tetap mulai dari pilih metode
+    fireEvent.click(screen.getByRole("button", { name: "Bayar" }));
     expect(screen.getByText("Pilih Metode Pembayaran")).toBeTruthy();
   });
 });

@@ -4,6 +4,7 @@ import { Banknote, QrCode } from "lucide-react";
 import { Money } from "@/components/atoms/Money";
 import { ReceiptPreview } from "@/components/molecules/ReceiptPreview";
 import { CashPayment } from "@/components/organisms/CashPayment";
+import { PaymentFinalConfirmModal } from "@/components/organisms/PaymentFinalConfirmModal";
 import {
   PrintReceiptSection,
   type PrintReceiptProps,
@@ -87,6 +88,7 @@ export function PaymentMethodDialog({
   const [, setMethod] = useState<"cash" | "qris" | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [qrisFullscreenOpen, setQrisFullscreenOpen] = useState(false);
+  const [finalConfirmOpen, setFinalConfirmOpen] = useState(false);
 
   const [qrisSession, setQrisSession] = useState<DynamicQrisSession | null>(null);
   const [qrisStatus, setQrisStatus] = useState<QrisLoadStatus>("loading");
@@ -111,6 +113,7 @@ export function PaymentMethodDialog({
     setMethod(null);
     setPreviewOpen(false);
     setQrisFullscreenOpen(false);
+    setFinalConfirmOpen(false);
     setQrisSession(null);
     setQrisStatus("loading");
     setQrisError(null);
@@ -174,7 +177,7 @@ export function PaymentMethodDialog({
   }, []);
 
   const handleOpenChange = (next: boolean) => {
-    if (!next && qrisFullscreenOpen) {
+    if (!next && (qrisFullscreenOpen || finalConfirmOpen)) {
       return;
     }
     if (!next && !isSubmitting) {
@@ -265,7 +268,11 @@ export function PaymentMethodDialog({
               printSection={printSection}
               onCashChange={onCashChange}
               onSetCash={onSetCash}
-              onConfirm={onConfirmCash}
+              onConfirm={() => {
+                if (canPayCash && !isSubmitting) {
+                  setFinalConfirmOpen(true);
+                }
+              }}
               onBack={resetPayment}
             />
           )}
@@ -282,8 +289,8 @@ export function PaymentMethodDialog({
               onFullscreenChange={setQrisFullscreenOpen}
               onRetry={handleRetryQris}
               onConfirm={() => {
-                if (qrisSession) {
-                  onConfirmQris(qrisSession.transactionId);
+                if (qrisSession && !isSubmitting) {
+                  setFinalConfirmOpen(true);
                 }
               }}
               onCancel={resetPayment}
@@ -291,6 +298,26 @@ export function PaymentMethodDialog({
           )}
         </DialogContent>
       </Dialog>
+
+      <PaymentFinalConfirmModal
+        open={open && finalConfirmOpen}
+        method={step === "qris" ? "qris" : "cash"}
+        total={step === "qris" ? (qrisSession?.total ?? total) : total}
+        received={Number(cash || 0)}
+        change={change}
+        printReceipt={printProps.printEnabled}
+        loading={isSubmitting}
+        onBack={() => setFinalConfirmOpen(false)}
+        onConfirm={() => {
+          if (step === "qris") {
+            if (qrisSession) {
+              onConfirmQris(qrisSession.transactionId);
+            }
+          } else {
+            onConfirmCash();
+          }
+        }}
+      />
 
       <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
         <DialogContent className="sm:max-w-xs">
