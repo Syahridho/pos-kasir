@@ -1,3 +1,8 @@
+import { useEffect, useRef, useState } from "react";
+import { Printer, ShoppingCart } from "lucide-react";
+
+import { CartBadge } from "@/components/atoms/CartBadge";
+import { NoticeAlert } from "@/components/molecules/NoticeAlert";
 import { CartPanel } from "@/components/organisms/CartPanel";
 import { PaymentMethodDialog } from "@/components/organisms/PaymentMethodDialog";
 import type { PrintReceiptProps } from "@/components/organisms/PrintReceiptSection";
@@ -20,11 +25,13 @@ import type { AvailableDiscount } from "@/gen/pos/v1/discount_pb";
 import type { Product, ProductCategory } from "@/gen/pos/v1/product_pb";
 import type { AppliedDiscount } from "@/hooks/useCartPreview";
 import type { DynamicQrisSession } from "@/hooks/useCheckout";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { ShiftData, ShiftSummaryData } from "@/hooks/useShift";
 import type { CartItem } from "@/lib/cart";
 import { formatRupiah } from "@/lib/format";
 import type { Notice } from "@/lib/pos";
 import type { ReceiptData } from "@/lib/receiptEscPos";
+import { cn } from "@/lib/utils";
 
 type PosViewProps = {
   isOffline: boolean;
@@ -66,9 +73,14 @@ type PosViewProps = {
   appliedDiscount: AppliedDiscount | null;
   total: number;
   isCalculatingDiscount: boolean;
+  isRefreshingDiscount?: boolean;
+  discountError?: string | null;
+  onRetryDiscount?: () => void;
+  isWaitingPayment?: boolean;
   availableDiscounts: AvailableDiscount[];
   autoDiscount: AppliedDiscount | null;
   isLoadingPromos: boolean;
+  isRefreshingPromos?: boolean;
   promosError: string | null;
   onRetryPromos: () => void;
   selectedDiscountId: string;
@@ -86,6 +98,13 @@ type PosViewProps = {
   paymentSessionKey: number;
   onPaymentDialogOpenChange: (open: boolean) => void;
   printProps: Omit<PrintReceiptProps, "disabled" | "onPreview">;
+  qrisProofEnabled?: boolean;
+  onUploadProof?: (params: {
+    clientRef: string;
+    bytes: Uint8Array;
+    mimeType: string;
+  }) => Promise<{ proofId: string }>;
+  onDeleteProof?: (proofId: string) => Promise<void>;
   buildPreviewReceipt: (method: "cash" | "qris") => ReceiptData;
   canReprint: boolean;
   onReprint: () => void;
@@ -97,7 +116,7 @@ type PosViewProps = {
   onOpenPayment: () => void;
   onConfirmCash: () => void;
   onCreateQris: () => Promise<DynamicQrisSession>;
-  onConfirmQris: (transactionId: string) => void;
+  onConfirmQris: (transactionId: string, proofId?: string) => void;
   onClearCart: () => void;
 };
 
@@ -136,9 +155,14 @@ export function PosView({
   appliedDiscount,
   total,
   isCalculatingDiscount,
+  isRefreshingDiscount = false,
+  discountError = null,
+  onRetryDiscount,
+  isWaitingPayment = false,
   availableDiscounts,
   autoDiscount,
   isLoadingPromos,
+  isRefreshingPromos = false,
   promosError,
   onRetryPromos,
   selectedDiscountId,
@@ -156,6 +180,9 @@ export function PosView({
   paymentSessionKey,
   onPaymentDialogOpenChange,
   printProps,
+  qrisProofEnabled,
+  onUploadProof,
+  onDeleteProof,
   buildPreviewReceipt,
   canReprint,
   onReprint,
@@ -170,69 +197,196 @@ export function PosView({
   onConfirmQris,
   onClearCart,
 }: PosViewProps) {
+  const isDesktop = useMediaQuery("(min-width: 768px)");
+  const [cartOpen, setCartOpen] = useState(false);
+  const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (isDesktop && cartOpen) {
+      queueMicrotask(() => setCartOpen(false));
+    }
+  }, [isDesktop, cartOpen]);
+
+  const totalQty = cart.reduce((sum, item) => sum + item.qty, 0);
+  const prevQtyRef = useRef(totalQty);
+  const [badgeAnimating, setBadgeAnimating] = useState(false);
+  const [badgePopKey, setBadgePopKey] = useState(0);
+
+  useEffect(() => {
+    const prev = prevQtyRef.current;
+    prevQtyRef.current = totalQty;
+    if (totalQty > prev) {
+      const frame = requestAnimationFrame(() => {
+        setBadgeAnimating(true);
+        setBadgePopKey((k) => k + 1);
+      });
+      const timer = window.setTimeout(() => {
+        setBadgeAnimating(false);
+      }, 300);
+      return () => {
+        cancelAnimationFrame(frame);
+        window.clearTimeout(timer);
+      };
+    }
+  }, [totalQty]);
+
+  const badgeNode = (
+    <CartBadge
+      totalQty={totalQty}
+      popKey={badgePopKey}
+      animating={badgeAnimating}
+      className="absolute -top-1 -right-1"
+    />
+  );
+
+  const sharedCartProps = {
+    items: cart,
+    subtotal,
+    appliedDiscount,
+    total,
+    isCalculating: isCalculatingDiscount,
+    isRefreshingDiscount,
+    discountError,
+    onRetryDiscount,
+    isWaitingPayment,
+    isOffline,
+    availableDiscounts,
+    autoDiscount,
+    isLoadingPromos,
+    isRefreshingPromos,
+    promosError,
+    onRetryPromos,
+    selectedDiscountId,
+    onTogglePromo,
+    couponCode,
+    couponError,
+    couponNotice,
+    stockEnabled: stockFeatureEnabled,
+    hasOpenShift,
+    onOpenShift: () => {
+      setCartOpen(false);
+      onOpenShiftDialogChange(true);
+    },
+    notice,
+    canReprint,
+    onReprint,
+    onApplyCoupon,
+    onRemoveCoupon,
+    onChangeQty,
+    onPay: () => {
+      setCartOpen(false);
+      onOpenPayment();
+    },
+    onClear: onClearCart,
+  };
+
+  const cartButton = (
+    <Button
+      type="button"
+      variant="outline"
+      size="xs"
+      onClick={(e) => {
+        lastTriggerRef.current = e.currentTarget;
+        setCartOpen(true);
+      }}
+      aria-label={`Buka keranjang, ${totalQty} item`}
+      className="relative hidden sm:inline-flex md:hidden"
+    >
+      <ShoppingCart className="size-3.5" />
+      Keranjang
+      {badgeNode}
+    </Button>
+  );
+
   return (
-    <PosLayout
-      products={
-        <div className="space-y-3">
-          {!isShiftLoading && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-background px-3 py-2 text-xs">
-              {hasOpenShift && shift ? (
-                <>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge className="bg-emerald-600 text-white hover:bg-emerald-600">
-                      Shift Aktif
-                    </Badge>
-                    <span className="text-muted-foreground">
-                      Modal awal:{" "}
-                      <strong className="text-foreground">
-                        {formatRupiah(shift.openingCash)}
-                      </strong>
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      disabled={isOffline}
-                      title={isOffline ? "Butuh internet" : undefined}
-                      onClick={() => onCashMovementDialogChange(true)}
-                    >
-                      Kas Masuk/Keluar
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      disabled={isOffline}
-                      title={isOffline ? "Butuh internet" : undefined}
-                      onClick={() => onCloseShiftDialogChange(true)}
-                    >
-                      Tutup Kasir
-                    </Button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="flex items-center gap-2">
-                    <Badge variant="destructive">Kasir Belum Dibuka</Badge>
-                    <span className="text-muted-foreground">
-                      Buka kasir dengan modal awal sebelum transaksi.
-                    </span>
-                  </div>
+    <>
+      <PosLayout
+        products={
+          <div className="min-w-0 space-y-3">
+            {!isShiftLoading && (
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border bg-background px-3 py-2 text-xs">
+                {hasOpenShift && shift ? (
+                  <>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge className="bg-emerald-600 text-white hover:bg-emerald-600">
+                        Shift Aktif
+                      </Badge>
+                      <span className="text-muted-foreground">
+                        Modal awal:{" "}
+                        <strong className="text-foreground">
+                          {formatRupiah(shift.openingCash)}
+                        </strong>
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        disabled={isOffline}
+                        title={isOffline ? "Butuh internet" : undefined}
+                        onClick={() => onCashMovementDialogChange(true)}
+                      >
+                        Kas Masuk/Keluar
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        disabled={isOffline}
+                        title={isOffline ? "Butuh internet" : undefined}
+                        onClick={() => onCloseShiftDialogChange(true)}
+                      >
+                        Tutup Kasir
+                      </Button>
+                      {cartButton}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="destructive">Kasir Belum Dibuka</Badge>
+                      <span className="text-muted-foreground">
+                        Buka kasir dengan modal awal sebelum transaksi.
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        size="xs"
+                        disabled={isOffline}
+                        title={isOffline ? "Butuh internet" : undefined}
+                        onClick={() => onOpenShiftDialogChange(true)}
+                      >
+                        Buka Kasir
+                      </Button>
+                      {cartButton}
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+            {isShiftLoading && (
+              <div className="flex justify-end">{cartButton}</div>
+            )}
+            {notice && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-background px-3 py-2">
+                <div className="min-w-0 flex-1">
+                  <NoticeAlert notice={notice} />
+                </div>
+                {canReprint && (
                   <Button
                     type="button"
+                    variant="outline"
                     size="xs"
-                    disabled={isOffline}
-                    title={isOffline ? "Butuh internet" : undefined}
-                    onClick={() => onOpenShiftDialogChange(true)}
+                    onClick={onReprint}
                   >
-                    Buka Kasir
+                    <Printer className="size-3.5" />
+                    Cetak ulang struk
                   </Button>
-                </>
-              )}
-            </div>
-          )}
+                )}
+              </div>
+            )}
           {staleProductsWarning && (
             <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
               {staleProductsWarning}
@@ -290,84 +444,98 @@ export function PosView({
             />
           )}
         </ProductCatalog>
-        </div>
-      }
-      cart={
+          </div>
+        }
+        cart={
+          isDesktop ? (
+            <CartPanel
+              variant="panel"
+              totalQty={totalQty}
+              badgePopKey={badgePopKey}
+              badgeAnimating={badgeAnimating}
+              {...sharedCartProps}
+            />
+          ) : undefined
+        }
+      />
+
+      {!isDesktop && (
         <>
+          <Button
+            type="button"
+            onClick={(e) => {
+              lastTriggerRef.current = e.currentTarget;
+              setCartOpen(true);
+            }}
+            aria-label={`Buka keranjang, ${totalQty} item`}
+            className={cn(
+              "fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40 size-14 rounded-full bg-primary p-0 text-primary-foreground shadow-lg transition-transform duration-200 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100 sm:hidden",
+              badgeAnimating && "scale-110 motion-reduce:scale-100",
+              cartOpen && "hidden",
+            )}
+          >
+            <ShoppingCart className="size-6 shrink-0" />
+            {badgeNode}
+          </Button>
+
           <CartPanel
-            items={cart}
-            subtotal={subtotal}
-            appliedDiscount={appliedDiscount}
-            total={total}
-            isCalculating={isCalculatingDiscount}
-            isOffline={isOffline}
-            availableDiscounts={availableDiscounts}
-            autoDiscount={autoDiscount}
-            isLoadingPromos={isLoadingPromos}
-            promosError={promosError}
-            onRetryPromos={onRetryPromos}
-            selectedDiscountId={selectedDiscountId}
-            onTogglePromo={onTogglePromo}
-            couponCode={couponCode}
-            couponError={couponError}
-            couponNotice={couponNotice}
-            stockEnabled={stockFeatureEnabled}
-            hasOpenShift={hasOpenShift}
-            onOpenShift={() => onOpenShiftDialogChange(true)}
-            notice={notice}
-            canReprint={canReprint}
-            onReprint={onReprint}
-            onApplyCoupon={onApplyCoupon}
-            onRemoveCoupon={onRemoveCoupon}
-            onChangeQty={onChangeQty}
-            onPay={onOpenPayment}
-            onClear={onClearCart}
-          />
-          <PaymentMethodDialog
-            key={paymentSessionKey}
-            open={paymentDialogOpen}
-            isOwner={canManageProducts}
-            isOffline={isOffline}
-            total={total}
-            cash={cash}
-            change={change}
-            canPayCash={canPayCash}
-            isSubmitting={isPaying}
-            printProps={printProps}
-            buildPreviewReceipt={buildPreviewReceipt}
-            onOpenChange={onPaymentDialogOpenChange}
-            onCashChange={onCashChange}
-            onSetCash={onSetCash}
-            onConfirmCash={onConfirmCash}
-            onCreateQris={onCreateQris}
-            onConfirmQris={onConfirmQris}
-            onResetCash={onResetCash}
-          />
-          <OpenShiftDialog
-            open={openShiftDialogOpen}
-            isSubmitting={isShiftMutating}
-            isOffline={isOffline}
-            onOpenChange={onOpenShiftDialogChange}
-            onSubmit={onOpenShiftSubmit}
-          />
-          <CashMovementDialog
-            open={cashMovementDialogOpen}
-            isSubmitting={isShiftMutating}
-            isOffline={isOffline}
-            onOpenChange={onCashMovementDialogChange}
-            onSubmit={onCashMovementSubmit}
-          />
-          <CloseShiftDialog
-            open={closeShiftDialogOpen}
-            shift={shift}
-            summary={shiftSummary}
-            isSubmitting={isShiftMutating}
-            isOffline={isOffline}
-            onOpenChange={onCloseShiftDialogChange}
-            onConfirm={onCloseShiftConfirm}
+            variant="modal"
+            open={cartOpen}
+            onOpenChange={setCartOpen}
+            getReturnFocus={() => lastTriggerRef.current}
+            totalQty={totalQty}
+            badgePopKey={badgePopKey}
+            badgeAnimating={badgeAnimating}
+            {...sharedCartProps}
           />
         </>
-      }
-    />
+      )}
+      <PaymentMethodDialog
+        key={paymentSessionKey}
+        open={paymentDialogOpen}
+        isOwner={canManageProducts}
+        isOffline={isOffline}
+        total={total}
+        cash={cash}
+        change={change}
+        canPayCash={canPayCash}
+        isSubmitting={isPaying}
+        printProps={printProps}
+        qrisProofEnabled={qrisProofEnabled}
+        onUploadProof={onUploadProof}
+        onDeleteProof={onDeleteProof}
+        buildPreviewReceipt={buildPreviewReceipt}
+        onOpenChange={onPaymentDialogOpenChange}
+        onCashChange={onCashChange}
+        onSetCash={onSetCash}
+        onConfirmCash={onConfirmCash}
+        onCreateQris={onCreateQris}
+        onConfirmQris={onConfirmQris}
+        onResetCash={onResetCash}
+      />
+      <OpenShiftDialog
+        open={openShiftDialogOpen}
+        isSubmitting={isShiftMutating}
+        isOffline={isOffline}
+        onOpenChange={onOpenShiftDialogChange}
+        onSubmit={onOpenShiftSubmit}
+      />
+      <CashMovementDialog
+        open={cashMovementDialogOpen}
+        isSubmitting={isShiftMutating}
+        isOffline={isOffline}
+        onOpenChange={onCashMovementDialogChange}
+        onSubmit={onCashMovementSubmit}
+      />
+      <CloseShiftDialog
+        open={closeShiftDialogOpen}
+        shift={shift}
+        summary={shiftSummary}
+        isSubmitting={isShiftMutating}
+        isOffline={isOffline}
+        onOpenChange={onCloseShiftDialogChange}
+        onConfirm={onCloseShiftConfirm}
+      />
+    </>
   );
 }

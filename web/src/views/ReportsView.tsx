@@ -1,17 +1,20 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
 import {
+  AlertTriangle,
   CalendarIcon,
   Download,
   FileSpreadsheet,
   FileText,
   Loader2,
   Search,
+  X,
 } from "lucide-react";
 import type { DateRange } from "react-day-picker";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
+import { PaymentProofModal } from "@/components/organisms/PaymentProofModal";
 import { SaleDetailSheet } from "@/components/organisms/SaleDetailSheet";
 import { ShiftHistoryPanel } from "@/components/organisms/ShiftHistoryPanel";
 import { VoidSaleDialog } from "@/components/organisms/VoidSaleDialog";
@@ -103,6 +106,16 @@ type ReportsViewProps = {
   onDetailOpenChange: (open: boolean) => void;
   onReprintReceipt: (receipt: ReceiptData) => void;
   onMarkReviewed?: (saleId: string) => void;
+  qrisProofEnabled?: boolean;
+  onFetchProofUrl?: (
+    proofId: string,
+  ) => Promise<{ url: string; expiresAt: string }>;
+  onUploadProof?: (
+    transactionId: string,
+    bytes: Uint8Array,
+    mimeType: string,
+  ) => Promise<void>;
+  onDeleteProof?: (proofId: string) => Promise<void>;
   voidOpen: boolean;
   voidTarget: ReceiptData | null;
   onOpenVoid: (receipt: ReceiptData) => void;
@@ -119,6 +132,37 @@ function parseDayLocal(ymd: string): Date | undefined {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return undefined;
   const [y, m, d] = ymd.split("-").map(Number);
   return new Date(y, m - 1, d);
+}
+
+function useHorizontalScrollFade(depKey: string) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [canLeft, setCanLeft] = useState(false);
+  const [canRight, setCanRight] = useState(false);
+
+  const onScroll = useCallback(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    setCanLeft(el.scrollLeft > 4);
+    setCanRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, []);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    queueMicrotask(onScroll);
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(onScroll)
+        : null;
+    ro?.observe(el);
+    window.addEventListener("resize", onScroll);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", onScroll);
+    };
+  }, [onScroll, depKey]);
+
+  return { containerRef, canLeft, canRight, onScroll };
 }
 
 export function ReportsView({
@@ -147,6 +191,10 @@ export function ReportsView({
   onDetailOpenChange,
   onReprintReceipt,
   onMarkReviewed,
+  qrisProofEnabled = false,
+  onFetchProofUrl,
+  onUploadProof,
+  onDeleteProof,
   voidOpen,
   voidTarget,
   onOpenVoid,
@@ -160,6 +208,7 @@ export function ReportsView({
 }: ReportsViewProps) {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [productSort, setProductSort] = useState<"revenue" | "qty">("revenue");
+  const [proofModalId, setProofModalId] = useState<string | null>(null);
 
   const rangeValue: DateRange = {
     from: parseDayLocal(filters.from),
@@ -186,12 +235,83 @@ export function ReportsView({
     transaksi: Number(t.transactionCount),
   }));
 
+  const defaultToday = getPresetRange("today");
+  const hasNonDefaultFilters =
+    filters.search !== "" ||
+    filters.cashierId !== "" ||
+    filters.paymentMethod !== "" ||
+    filters.status !== "" ||
+    filters.onlyNeedsReview ||
+    filters.from !== defaultToday.from ||
+    filters.to !== defaultToday.to;
+
+  const needsReviewCount = sales.filter((s) => s.needsReview).length;
+
+  const selectedCashierLabel = filters.cashierId
+    ? (() => {
+        const found = cashiers.find((c) => c.id === filters.cashierId);
+        return found ? found.name || found.email : "Semua kasir";
+      })()
+    : "Semua kasir";
+  const selectedMethodLabel =
+    filters.paymentMethod === "cash"
+      ? "Cash"
+      : filters.paymentMethod === "qris"
+        ? "QRIS"
+        : "Semua metode";
+  const selectedStatusLabel =
+    filters.status === "paid"
+      ? "Berhasil"
+      : filters.status === "voided"
+        ? "Dibatalkan"
+        : "Semua status";
+
+  const {
+    containerRef: presetRef,
+    canLeft: presetCanLeft,
+    canRight: presetCanRight,
+    onScroll: onPresetScroll,
+  } = useHorizontalScrollFade(`${isOwner}`);
+  const {
+    containerRef: tabsRef,
+    canLeft: tabsCanLeft,
+    canRight: tabsCanRight,
+    onScroll: onTabsScroll,
+  } = useHorizontalScrollFade(`${isOwner}-${filters.tab}`);
+
+  const activeTabValue = isOwner
+    ? filters.tab
+    : filters.tab === "shift"
+      ? "shift"
+      : "transaksi";
+
+  const handleTabChange = (nextTab: ReportTab) => {
+    onFiltersChange({ tab: nextTab });
+    requestAnimationFrame(() => {
+      const container = tabsRef.current;
+      if (!container) return;
+      const activeEl = container.querySelector<HTMLElement>(
+        `[role="tab"][data-value="${nextTab}"], [role="tab"][aria-selected="true"]`,
+      );
+      if (activeEl && typeof activeEl.scrollIntoView === "function") {
+        const reduced =
+          typeof window.matchMedia === "function" &&
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        activeEl.scrollIntoView({
+          behavior: reduced ? "auto" : "smooth",
+          inline: "center",
+          block: "nearest",
+        });
+      }
+    });
+  };
+
   return (
     <PosLayout>
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-lg font-semibold text-foreground">
+      <div className="w-full min-w-0 max-w-full space-y-4 overflow-x-clip">
+        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-lg font-semibold text-foreground">
               {isOwner ? "Laporan Penjualan & Riwayat" : "Riwayat Transaksi Saya"}
             </h1>
             <p className="text-sm text-muted-foreground">
@@ -207,8 +327,8 @@ export function ReportsView({
                 render={
                   <Button
                     variant="outline"
-                    size="sm"
                     disabled={isExporting || isLoadingReport}
+                    className="h-10 w-full shrink-0 sm:w-auto"
                   >
                     {isExporting ? (
                       <Loader2 className="size-4 animate-spin" />
@@ -239,29 +359,28 @@ export function ReportsView({
           )}
         </div>
 
-        {/* Filter bar sticky */}
-        <div className="sticky top-0 z-10 space-y-2 rounded-lg border bg-background p-3 shadow-xs">
-          <div className="flex flex-wrap items-center gap-2">
+        {/* Card Filter */}
+        <div className="min-w-0 max-w-full space-y-3 rounded-lg border bg-background p-3 shadow-xs sm:p-4">
+          <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
               <PopoverTrigger
                 render={
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
-                    className="justify-start gap-2 font-normal"
+                    className="h-10 w-full min-w-0 justify-start gap-2 font-normal sm:w-auto"
                   >
-                    <CalendarIcon className="size-4 text-muted-foreground" />
-                    <span>{rangeLabel}</span>
+                    <CalendarIcon className="size-4 shrink-0 text-muted-foreground" />
+                    <span className="truncate">{rangeLabel}</span>
                   </Button>
                 }
               />
-              <PopoverContent align="start" className="z-50 w-auto p-0">
+              <PopoverContent align="start" className="z-50 w-auto max-w-[calc(100vw-1.5rem)] p-0">
                 <Calendar
                   mode="range"
                   locale={idLocale}
                   weekStartsOn={1}
-                  numberOfMonths={2}
+                  numberOfMonths={1}
                   selected={rangeValue}
                   onSelect={(next) => {
                     if (!next?.from) return;
@@ -274,153 +393,300 @@ export function ReportsView({
               </PopoverContent>
             </Popover>
 
-            <div className="flex flex-wrap gap-1">
-              {(
-                [
-                  ["today", "Hari ini"],
-                  ["yesterday", "Kemarin"],
-                  ["7d", "7 hari"],
-                  ...(isOwner
-                    ? ([
-                        ["this_month", "Bulan ini"],
-                        ["last_month", "Bulan lalu"],
-                      ] as const)
-                    : []),
-                ] as const
-              ).map(([preset, label]) => (
-                <Button
-                  key={preset}
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  onClick={() => onFiltersChange(getPresetRange(preset))}
-                >
-                  {label}
-                </Button>
-              ))}
+            <div className="relative min-w-0 max-w-full flex-1">
+              <div
+                ref={presetRef}
+                onScroll={onPresetScroll}
+                className="-mx-3 flex gap-2 overflow-x-auto px-3 no-scrollbar sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
+              >
+                {(
+                  [
+                    ["today", "Hari ini"],
+                    ["yesterday", "Kemarin"],
+                    ["7d", "7 hari"],
+                    ...(isOwner
+                      ? ([
+                          ["this_month", "Bulan ini"],
+                          ["last_month", "Bulan lalu"],
+                        ] as const)
+                      : []),
+                  ] as const
+                ).map(([preset, label]) => {
+                  const pRange = getPresetRange(preset);
+                  const active =
+                    filters.from === pRange.from && filters.to === pRange.to;
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => onFiltersChange(pRange)}
+                      className={cn(
+                        "h-8 shrink-0 rounded-full border px-3 text-sm font-medium transition-colors",
+                        active
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-background text-foreground hover:bg-muted",
+                      )}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+              <div
+                aria-hidden="true"
+                className={cn(
+                  "pointer-events-none absolute inset-y-0 -left-3 w-6 bg-gradient-to-r from-background to-transparent transition-opacity sm:hidden",
+                  presetCanLeft ? "opacity-100" : "opacity-0",
+                )}
+              />
+              <div
+                aria-hidden="true"
+                className={cn(
+                  "pointer-events-none absolute inset-y-0 -right-3 w-6 bg-gradient-to-l from-background to-transparent transition-opacity sm:hidden",
+                  presetCanRight ? "opacity-100" : "opacity-0",
+                )}
+              />
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-44 flex-1">
-              <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-muted-foreground" />
-              <Input
-                placeholder="Cari nomor struk..."
-                value={filters.search}
-                onChange={(e) => onFiltersChange({ search: e.target.value })}
-                className="h-9 pl-8"
-              />
-            </div>
-
-            {isOwner && (
-              <Select
-                value={filters.cashierId || "all"}
-                onValueChange={(v) =>
-                  onFiltersChange({ cashierId: !v || v === "all" ? "" : v })
-                }
+          <div className="relative w-full min-w-0">
+            <Search className="pointer-events-none absolute top-3 left-3 size-4 shrink-0 text-muted-foreground" />
+            <Input
+              placeholder="Cari nomor struk..."
+              value={filters.search}
+              onChange={(e) => onFiltersChange({ search: e.target.value })}
+              className="h-10 w-full pl-9 pr-10"
+            />
+            {filters.search && (
+              <button
+                type="button"
+                aria-label="Hapus pencarian"
+                onClick={() => onFiltersChange({ search: "" })}
+                className="absolute top-0 right-0 flex size-10 items-center justify-center text-muted-foreground hover:text-foreground"
               >
-                <SelectTrigger className="w-40">
-                  <SelectValue placeholder="Semua kasir" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectLabel>Kasir</SelectLabel>
-                    <SelectItem value="all">Semua kasir</SelectItem>
-                    {cashiers.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.name || c.email}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
+                <X className="size-4" />
+              </button>
+            )}
+          </div>
+
+          <div
+            className={cn(
+              "grid min-w-0 grid-cols-1 gap-2 min-[420px]:grid-cols-2",
+              isOwner ? "lg:grid-cols-3" : "lg:grid-cols-2",
+            )}
+          >
+            {isOwner && (
+              <div className="min-w-0 space-y-1">
+                <span className="block text-xs text-muted-foreground">
+                  Kasir
+                </span>
+                <Select
+                  value={filters.cashierId || "all"}
+                  onValueChange={(v) =>
+                    onFiltersChange({ cashierId: !v || v === "all" ? "" : v })
+                  }
+                >
+                  <SelectTrigger className="h-10 w-full min-w-0 data-[size=default]:h-10">
+                    <SelectValue className="truncate">
+                      {selectedCashierLabel}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectLabel>Kasir</SelectLabel>
+                      <SelectItem value="all">Semua kasir</SelectItem>
+                      {cashiers.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.name || c.email}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
             )}
 
-            <Select
-              value={filters.paymentMethod || "all"}
-              onValueChange={(v) =>
-                onFiltersChange({
-                  paymentMethod:
-                    v === "cash" || v === "qris" ? v : "",
-                })
-              }
-            >
-              <SelectTrigger className="w-36">
-                <SelectValue placeholder="Metode" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectLabel>Metode Bayar</SelectLabel>
-                  <SelectItem value="all">Semua metode</SelectItem>
-                  <SelectItem value="cash">Cash</SelectItem>
-                  <SelectItem value="qris">QRIS</SelectItem>
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-
-            <Select
-              value={filters.status || "all"}
-              onValueChange={(v) =>
-                onFiltersChange({
-                  status: v === "paid" || v === "voided" ? v : "",
-                })
-              }
-            >
-              <SelectTrigger className="w-36">
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectLabel>Status</SelectLabel>
-                  <SelectItem value="all">Semua status</SelectItem>
-                  <SelectItem value="paid">Berhasil</SelectItem>
-                  <SelectItem value="voided">Dibatalkan</SelectItem>
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-
-            {isOwner && (
-              <Button
-                type="button"
-                size="sm"
-                variant={filters.onlyNeedsReview ? "default" : "outline"}
-                onClick={() =>
+            <div className="min-w-0 space-y-1">
+              <span className="block text-xs text-muted-foreground">
+                Metode bayar
+              </span>
+              <Select
+                value={filters.paymentMethod || "all"}
+                onValueChange={(v) =>
                   onFiltersChange({
-                    onlyNeedsReview: !filters.onlyNeedsReview,
+                    paymentMethod:
+                      v === "cash" || v === "qris" ? v : "",
                   })
                 }
               >
-                Perlu ditinjau
-              </Button>
-            )}
+                <SelectTrigger className="h-10 w-full min-w-0 data-[size=default]:h-10">
+                  <SelectValue className="truncate">
+                    {selectedMethodLabel}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectLabel>Metode Bayar</SelectLabel>
+                    <SelectItem value="all">Semua metode</SelectItem>
+                    <SelectItem value="cash">Cash</SelectItem>
+                    <SelectItem value="qris">QRIS</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="min-w-0 space-y-1">
+              <span className="block text-xs text-muted-foreground">
+                Status
+              </span>
+              <Select
+                value={filters.status || "all"}
+                onValueChange={(v) =>
+                  onFiltersChange({
+                    status: v === "paid" || v === "voided" ? v : "",
+                  })
+                }
+              >
+                <SelectTrigger className="h-10 w-full min-w-0 data-[size=default]:h-10">
+                  <SelectValue className="truncate">
+                    {selectedStatusLabel}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectLabel>Status</SelectLabel>
+                    <SelectItem value="all">Semua status</SelectItem>
+                    <SelectItem value="paid">Berhasil</SelectItem>
+                    <SelectItem value="voided">Dibatalkan</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
+
+          {(isOwner || hasNonDefaultFilters) && (
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+              {isOwner ? (
+                <Button
+                  type="button"
+                  variant={filters.onlyNeedsReview ? "default" : "outline"}
+                  onClick={() =>
+                    onFiltersChange({
+                      onlyNeedsReview: !filters.onlyNeedsReview,
+                    })
+                  }
+                  className="h-10 w-full justify-center gap-2 sm:w-auto"
+                >
+                  <AlertTriangle className="size-4 shrink-0" />
+                  <span>
+                    Perlu ditinjau
+                    {needsReviewCount > 0 ? ` (${needsReviewCount})` : ""}
+                  </span>
+                </Button>
+              ) : (
+                <span />
+              )}
+
+              {hasNonDefaultFilters && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() =>
+                    onFiltersChange({
+                      ...defaultToday,
+                      search: "",
+                      cashierId: "",
+                      paymentMethod: "",
+                      status: "",
+                      onlyNeedsReview: false,
+                    })
+                  }
+                  className="h-10 px-2 text-xs text-muted-foreground"
+                >
+                  Reset filter
+                </Button>
+              )}
+            </div>
+          )}
         </div>
 
         <Tabs
-          value={
-            isOwner
-              ? filters.tab
-              : filters.tab === "shift"
-                ? "shift"
-                : "transaksi"
-          }
-          onValueChange={(v) =>
-            onFiltersChange({ tab: v as ReportTab })
-          }
+          value={activeTabValue}
+          onValueChange={(v) => handleTabChange(v as ReportTab)}
+          className="min-w-0 max-w-full"
         >
-          {isOwner ? (
-            <TabsList>
-              <TabsTrigger value="ringkasan">Ringkasan</TabsTrigger>
-              <TabsTrigger value="transaksi">Transaksi</TabsTrigger>
-              <TabsTrigger value="produk">Produk & Kategori</TabsTrigger>
-              <TabsTrigger value="shift">Riwayat Shift</TabsTrigger>
-            </TabsList>
-          ) : (
-            <TabsList>
-              <TabsTrigger value="transaksi">Transaksi</TabsTrigger>
-              <TabsTrigger value="shift">Riwayat Shift</TabsTrigger>
-            </TabsList>
-          )}
+          <div className="relative min-w-0 max-w-full">
+            <div
+              ref={tabsRef}
+              onScroll={onTabsScroll}
+              className="w-full min-w-0 overflow-x-auto no-scrollbar snap-x snap-proximity overscroll-x-contain rounded-lg bg-muted p-1"
+            >
+              {isOwner ? (
+                <TabsList className="inline-flex h-auto w-max min-w-full justify-start gap-1 bg-transparent p-0">
+                  <TabsTrigger
+                    value="ringkasan"
+                    data-value="ringkasan"
+                    className="h-9 shrink-0 snap-start whitespace-nowrap px-3"
+                  >
+                    Ringkasan
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="transaksi"
+                    data-value="transaksi"
+                    className="h-9 shrink-0 snap-start whitespace-nowrap px-3"
+                  >
+                    Transaksi
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="produk"
+                    data-value="produk"
+                    className="h-9 shrink-0 snap-start whitespace-nowrap px-3"
+                  >
+                    Produk & Kategori
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="shift"
+                    data-value="shift"
+                    className="h-9 shrink-0 snap-start whitespace-nowrap px-3"
+                  >
+                    Riwayat Shift
+                  </TabsTrigger>
+                </TabsList>
+              ) : (
+                <TabsList className="inline-flex h-auto w-max min-w-full justify-start gap-1 bg-transparent p-0">
+                  <TabsTrigger
+                    value="transaksi"
+                    data-value="transaksi"
+                    className="h-9 shrink-0 snap-start whitespace-nowrap px-3"
+                  >
+                    Transaksi
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="shift"
+                    data-value="shift"
+                    className="h-9 shrink-0 snap-start whitespace-nowrap px-3"
+                  >
+                    Riwayat Shift
+                  </TabsTrigger>
+                </TabsList>
+              )}
+            </div>
+            <div
+              aria-hidden="true"
+              className={cn(
+                "pointer-events-none absolute inset-y-0 left-0 w-6 rounded-l-lg bg-gradient-to-r from-muted to-transparent transition-opacity",
+                tabsCanLeft ? "opacity-100" : "opacity-0",
+              )}
+            />
+            <div
+              aria-hidden="true"
+              className={cn(
+                "pointer-events-none absolute inset-y-0 right-0 w-6 rounded-r-lg bg-gradient-to-l from-muted to-transparent transition-opacity",
+                tabsCanRight ? "opacity-100" : "opacity-0",
+              )}
+            />
+          </div>
 
           {isOwner && (
             <TabsContent value="ringkasan" className="space-y-4 pt-2">
@@ -446,68 +712,78 @@ export function ReportsView({
                 </div>
               ) : (
                 <>
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                    <Card>
-                      <CardHeader className="pb-1">
-                        <CardTitle className="text-xs font-medium text-muted-foreground">
+                  <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+                    <Card className="col-span-2 min-w-0 overflow-hidden lg:col-span-1">
+                      <CardHeader className="p-3 pb-1 sm:p-4 sm:pb-1">
+                        <CardTitle className="truncate text-xs font-medium text-muted-foreground">
                           Omzet Bersih
                         </CardTitle>
                       </CardHeader>
-                      <CardContent className="text-xl font-bold tabular-nums">
-                        {formatRupiah(Number(summary?.netRevenue ?? 0))}
+                      <CardContent className="p-3 pt-0 font-bold tabular-nums text-[clamp(1.125rem,5vw,1.5rem)] sm:p-4 sm:pt-0">
+                        <span className="block truncate">
+                          {formatRupiah(Number(summary?.netRevenue ?? 0))}
+                        </span>
                       </CardContent>
                     </Card>
-                    <Card>
-                      <CardHeader className="pb-1">
-                        <CardTitle className="text-xs font-medium text-muted-foreground">
+                    <Card className="min-w-0 overflow-hidden">
+                      <CardHeader className="p-3 pb-1 sm:p-4 sm:pb-1">
+                        <CardTitle className="truncate text-xs font-medium text-muted-foreground">
                           Transaksi Berhasil
                         </CardTitle>
                       </CardHeader>
-                      <CardContent className="text-xl font-bold tabular-nums">
-                        {String(summary?.paidCount ?? 0)}
+                      <CardContent className="p-3 pt-0 font-bold tabular-nums text-[clamp(1.125rem,5vw,1.5rem)] sm:p-4 sm:pt-0">
+                        <span className="block truncate">
+                          {String(summary?.paidCount ?? 0)}
+                        </span>
                       </CardContent>
                     </Card>
-                    <Card>
-                      <CardHeader className="pb-1">
-                        <CardTitle className="text-xs font-medium text-muted-foreground">
+                    <Card className="min-w-0 overflow-hidden">
+                      <CardHeader className="p-3 pb-1 sm:p-4 sm:pb-1">
+                        <CardTitle className="truncate text-xs font-medium text-muted-foreground">
                           Rata-rata
                         </CardTitle>
                       </CardHeader>
-                      <CardContent className="text-xl font-bold tabular-nums">
-                        {formatRupiah(Number(summary?.averageOrderValue ?? 0))}
+                      <CardContent className="p-3 pt-0 font-bold tabular-nums text-[clamp(1.125rem,5vw,1.5rem)] sm:p-4 sm:pt-0">
+                        <span className="block truncate">
+                          {formatRupiah(Number(summary?.averageOrderValue ?? 0))}
+                        </span>
                       </CardContent>
                     </Card>
-                    <Card>
-                      <CardHeader className="pb-1">
-                        <CardTitle className="text-xs font-medium text-muted-foreground">
+                    <Card className="min-w-0 overflow-hidden">
+                      <CardHeader className="p-3 pb-1 sm:p-4 sm:pb-1">
+                        <CardTitle className="truncate text-xs font-medium text-muted-foreground">
                           Total Diskon
                         </CardTitle>
                       </CardHeader>
-                      <CardContent className="text-xl font-bold tabular-nums text-emerald-600">
-                        {formatRupiah(Number(summary?.totalDiscount ?? 0))}
+                      <CardContent className="p-3 pt-0 font-bold tabular-nums text-[clamp(1.125rem,5vw,1.5rem)] text-emerald-600 sm:p-4 sm:pt-0">
+                        <span className="block truncate">
+                          {formatRupiah(Number(summary?.totalDiscount ?? 0))}
+                        </span>
                       </CardContent>
                     </Card>
-                    <Card>
-                      <CardHeader className="pb-1">
-                        <CardTitle className="text-xs font-medium text-muted-foreground">
+                    <Card className="min-w-0 overflow-hidden">
+                      <CardHeader className="p-3 pb-1 sm:p-4 sm:pb-1">
+                        <CardTitle className="truncate text-xs font-medium text-muted-foreground">
                           Dibatalkan
                         </CardTitle>
                       </CardHeader>
-                      <CardContent className="space-y-0.5">
-                        <p className="text-xl font-bold tabular-nums text-destructive">
+                      <CardContent className="space-y-0.5 p-3 pt-0 sm:p-4 sm:pt-0">
+                        <p className="truncate font-bold tabular-nums text-[clamp(1.125rem,5vw,1.5rem)] text-destructive">
                           {String(summary?.voidedCount ?? 0)}
                         </p>
-                        <p className="text-xs text-muted-foreground tabular-nums">
+                        <p className="truncate text-xs text-muted-foreground tabular-nums">
                           {formatRupiah(Number(summary?.voidedAmount ?? 0))}
                         </p>
                       </CardContent>
                     </Card>
                   </div>
 
-                  <Card>
-                    <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
-                      <CardTitle className="text-sm">Tren Penjualan</CardTitle>
-                      <div className="flex gap-1">
+                  <Card className="min-w-0 max-w-full overflow-hidden">
+                    <CardHeader className="flex flex-wrap items-center justify-between gap-2 p-3 pb-2 sm:p-6 sm:pb-2">
+                      <CardTitle className="min-w-0 truncate text-sm">
+                        Tren Penjualan
+                      </CardTitle>
+                      <div className="flex shrink-0 gap-1">
                         <Button
                           type="button"
                           size="xs"
@@ -530,141 +806,158 @@ export function ReportsView({
                         </Button>
                       </div>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="min-w-0 p-3 pt-0 sm:p-6 sm:pt-0">
                       {trendData.length === 0 ? (
                         <p className="py-10 text-center text-sm text-muted-foreground">
-                          Belum ada transaksi pada rentang ini.
+                          Tidak ada data untuk periode ini.
                         </p>
                       ) : (
-                        <ChartContainer
-                          config={{
-                            omzet: {
-                              label: "Omzet",
-                              color: "var(--color-primary)",
-                            },
-                          }}
-                          className="h-64 w-full"
-                        >
-                          <BarChart data={trendData}>
-                            <CartesianGrid vertical={false} />
-                            <XAxis
-                              dataKey="label"
-                              tickLine={false}
-                              axisLine={false}
-                              fontSize={11}
-                            />
-                            <YAxis
-                              tickLine={false}
-                              axisLine={false}
-                              fontSize={11}
-                              tickFormatter={(v) =>
-                                `Rp${Math.round(Number(v) / 1000)}rb`
-                              }
-                            />
-                            <ChartTooltip content={<ChartTooltipContent />} />
-                            <Bar
-                              dataKey="omzet"
-                              fill="var(--color-omzet)"
-                              radius={[4, 4, 0, 0]}
-                            />
-                          </BarChart>
-                        </ChartContainer>
+                        <div className="h-56 w-full min-w-0 overflow-hidden sm:h-72">
+                          <ChartContainer
+                            config={{
+                              omzet: {
+                                label: "Omzet",
+                                color: "var(--color-primary)",
+                              },
+                            }}
+                            className="h-full w-full min-w-0"
+                          >
+                            <BarChart
+                              data={trendData}
+                              margin={{ top: 8, right: 4, left: 0, bottom: 0 }}
+                            >
+                              <CartesianGrid vertical={false} />
+                              <XAxis
+                                dataKey="label"
+                                tickLine={false}
+                                axisLine={false}
+                                interval="preserveStartEnd"
+                                fontSize={10}
+                              />
+                              <YAxis
+                                tickLine={false}
+                                axisLine={false}
+                                width={52}
+                                fontSize={10}
+                                tickFormatter={(v) =>
+                                  `Rp${Math.round(Number(v) / 1000)}rb`
+                                }
+                              />
+                              <ChartTooltip content={<ChartTooltipContent />} />
+                              <Bar
+                                dataKey="omzet"
+                                fill="var(--color-omzet)"
+                                radius={[4, 4, 0, 0]}
+                              />
+                            </BarChart>
+                          </ChartContainer>
+                        </div>
                       )}
                     </CardContent>
                   </Card>
 
-                  <div className="grid gap-4 lg:grid-cols-2">
-                    <Card>
-                      <CardHeader className="pb-2">
-                        <CardTitle className="text-sm">
+                  <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
+                    <Card className="min-w-0 max-w-full overflow-hidden">
+                      <CardHeader className="p-3 pb-2 sm:p-6 sm:pb-2">
+                        <CardTitle className="truncate text-sm">
                           Rekonsiliasi Metode Bayar
                         </CardTitle>
                       </CardHeader>
-                      <CardContent className="overflow-x-auto">
-                        <Table>
-                          <TableHeader>
-                            <TableRow>
-                              <TableHead>Metode</TableHead>
-                              <TableHead className="text-right">
-                                Transaksi
-                              </TableHead>
-                              <TableHead className="text-right">Omzet</TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {(report?.byPaymentMethod ?? []).length === 0 ? (
+                      <CardContent className="min-w-0 p-3 pt-0 sm:p-6 sm:pt-0">
+                        <div className="w-full min-w-0 overflow-x-auto">
+                          <Table>
+                            <TableHeader>
                               <TableRow>
-                                <TableCell
-                                  colSpan={3}
-                                  className="text-center text-xs text-muted-foreground"
-                                >
-                                  Belum ada data
-                                </TableCell>
+                                <TableHead>Metode</TableHead>
+                                <TableHead className="text-right">
+                                  Transaksi
+                                </TableHead>
+                                <TableHead className="text-right">
+                                  Omzet
+                                </TableHead>
                               </TableRow>
-                            ) : (
-                              (report?.byPaymentMethod ?? []).map((m) => (
-                                <TableRow key={m.paymentMethod}>
-                                  <TableCell className="font-medium">
-                                    {m.paymentMethod === PaymentMethod.QRIS
-                                      ? "QRIS"
-                                      : "Cash"}
-                                  </TableCell>
-                                  <TableCell className="text-right tabular-nums">
-                                    {String(m.transactionCount)}
-                                  </TableCell>
-                                  <TableCell className="text-right tabular-nums">
-                                    {formatRupiah(Number(m.netRevenue))}
+                            </TableHeader>
+                            <TableBody>
+                              {(report?.byPaymentMethod ?? []).length === 0 ? (
+                                <TableRow>
+                                  <TableCell
+                                    colSpan={3}
+                                    className="text-center text-xs text-muted-foreground"
+                                  >
+                                    Tidak ada data untuk periode ini
                                   </TableCell>
                                 </TableRow>
-                              ))
-                            )}
-                          </TableBody>
-                        </Table>
+                              ) : (
+                                (report?.byPaymentMethod ?? []).map((m) => (
+                                  <TableRow key={m.paymentMethod}>
+                                    <TableCell className="font-medium">
+                                      {m.paymentMethod === PaymentMethod.QRIS
+                                        ? "QRIS"
+                                        : "Cash"}
+                                    </TableCell>
+                                    <TableCell className="text-right tabular-nums">
+                                      {String(m.transactionCount)}
+                                    </TableCell>
+                                    <TableCell className="text-right tabular-nums">
+                                      {formatRupiah(Number(m.netRevenue))}
+                                    </TableCell>
+                                  </TableRow>
+                                ))
+                              )}
+                            </TableBody>
+                          </Table>
+                        </div>
                       </CardContent>
                     </Card>
 
-                    <Card>
-                      <CardHeader className="pb-2">
-                        <CardTitle className="text-sm">Per Kasir</CardTitle>
+                    <Card className="min-w-0 max-w-full overflow-hidden">
+                      <CardHeader className="p-3 pb-2 sm:p-6 sm:pb-2">
+                        <CardTitle className="truncate text-sm">
+                          Per Kasir
+                        </CardTitle>
                       </CardHeader>
-                      <CardContent className="overflow-x-auto">
-                        <Table>
-                          <TableHeader>
-                            <TableRow>
-                              <TableHead>Kasir</TableHead>
-                              <TableHead className="text-right">
-                                Transaksi
-                              </TableHead>
-                              <TableHead className="text-right">Omzet</TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {(report?.byCashier ?? []).length === 0 ? (
+                      <CardContent className="min-w-0 p-3 pt-0 sm:p-6 sm:pt-0">
+                        <div className="w-full min-w-0 overflow-x-auto">
+                          <Table>
+                            <TableHeader>
                               <TableRow>
-                                <TableCell
-                                  colSpan={3}
-                                  className="text-center text-xs text-muted-foreground"
-                                >
-                                  Belum ada data
-                                </TableCell>
+                                <TableHead>Kasir</TableHead>
+                                <TableHead className="text-right">
+                                  Transaksi
+                                </TableHead>
+                                <TableHead className="text-right">
+                                  Omzet
+                                </TableHead>
                               </TableRow>
-                            ) : (
-                              (report?.byCashier ?? []).map((c) => (
-                                <TableRow key={c.cashierId}>
-                                  <TableCell className="font-medium">
-                                    {c.cashierName}
-                                  </TableCell>
-                                  <TableCell className="text-right tabular-nums">
-                                    {String(c.transactionCount)}
-                                  </TableCell>
-                                  <TableCell className="text-right tabular-nums">
-                                    {formatRupiah(Number(c.netRevenue))}
+                            </TableHeader>
+                            <TableBody>
+                              {(report?.byCashier ?? []).length === 0 ? (
+                                <TableRow>
+                                  <TableCell
+                                    colSpan={3}
+                                    className="text-center text-xs text-muted-foreground"
+                                  >
+                                    Tidak ada data untuk periode ini
                                   </TableCell>
                                 </TableRow>
-                              ))
-                            )}
-                          </TableBody>
-                        </Table>
+                              ) : (
+                                (report?.byCashier ?? []).map((c) => (
+                                  <TableRow key={c.cashierId}>
+                                    <TableCell className="font-medium">
+                                      {c.cashierName}
+                                    </TableCell>
+                                    <TableCell className="text-right tabular-nums">
+                                      {String(c.transactionCount)}
+                                    </TableCell>
+                                    <TableCell className="text-right tabular-nums">
+                                      {formatRupiah(Number(c.netRevenue))}
+                                    </TableCell>
+                                  </TableRow>
+                                ))
+                              )}
+                            </TableBody>
+                          </Table>
+                        </div>
                       </CardContent>
                     </Card>
                   </div>
@@ -682,37 +975,108 @@ export function ReportsView({
                 <Skeleton className="h-10 w-full motion-reduce:animate-none" />
               </div>
             ) : listError ? (
-              <div className="flex items-center justify-between rounded-lg border bg-background p-4 text-sm">
-                <span className="text-destructive">{listError}</span>
-                <Button variant="outline" size="sm" onClick={onRetry}>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-background p-4 text-sm">
+                <span className="min-w-0 flex-1 text-destructive">
+                  {listError}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-10 shrink-0"
+                  onClick={onRetry}
+                >
                   Coba lagi
                 </Button>
               </div>
+            ) : sales.length === 0 ? (
+              <div className="rounded-lg border bg-background p-8 text-center text-sm text-muted-foreground">
+                Tidak ada data untuk periode ini.
+              </div>
             ) : (
-              <div className="overflow-x-auto rounded-lg border bg-background">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Nomor Struk</TableHead>
-                      <TableHead>Waktu (WIB)</TableHead>
-                      <TableHead>Kasir</TableHead>
-                      <TableHead>Metode</TableHead>
-                      <TableHead className="text-right">Total</TableHead>
-                      <TableHead>Status</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {sales.length === 0 ? (
+              <>
+                <div className="space-y-2 md:hidden">
+                  {sales.map((s) => {
+                    const voided = s.status === "voided";
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => onOpenDetail(s.id)}
+                        className={cn(
+                          "w-full min-w-0 rounded-lg border bg-background p-3 text-left transition-colors hover:bg-muted/40",
+                          voided && "opacity-65",
+                        )}
+                      >
+                        <div className="flex min-w-0 items-start justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-semibold text-foreground">
+                              {s.receiptNo}
+                            </p>
+                            <p className="break-words text-xs text-muted-foreground">
+                              {formatWibDateTime(s.createdAt)} · {s.cashierName}
+                            </p>
+                          </div>
+                          <span
+                            className={cn(
+                              "shrink-0 text-sm font-bold tabular-nums",
+                              voided && "line-through text-muted-foreground",
+                            )}
+                          >
+                            {formatRupiah(Number(s.total))}
+                          </span>
+                        </div>
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                          <Badge
+                            variant="outline"
+                            className="shrink-0 text-[11px]"
+                          >
+                            {s.paymentMethod === PaymentMethod.QRIS
+                              ? "QRIS"
+                              : "Cash"}
+                          </Badge>
+                          {s.paymentMethod === PaymentMethod.QRIS &&
+                            s.hasProof && (
+                              <Badge
+                                variant="secondary"
+                                className="shrink-0 bg-emerald-500/15 text-[11px] text-emerald-700 dark:text-emerald-300"
+                              >
+                                Ada bukti
+                              </Badge>
+                            )}
+                          <Badge
+                            variant={voided ? "destructive" : "default"}
+                            className="shrink-0 text-[11px]"
+                          >
+                            {voided ? "Dibatalkan" : "Berhasil"}
+                          </Badge>
+                          {s.needsReview && (
+                            <Badge
+                              variant="secondary"
+                              className="shrink-0 bg-amber-500/15 text-[11px] text-amber-800 dark:text-amber-300"
+                            >
+                              Perlu ditinjau
+                            </Badge>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="hidden overflow-x-auto rounded-lg border bg-background md:block">
+                  <Table>
+                    <TableHeader>
                       <TableRow>
-                        <TableCell
-                          colSpan={6}
-                          className="py-10 text-center text-sm text-muted-foreground"
-                        >
-                          Belum ada transaksi pada rentang ini.
-                        </TableCell>
+                        <TableHead>Nomor Struk</TableHead>
+                        <TableHead>Waktu (WIB)</TableHead>
+                        <TableHead>Kasir</TableHead>
+                        <TableHead>Metode</TableHead>
+                        <TableHead className="text-right">Total</TableHead>
+                        <TableHead>Status</TableHead>
                       </TableRow>
-                    ) : (
-                      sales.map((s) => {
+                    </TableHeader>
+                    <TableBody>
+                      {sales.map((s) => {
                         const voided = s.status === "voided";
                         return (
                           <TableRow
@@ -726,16 +1090,27 @@ export function ReportsView({
                             <TableCell className="font-medium">
                               {s.receiptNo}
                             </TableCell>
-                            <TableCell className="whitespace-nowrap text-muted-foreground">
+                            <TableCell className="text-muted-foreground">
                               {formatWibDateTime(s.createdAt)}
                             </TableCell>
                             <TableCell>{s.cashierName}</TableCell>
                             <TableCell>
-                              <Badge variant="outline">
-                                {s.paymentMethod === PaymentMethod.QRIS
-                                  ? "QRIS"
-                                  : "Cash"}
-                              </Badge>
+                              <div className="flex flex-wrap items-center gap-1">
+                                <Badge variant="outline">
+                                  {s.paymentMethod === PaymentMethod.QRIS
+                                    ? "QRIS"
+                                    : "Cash"}
+                                </Badge>
+                                {s.paymentMethod === PaymentMethod.QRIS &&
+                                  s.hasProof && (
+                                    <Badge
+                                      variant="secondary"
+                                      className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                                    >
+                                      Ada bukti
+                                    </Badge>
+                                  )}
+                              </div>
                             </TableCell>
                             <TableCell
                               className={cn(
@@ -764,21 +1139,21 @@ export function ReportsView({
                             </TableCell>
                           </TableRow>
                         );
-                      })
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              </>
             )}
 
             {hasMore && !isLoadingList && (
-              <div className="flex justify-center">
+              <div className="flex flex-wrap items-center justify-center gap-2">
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
                   disabled={isLoadingMore}
                   onClick={onLoadMore}
+                  className="h-10 w-full sm:w-auto"
                 >
                   {isLoadingMore && <Loader2 className="size-4 animate-spin" />}
                   Muat lebih banyak
@@ -792,11 +1167,13 @@ export function ReportsView({
               {isLoadingReport ? (
                 <Skeleton className="h-64 w-full motion-reduce:animate-none" />
               ) : (
-                <div className="grid gap-4 lg:grid-cols-2">
-                  <Card>
-                    <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
-                      <CardTitle className="text-sm">Top Produk</CardTitle>
-                      <div className="flex gap-1">
+                <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
+                  <Card className="min-w-0 max-w-full overflow-hidden">
+                    <CardHeader className="flex flex-wrap items-center justify-between gap-2 p-3 pb-2 sm:p-6 sm:pb-2">
+                      <CardTitle className="min-w-0 truncate text-sm">
+                        Top Produk
+                      </CardTitle>
+                      <div className="flex shrink-0 gap-1">
                         <Button
                           type="button"
                           size="xs"
@@ -817,85 +1194,125 @@ export function ReportsView({
                         </Button>
                       </div>
                     </CardHeader>
-                    <CardContent className="overflow-x-auto">
-                      <Table>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead>Produk</TableHead>
-                            <TableHead className="text-right">Qty</TableHead>
-                            <TableHead className="text-right">Omzet</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {sortedProducts.length === 0 ? (
-                            <TableRow>
-                              <TableCell
-                                colSpan={3}
-                                className="text-center text-xs text-muted-foreground"
+                    <CardContent className="min-w-0 p-3 pt-0 sm:p-6 sm:pt-0">
+                      {sortedProducts.length === 0 ? (
+                        <p className="py-6 text-center text-xs text-muted-foreground">
+                          Tidak ada data untuk periode ini
+                        </p>
+                      ) : (
+                        <>
+                          <div className="space-y-2 md:hidden">
+                            {sortedProducts.map((p) => (
+                              <div
+                                key={p.productId}
+                                className="flex min-w-0 items-center justify-between gap-2 rounded-md border p-2.5 text-sm"
                               >
-                                Belum ada data produk
-                              </TableCell>
-                            </TableRow>
-                          ) : (
-                            sortedProducts.map((p) => (
-                              <TableRow key={p.productId}>
-                                <TableCell className="font-medium">
+                                <span className="min-w-0 flex-1 truncate font-medium">
                                   {p.productName}
-                                </TableCell>
-                                <TableCell className="text-right tabular-nums">
-                                  {String(p.totalQty)}
-                                </TableCell>
-                                <TableCell className="text-right tabular-nums">
+                                </span>
+                                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                                  {String(p.totalQty)} qty
+                                </span>
+                                <span className="shrink-0 font-semibold tabular-nums">
                                   {formatRupiah(Number(p.totalRevenue))}
-                                </TableCell>
-                              </TableRow>
-                            ))
-                          )}
-                        </TableBody>
-                      </Table>
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                          <div className="hidden w-full min-w-0 overflow-x-auto md:block">
+                            <Table>
+                              <TableHeader>
+                                <TableRow>
+                                  <TableHead>Produk</TableHead>
+                                  <TableHead className="text-right">Qty</TableHead>
+                                  <TableHead className="text-right">
+                                    Omzet
+                                  </TableHead>
+                                </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                                {sortedProducts.map((p) => (
+                                  <TableRow key={p.productId}>
+                                    <TableCell className="font-medium">
+                                      {p.productName}
+                                    </TableCell>
+                                    <TableCell className="text-right tabular-nums">
+                                      {String(p.totalQty)}
+                                    </TableCell>
+                                    <TableCell className="text-right tabular-nums">
+                                      {formatRupiah(Number(p.totalRevenue))}
+                                    </TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+                        </>
+                      )}
                     </CardContent>
                   </Card>
 
-                  <Card>
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-sm">Per Kategori</CardTitle>
+                  <Card className="min-w-0 max-w-full overflow-hidden">
+                    <CardHeader className="p-3 pb-2 sm:p-6 sm:pb-2">
+                      <CardTitle className="truncate text-sm">
+                        Per Kategori
+                      </CardTitle>
                     </CardHeader>
-                    <CardContent className="overflow-x-auto">
-                      <Table>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead>Kategori</TableHead>
-                            <TableHead className="text-right">Qty</TableHead>
-                            <TableHead className="text-right">Omzet</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {(report?.byCategory ?? []).length === 0 ? (
-                            <TableRow>
-                              <TableCell
-                                colSpan={3}
-                                className="text-center text-xs text-muted-foreground"
+                    <CardContent className="min-w-0 p-3 pt-0 sm:p-6 sm:pt-0">
+                      {(report?.byCategory ?? []).length === 0 ? (
+                        <p className="py-6 text-center text-xs text-muted-foreground">
+                          Tidak ada data untuk periode ini
+                        </p>
+                      ) : (
+                        <>
+                          <div className="space-y-2 md:hidden">
+                            {(report?.byCategory ?? []).map((c) => (
+                              <div
+                                key={c.categoryName}
+                                className="flex min-w-0 items-center justify-between gap-2 rounded-md border p-2.5 text-sm"
                               >
-                                Belum ada data kategori
-                              </TableCell>
-                            </TableRow>
-                          ) : (
-                            (report?.byCategory ?? []).map((c) => (
-                              <TableRow key={c.categoryName}>
-                                <TableCell className="font-medium">
+                                <span className="min-w-0 flex-1 truncate font-medium">
                                   {c.categoryName}
-                                </TableCell>
-                                <TableCell className="text-right tabular-nums">
-                                  {String(c.totalQty)}
-                                </TableCell>
-                                <TableCell className="text-right tabular-nums">
+                                </span>
+                                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                                  {String(c.totalQty)} qty
+                                </span>
+                                <span className="shrink-0 font-semibold tabular-nums">
                                   {formatRupiah(Number(c.totalRevenue))}
-                                </TableCell>
-                              </TableRow>
-                            ))
-                          )}
-                        </TableBody>
-                      </Table>
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                          <div className="hidden w-full min-w-0 overflow-x-auto md:block">
+                            <Table>
+                              <TableHeader>
+                                <TableRow>
+                                  <TableHead>Kategori</TableHead>
+                                  <TableHead className="text-right">Qty</TableHead>
+                                  <TableHead className="text-right">
+                                    Omzet
+                                  </TableHead>
+                                </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                                {(report?.byCategory ?? []).map((c) => (
+                                  <TableRow key={c.categoryName}>
+                                    <TableCell className="font-medium">
+                                      {c.categoryName}
+                                    </TableCell>
+                                    <TableCell className="text-right tabular-nums">
+                                      {String(c.totalQty)}
+                                    </TableCell>
+                                    <TableCell className="text-right tabular-nums">
+                                      {formatRupiah(Number(c.totalRevenue))}
+                                    </TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+                        </>
+                      )}
                     </CardContent>
                   </Card>
                 </div>
@@ -920,6 +1337,7 @@ export function ReportsView({
       <SaleDetailSheet
         open={detailOpen}
         isOwner={isOwner}
+        qrisProofEnabled={qrisProofEnabled}
         receipt={detailReceipt}
         loading={detailLoading}
         error={detailError}
@@ -927,7 +1345,21 @@ export function ReportsView({
         onReprint={onReprintReceipt}
         onRequestVoid={onOpenVoid}
         onMarkReviewed={onMarkReviewed}
+        onViewProof={onFetchProofUrl ? (id) => setProofModalId(id) : undefined}
+        onUploadProof={onUploadProof}
+        onDeleteProof={onDeleteProof}
       />
+
+      {onFetchProofUrl && (
+        <PaymentProofModal
+          open={proofModalId !== null}
+          proofId={proofModalId}
+          onOpenChange={(open) => {
+            if (!open) setProofModalId(null);
+          }}
+          onFetchUrl={onFetchProofUrl}
+        />
+      )}
 
       <VoidSaleDialog
         open={voidOpen}

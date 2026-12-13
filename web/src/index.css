@@ -76,6 +76,20 @@
   --radius-lg: var(--radius-lg);
   --radius-xl: var(--radius-xl);
   --radius-2xl: calc(var(--radius-xl) + 4px);
+
+  --animate-badge-pop: badge-pop 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes badge-pop {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.4);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 @layer base {
@@ -84,10 +98,12 @@
   }
   html {
     @apply font-sans antialiased;
+    max-width: 100%;
     text-rendering: optimizeLegibility;
   }
   body {
     @apply bg-background text-foreground;
+    max-width: 100%;
     margin: 0;
     transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
   }
@@ -95,5 +111,14 @@
     body {
       transition: none;
     }
+  }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+  &::-webkit-scrollbar {
+    display: none;
   }
 }

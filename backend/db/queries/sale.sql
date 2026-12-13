@@ -92,10 +92,13 @@ SELECT
     p.cash_received,
     p.change_amount,
     COALESCE(s.cashier_id, '00000000-0000-0000-0000-000000000000'::uuid) AS cashier_id,
-    COALESCE(NULLIF(btrim(e.name), ''), e.email, 'Kasir') AS cashier_name
+    COALESCE(NULLIF(btrim(e.name), ''), e.email, 'Kasir') AS cashier_name,
+    (pp.id IS NOT NULL)::boolean AS has_proof,
+    COALESCE(pp.id::text, '')::text AS proof_id
 FROM sales s
 JOIN payments p ON p.sale_id = s.id
 LEFT JOIN employees e ON e.id = s.cashier_id
+LEFT JOIN payment_proofs pp ON pp.transaction_id = s.id AND pp.deleted_at IS NULL
 WHERE s.status = 'paid'
   AND s.created_at > sqlc.arg(since_time)::timestamptz
 ORDER BY s.created_at DESC
@@ -132,11 +135,14 @@ SELECT
     p.change_amount,
     COALESCE(s.cashier_id, '00000000-0000-0000-0000-000000000000'::uuid) AS cashier_id,
     COALESCE(NULLIF(btrim(e.name), ''), e.email, 'Kasir') AS cashier_name,
-    COALESCE(NULLIF(btrim(ve.name), ''), ve.email, '') AS voided_by_name
+    COALESCE(NULLIF(btrim(ve.name), ''), ve.email, '') AS voided_by_name,
+    (pp.id IS NOT NULL)::boolean AS has_proof,
+    COALESCE(pp.id::text, '')::text AS proof_id
 FROM sales s
 JOIN payments p ON p.sale_id = s.id
 LEFT JOIN employees e ON e.id = s.cashier_id
 LEFT JOIN employees ve ON ve.id = s.voided_by
+LEFT JOIN payment_proofs pp ON pp.transaction_id = s.id AND pp.deleted_at IS NULL
 WHERE s.id = $1;
 
 -- name: GetStoreReceiptSettings :one

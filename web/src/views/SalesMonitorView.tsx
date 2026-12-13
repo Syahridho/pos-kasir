@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 
 import { HourlySalesChart } from "@/components/organisms/HourlySalesChart";
 import { LiveSalesFeed } from "@/components/organisms/LiveSalesFeed";
+import { PaymentProofModal } from "@/components/organisms/PaymentProofModal";
 import { SalesSummaryCards } from "@/components/organisms/SalesSummaryCards";
 import { PosLayout } from "@/components/templates/PosLayout";
 import { Badge } from "@/components/ui/badge";
@@ -30,6 +32,9 @@ type SalesMonitorViewProps = {
   soundEnabled: boolean;
   onToggleSound: () => void;
   onRetryLoad: () => void;
+  onFetchProofUrl?: (
+    proofId: string,
+  ) => Promise<{ url: string; expiresAt: string }>;
 };
 
 const connectionBadge: Record<
@@ -60,26 +65,29 @@ export function SalesMonitorView({
   soundEnabled,
   onToggleSound,
   onRetryLoad,
+  onFetchProofUrl,
 }: SalesMonitorViewProps) {
+  const [proofModalId, setProofModalId] = useState<string | null>(null);
   const conn = connectionBadge[connection];
 
   return (
     <PosLayout>
-      <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-lg font-semibold text-foreground">
+      <div className="w-full min-w-0 max-w-full space-y-6 overflow-x-clip">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-lg font-semibold text-foreground">
               Pantau Penjualan
             </h1>
             <p className="text-sm text-muted-foreground">
               Ringkasan hari ini dan transaksi masuk secara langsung (WIB).
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
             <Badge className={conn.className}>{conn.label}</Badge>
             <Button
               variant="outline"
               size="sm"
+              className="min-h-10"
               onClick={onToggleSound}
               title={soundEnabled ? "Matikan suara notifikasi" : "Nyalakan suara notifikasi"}
             >
@@ -122,19 +130,20 @@ export function SalesMonitorView({
               openShiftCount={summary?.openShiftCount ?? 0}
             />
 
-            <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
-              <div className="space-y-6">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+              <div className="min-w-0 space-y-6">
                 <HourlySalesChart data={summary?.hourly ?? []} />
 
-                <div className="grid gap-6 md:grid-cols-2">
-                  <Card>
+                <div className="grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-2">
+                  <Card className="min-w-0 max-w-full overflow-hidden">
                     <CardHeader className="pb-2">
-                      <CardTitle className="text-base">
+                      <CardTitle className="truncate text-base">
                         Produk Terlaris (Top 5)
                       </CardTitle>
                     </CardHeader>
-                    <CardContent className="p-0">
-                      <Table>
+                    <CardContent className="min-w-0 p-0">
+                      <div className="w-full min-w-0 overflow-x-auto">
+                        <Table>
                         <TableHeader>
                           <TableRow>
                             <TableHead>Produk</TableHead>
@@ -168,18 +177,20 @@ export function SalesMonitorView({
                             ))
                           )}
                         </TableBody>
-                      </Table>
+                        </Table>
+                      </div>
                     </CardContent>
                   </Card>
 
-                  <Card>
+                  <Card className="min-w-0 max-w-full overflow-hidden">
                     <CardHeader className="pb-2">
-                      <CardTitle className="text-base">
+                      <CardTitle className="truncate text-base">
                         Penjualan Per Karyawan
                       </CardTitle>
                     </CardHeader>
-                    <CardContent className="p-0">
-                      <Table>
+                    <CardContent className="min-w-0 p-0">
+                      <div className="w-full min-w-0 overflow-x-auto">
+                        <Table>
                         <TableHeader>
                           <TableRow>
                             <TableHead>Karyawan</TableHead>
@@ -213,17 +224,34 @@ export function SalesMonitorView({
                             ))
                           )}
                         </TableBody>
-                      </Table>
+                        </Table>
+                      </div>
                     </CardContent>
                   </Card>
                 </div>
               </div>
 
-              <LiveSalesFeed sales={feed} latestSaleId={latestSaleId} />
+              <LiveSalesFeed
+                sales={feed}
+                latestSaleId={latestSaleId}
+                onViewProof={
+                  onFetchProofUrl ? (id) => setProofModalId(id) : undefined
+                }
+              />
             </div>
           </>
         )}
       </div>
+      {onFetchProofUrl && (
+        <PaymentProofModal
+          open={proofModalId !== null}
+          proofId={proofModalId}
+          onOpenChange={(open) => {
+            if (!open) setProofModalId(null);
+          }}
+          onFetchUrl={onFetchProofUrl}
+        />
+      )}
     </PosLayout>
   );
 }

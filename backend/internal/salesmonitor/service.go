@@ -252,6 +252,8 @@ func (s *Service) ListRecentSales(
 			DiscountAmount: r.DiscountAmount,
 			DiscountName:   r.DiscountName,
 			CouponCode:     r.CouponCode,
+			HasProof:       r.HasProof,
+			ProofId:        r.ProofID,
 		})
 	}
 

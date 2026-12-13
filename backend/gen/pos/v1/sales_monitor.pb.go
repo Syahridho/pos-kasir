@@ -113,8 +113,10 @@ type SaleEvent struct {
 	DiscountAmount int64                  `protobuf:"varint,12,opt,name=discount_amount,json=discountAmount,proto3" json:"discount_amount,omitempty"`
 	DiscountName   string                 `protobuf:"bytes,13,opt,name=discount_name,json=discountName,proto3" json:"discount_name,omitempty"`
 	CouponCode     string                 `protobuf:"bytes,14,opt,name=coupon_code,json=couponCode,proto3" json:"coupon_code,omitempty"`
-	EventType      string                 `protobuf:"bytes,15,opt,name=event_type,json=eventType,proto3" json:"event_type,omitempty"` // "sale" (default) | "void"
+	EventType      string                 `protobuf:"bytes,15,opt,name=event_type,json=eventType,proto3" json:"event_type,omitempty"` // "sale" (default) | "void" | "proof_updated"
 	Source         string                 `protobuf:"bytes,16,opt,name=source,proto3" json:"source,omitempty"`                        // "online" | "offline"
+	HasProof       bool                   `protobuf:"varint,17,opt,name=has_proof,json=hasProof,proto3" json:"has_proof,omitempty"`
+	ProofId        string                 `protobuf:"bytes,18,opt,name=proof_id,json=proofId,proto3" json:"proof_id,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -257,6 +259,20 @@ func (x *SaleEvent) GetEventType() string {
 func (x *SaleEvent) GetSource() string {
 	if x != nil {
 		return x.Source
+	}
+	return ""
+}
+
+func (x *SaleEvent) GetHasProof() bool {
+	if x != nil {
+		return x.HasProof
+	}
+	return false
+}
+
+func (x *SaleEvent) GetProofId() string {
+	if x != nil {
+		return x.ProofId
 	}
 	return ""
 }
@@ -878,7 +894,7 @@ const file_pos_v1_sales_monitor_proto_rawDesc = "" +
 	"\fproduct_name\x18\x02 \x01(\tR\vproductName\x12\x14\n" +
 	"\x05price\x18\x03 \x01(\x03R\x05price\x12\x10\n" +
 	"\x03qty\x18\x04 \x01(\x03R\x03qty\x12\x1a\n" +
-	"\bsubtotal\x18\x05 \x01(\x03R\bsubtotal\"\x9b\x04\n" +
+	"\bsubtotal\x18\x05 \x01(\x03R\bsubtotal\"\xd3\x04\n" +
 	"\tSaleEvent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -901,7 +917,9 @@ const file_pos_v1_sales_monitor_proto_rawDesc = "" +
 	"couponCode\x12\x1d\n" +
 	"\n" +
 	"event_type\x18\x0f \x01(\tR\teventType\x12\x16\n" +
-	"\x06source\x18\x10 \x01(\tR\x06source\"\x97\x01\n" +
+	"\x06source\x18\x10 \x01(\tR\x06source\x12\x1b\n" +
+	"\thas_proof\x18\x11 \x01(\bR\bhasProof\x12\x19\n" +
+	"\bproof_id\x18\x12 \x01(\tR\aproofId\"\x97\x01\n" +
 	"\x11TopProductSummary\x12\x1d\n" +
 	"\n" +
 	"product_id\x18\x01 \x01(\tR\tproductId\x12!\n" +

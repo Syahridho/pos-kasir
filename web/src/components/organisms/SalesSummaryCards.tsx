@@ -21,8 +21,8 @@ export function SalesSummaryCards({
   openShiftCount = 0,
 }: SalesSummaryCardsProps) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <Card>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <Card className="min-w-0 max-w-full overflow-hidden">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm font-medium text-muted-foreground">
             Total Omzet Hari Ini
@@ -35,7 +35,7 @@ export function SalesSummaryCards({
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="min-w-0 max-w-full overflow-hidden">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm font-medium text-muted-foreground">
             Jumlah Transaksi
@@ -48,7 +48,7 @@ export function SalesSummaryCards({
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="min-w-0 max-w-full overflow-hidden">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm font-medium text-muted-foreground">
             Rata-rata Transaksi
@@ -61,7 +61,7 @@ export function SalesSummaryCards({
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="min-w-0 max-w-full overflow-hidden">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm font-medium text-muted-foreground">
             Total Diskon Hari Ini
@@ -74,7 +74,7 @@ export function SalesSummaryCards({
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="min-w-0 max-w-full overflow-hidden">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm font-medium text-muted-foreground">
             Modal Awal Laci ({openShiftCount} shift aktif)
@@ -87,7 +87,7 @@ export function SalesSummaryCards({
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="min-w-0 max-w-full overflow-hidden">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm font-medium text-muted-foreground">
             Uang di Laci (Estimasi)

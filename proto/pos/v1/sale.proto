@@ -78,6 +78,8 @@ message Receipt {
   bool needs_review = 23;
   string review_reason = 24;
   string client_receipt_no = 25;
+  bool has_proof = 26;
+  string proof_id = 27;
 }
 
 message GetReceiptRequest {
@@ -103,9 +105,30 @@ message UpdateStoreReceiptSettingsResponse {
 }
 
 message QrisSettings {
+  reserved 4, 5;
+  reserved "qris_proof_default", "qris_proof_required";
   bool configured = 1;
   string merchant_name = 2;
   string nmid = 3;
+  bool qris_proof_enabled = 6;
+}
+
+message GetQrisProofPolicyRequest {}
+message GetQrisProofPolicyResponse {
+  reserved 1, 2;
+  reserved "qris_proof_default", "qris_proof_required";
+  bool qris_proof_enabled = 3;
+}
+
+message UpdateQrisProofPolicyRequest {
+  reserved 1, 2;
+  reserved "qris_proof_default", "qris_proof_required";
+  bool qris_proof_enabled = 3;
+}
+message UpdateQrisProofPolicyResponse {
+  reserved 1, 2;
+  reserved "qris_proof_default", "qris_proof_required";
+  bool qris_proof_enabled = 3;
 }
 
 message GetQrisSettingsRequest {}
@@ -142,6 +165,7 @@ message CreateQrisPaymentResponse {
 
 message ConfirmQrisPaymentRequest {
   string transaction_id = 1;
+  string proof_id = 2;
 }
 
 message GetStockFeatureSettingRequest {}
@@ -267,4 +291,6 @@ service SaleService {
   rpc UpdateVoidSettings(UpdateVoidSettingsRequest) returns (UpdateVoidSettingsResponse);
   rpc SyncOfflineSales(SyncOfflineSalesRequest) returns (SyncOfflineSalesResponse);
   rpc MarkSaleReviewed(MarkSaleReviewedRequest) returns (MarkSaleReviewedResponse);
+  rpc GetQrisProofPolicy(GetQrisProofPolicyRequest) returns (GetQrisProofPolicyResponse);
+  rpc UpdateQrisProofPolicy(UpdateQrisProofPolicyRequest) returns (UpdateQrisProofPolicyResponse);
 }

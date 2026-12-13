@@ -33,7 +33,10 @@ export function QrisFullscreen({
 }: QrisFullscreenProps) {
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
 
   // Fokus ke tombol tutup, tangani Esc + focus trap, dan kembalikan fokus saat tutup.
   useEffect(() => {
@@ -142,14 +145,13 @@ export function QrisFullscreen({
         <div
           className="flex aspect-square items-center justify-center rounded-xl border border-neutral-200 bg-white p-4"
           style={{
-            width: "min(60vw, 55vh, 420px)",
+            width: "min(80vw, 65dvh, 480px)",
           }}
         >
           <QRCodeSVG
             value={payload}
-            size={420}
-            className="aspect-square h-full w-full object-contain"
-            style={{ imageRendering: "pixelated" }}
+            size={512}
+            className="aspect-square h-full w-full object-contain [image-rendering:pixelated]"
           />
         </div>
 

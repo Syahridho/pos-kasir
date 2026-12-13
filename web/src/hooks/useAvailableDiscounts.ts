@@ -1,10 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { discountClient } from "@/api";
 import type { AvailableDiscount } from "@/gen/pos/v1/discount_pb";
 import type { AppliedDiscount } from "@/hooks/useCartPreview";
 import type { CartItem } from "@/lib/cart";
 import { errorText } from "@/lib/pos";
+
+function buildCartKey(cart: CartItem[]): string {
+  if (cart.length === 0) return "";
+  return cart
+    .map((it) => `${it.product.id}:${it.qty}`)
+    .sort()
+    .join("|");
+}
 
 export function useAvailableDiscounts(cart: CartItem[]) {
   const [availableDiscounts, setAvailableDiscounts] = useState<
@@ -13,36 +21,51 @@ export function useAvailableDiscounts(cart: CartItem[]) {
   const [autoDiscount, setAutoDiscount] = useState<AppliedDiscount | null>(
     null,
   );
-  const [isLoading, setIsLoading] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
 
+  const cartKey = useMemo(() => buildCartKey(cart), [cart]);
+  const itemsRef = useRef(cart);
+  useEffect(() => {
+    itemsRef.current = cart;
+  });
+
   const abortRef = useRef<AbortController | null>(null);
+  const requestIdRef = useRef(0);
 
   const retry = useCallback(() => {
     setTick((t) => t + 1);
   }, []);
 
   useEffect(() => {
-    if (cart.length === 0) {
+    if (!cartKey) {
       abortRef.current?.abort();
-      setAvailableDiscounts([]);
-      setAutoDiscount(null);
-      setIsLoading(false);
-      setError(null);
+      requestIdRef.current += 1;
+      queueMicrotask(() => {
+        setAvailableDiscounts([]);
+        setAutoDiscount(null);
+        setHasLoaded(false);
+        setIsRefreshing(false);
+        setError(null);
+      });
       return;
     }
 
-    setIsLoading(true);
+    queueMicrotask(() => setIsRefreshing(true));
+    const reqId = ++requestIdRef.current;
+
     const timer = setTimeout(() => {
       abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
 
+      const snapshot = itemsRef.current;
       discountClient
         .listAvailableDiscounts(
           {
-            items: cart.map((it) => ({
+            items: snapshot.map((it) => ({
               productId: it.product.id,
               qty: BigInt(it.qty),
             })),
@@ -50,7 +73,7 @@ export function useAvailableDiscounts(cart: CartItem[]) {
           { signal: controller.signal },
         )
         .then((res) => {
-          if (controller.signal.aborted) return;
+          if (controller.signal.aborted || reqId !== requestIdRef.current) return;
           setAvailableDiscounts(res.discounts);
           setAutoDiscount(
             res.autoDiscount
@@ -62,29 +85,32 @@ export function useAvailableDiscounts(cart: CartItem[]) {
                 }
               : null,
           );
+          setHasLoaded(true);
           setError(null);
         })
         .catch((e) => {
-          if (controller.signal.aborted) return;
+          if (controller.signal.aborted || reqId !== requestIdRef.current) return;
           setError(errorText(e));
         })
         .finally(() => {
-          if (!controller.signal.aborted) {
-            setIsLoading(false);
+          if (!controller.signal.aborted && reqId === requestIdRef.current) {
+            setIsRefreshing(false);
           }
         });
-    }, 200);
+    }, 280);
 
     return () => {
       clearTimeout(timer);
       abortRef.current?.abort();
     };
-  }, [cart, tick]);
+  }, [cartKey, tick]);
 
   return {
     availableDiscounts,
     autoDiscount,
-    isLoading,
+    isLoading: isRefreshing && !hasLoaded,
+    isRefreshing,
+    hasLoaded,
     error,
     retry,
   };

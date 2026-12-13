@@ -26,6 +26,8 @@ message SaleSummaryRow {
   bool needs_review = 14;
   string review_reason = 15;
   string client_receipt_no = 16;
+  bool has_proof = 17;
+  string proof_id = 18;
 }
 
 message ListSalesRequest {

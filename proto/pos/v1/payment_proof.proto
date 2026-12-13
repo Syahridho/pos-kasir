@@ -1,0 +1,37 @@
+syntax = "proto3";
+
+package pos.v1;
+
+import "google/protobuf/empty.proto";
+
+message UploadPaymentProofRequest {
+  string client_ref = 1;
+  string transaction_id = 2;
+  bytes data = 3;
+  string mime_type = 4;
+}
+
+message UploadPaymentProofResponse {
+  string proof_id = 1;
+  int64 size_bytes = 2;
+  string mime_type = 3;
+}
+
+message GetPaymentProofURLRequest {
+  string proof_id = 1;
+}
+
+message GetPaymentProofURLResponse {
+  string url = 1;
+  string expires_at = 2;
+}
+
+message DeletePaymentProofRequest {
+  string proof_id = 1;
+}
+
+service PaymentProofService {
+  rpc UploadPaymentProof(UploadPaymentProofRequest) returns (UploadPaymentProofResponse);
+  rpc GetPaymentProofURL(GetPaymentProofURLRequest) returns (GetPaymentProofURLResponse);
+  rpc DeletePaymentProof(DeletePaymentProofRequest) returns (google.protobuf.Empty);
+}

@@ -50,26 +50,28 @@ export function UserMenu({
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button variant="ghost" className="h-9 gap-2 px-2">
+          <Button variant="ghost" className="h-9 gap-2 px-1.5 sm:px-2">
             {showAvatar ? (
               <img
                 src={employee.avatarUrl}
                 alt={employee.name || employee.email}
                 referrerPolicy="no-referrer"
                 onError={() => setImgError(true)}
-                className="size-7 rounded-full object-cover"
+                className="size-7 shrink-0 rounded-full object-cover"
               />
             ) : (
-              <span className="flex size-7 items-center justify-center rounded-full bg-muted text-xs font-medium text-foreground">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium text-foreground">
                 {initials(employee.name, employee.email)}
               </span>
             )}
-            <span className="max-w-36 truncate text-sm">
-              {employee.name || employee.email}
+            <span className="hidden sm:flex sm:items-center sm:gap-2">
+              <span className="max-w-36 truncate text-sm">
+                {employee.name || employee.email}
+              </span>
+              <Badge variant={employee.role === "owner" ? "default" : "secondary"}>
+                {roleLabel[employee.role]}
+              </Badge>
             </span>
-            <Badge variant={employee.role === "owner" ? "default" : "secondary"}>
-              {roleLabel[employee.role]}
-            </Badge>
           </Button>
         }
       />

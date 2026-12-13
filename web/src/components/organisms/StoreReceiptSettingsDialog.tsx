@@ -11,11 +11,13 @@ import {
 import { toast } from "sonner";
 
 import {
+  getQrisProofPolicy,
   getQrisSettings,
   getStockFeatureSetting,
   getStoreReceiptSettings,
   getVoidSettings,
   setVoidPin,
+  updateQrisProofPolicy,
   updateQrisSettings,
   updateStockFeatureSetting,
   updateStoreReceiptSettings,
@@ -46,6 +48,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -69,6 +72,7 @@ type InitialValues = {
   stockEnabled: boolean;
   voidWindowMinutes: number;
   hasPin: boolean;
+  qrisProofEnabled: boolean;
 };
 
 const defaultInitial: InitialValues = {
@@ -79,6 +83,7 @@ const defaultInitial: InitialValues = {
   stockEnabled: false,
   voidWindowMinutes: 1440,
   hasPin: false,
+  qrisProofEnabled: false,
 };
 
 function DirtyDot({ show }: { show: boolean }) {
@@ -116,6 +121,7 @@ export function StoreReceiptSettingsDialog({
     null,
   );
   const [qrisError, setQrisError] = useState<string | null>(null);
+  const [qrisProofEnabled, setQrisProofEnabled] = useState(false);
 
   const [stockEnabled, setStockEnabled] = useState(false);
   const [voidWindowMinutes, setVoidWindowMinutes] = useState("1440");
@@ -142,8 +148,9 @@ export function StoreReceiptSettingsDialog({
       getQrisSettings(),
       getStockFeatureSetting(),
       getVoidSettings(),
+      getQrisProofPolicy(),
     ])
-      .then(([s, q, stockOn, voidCfg]) => {
+      .then(([s, q, stockOn, voidCfg, proofPolicy]) => {
         const init: InitialValues = {
           storeName: s.storeName,
           address: s.address,
@@ -152,6 +159,7 @@ export function StoreReceiptSettingsDialog({
           stockEnabled: stockOn,
           voidWindowMinutes: voidCfg.employeeVoidWindowMinutes,
           hasPin: voidCfg.hasPin,
+          qrisProofEnabled: proofPolicy.qrisProofEnabled,
         };
         setInitial(init);
         setStoreName(init.storeName);
@@ -162,6 +170,7 @@ export function StoreReceiptSettingsDialog({
         setStockEnabled(init.stockEnabled);
         setVoidWindowMinutes(String(init.voidWindowMinutes));
         setHasPin(init.hasPin);
+        setQrisProofEnabled(init.qrisProofEnabled);
       })
       .catch((e) => toast.error(errorText(e)))
       .finally(() => setLoading(false));
@@ -172,7 +181,9 @@ export function StoreReceiptSettingsDialog({
     address.trim() !== initial.address.trim() ||
     phone.trim() !== initial.phone.trim();
   const dirtyStruk = footerText.trim() !== initial.footerText.trim();
-  const dirtyQris = pendingQris !== null;
+  const dirtyQris =
+    pendingQris !== null ||
+    qrisProofEnabled !== initial.qrisProofEnabled;
   const dirtyStok = stockEnabled !== initial.stockEnabled;
   const dirtyKeamanan =
     Number.parseInt(voidWindowMinutes || "0", 10) !==
@@ -250,6 +261,9 @@ export function StoreReceiptSettingsDialog({
       });
       if (pendingQris) {
         await updateQrisSettings(pendingQris.payload);
+      }
+      if (qrisProofEnabled !== initial.qrisProofEnabled) {
+        await updateQrisProofPolicy(qrisProofEnabled);
       }
       if (stockEnabled !== initial.stockEnabled) {
         const updated = await updateStockFeatureSetting(stockEnabled);
@@ -473,6 +487,31 @@ export function StoreReceiptSettingsDialog({
                               </p>
                             </div>
                           )}
+
+                          <Separator />
+
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0 space-y-0.5">
+                              <Label
+                                htmlFor="qris-proof-enabled"
+                                className="cursor-pointer text-sm font-medium"
+                              >
+                                Foto bukti transfer QRIS
+                              </Label>
+                              <p className="text-xs text-muted-foreground">
+                                Jika aktif, kasir harus memotret bukti
+                                transfer dari layar pelanggan sebelum
+                                konfirmasi pembayaran QRIS.
+                              </p>
+                            </div>
+                            <Switch
+                              id="qris-proof-enabled"
+                              checked={qrisProofEnabled}
+                              disabled={saving}
+                              onCheckedChange={setQrisProofEnabled}
+                              className="shrink-0"
+                            />
+                          </div>
                         </div>
                       </TabsContent>
 

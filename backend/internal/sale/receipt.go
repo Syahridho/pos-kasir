@@ -111,6 +111,8 @@ func (s *Service) GetReceipt(
 			NeedsReview:    row.NeedsReview,
 			ReviewReason:   row.ReviewReason,
 			ClientReceiptNo: row.ClientReceiptNo,
+			HasProof:       row.HasProof,
+			ProofId:        row.ProofID,
 			Store: &posv1.StoreReceiptSettings{
 				StoreName:  settings.StoreName,
 				Address:    settings.Address,

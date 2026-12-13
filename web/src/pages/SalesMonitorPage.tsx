@@ -1,8 +1,10 @@
+import { usePaymentProof } from "@/hooks/usePaymentProof";
 import { useSalesStream } from "@/hooks/useSalesStream";
 import { SalesMonitorView } from "@/views/SalesMonitorView";
 
 export function SalesMonitorPage() {
   const stream = useSalesStream();
+  const paymentProof = usePaymentProof();
 
   return (
     <SalesMonitorView
@@ -15,6 +17,7 @@ export function SalesMonitorPage() {
       soundEnabled={stream.soundEnabled}
       onToggleSound={stream.onToggleSound}
       onRetryLoad={stream.onRetryLoad}
+      onFetchProofUrl={paymentProof.getProofUrl}
     />
   );
 }

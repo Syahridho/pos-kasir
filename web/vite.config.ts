@@ -50,6 +50,7 @@ export default defineConfig({
           /^\/auth/,
           /^\/healthz/,
           /^\/upload/,
+          /^\/proofs/,
         ],
         runtimeCaching: [
           {
@@ -67,6 +68,7 @@ export default defineConfig({
             urlPattern: ({ url }) =>
               url.pathname.startsWith("/pos.v1.") ||
               url.pathname.startsWith("/auth") ||
+              url.pathname.startsWith("/proofs/") ||
               url.pathname === "/healthz",
             handler: "NetworkOnly",
           },
@@ -85,6 +87,7 @@ export default defineConfig({
       "/auth": "http://localhost:8080",
       "/upload": "http://localhost:8080",
       "/uploads": "http://localhost:8080",
+      "/proofs": "http://localhost:8080",
       "/healthz": "http://localhost:8080",
     },
   },

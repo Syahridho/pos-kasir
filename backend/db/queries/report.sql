@@ -15,9 +15,12 @@ SELECT
     s.source,
     s.needs_review,
     s.review_reason,
-    s.client_receipt_no
+    s.client_receipt_no,
+    (pp.id IS NOT NULL)::boolean AS has_proof,
+    COALESCE(pp.id::text, '')::text AS proof_id
 FROM sales s
 LEFT JOIN employees e ON e.id = s.cashier_id
+LEFT JOIN payment_proofs pp ON pp.transaction_id = s.id AND pp.deleted_at IS NULL
 WHERE s.status IN ('paid', 'voided')
   AND s.occurred_at >= sqlc.arg(from_ts)::timestamptz
   AND s.occurred_at < sqlc.arg(to_ts)::timestamptz

@@ -39,6 +39,8 @@ export type ReceiptData = {
   needsReview?: boolean;
   reviewReason?: string;
   clientReceiptNo?: string;
+  hasProof?: boolean;
+  proofId?: string;
   store: StoreReceiptSettingsData;
 };
 

@@ -187,11 +187,14 @@ export function useCheckout({
     };
   }
 
-  async function confirmQris(transactionId: string) {
+  async function confirmQris(transactionId: string, proofId?: string) {
     if (isSubmitting) return;
     setIsSubmitting(true);
     try {
-      const res = await saleClient.confirmQrisPayment({ transactionId });
+      const res = await saleClient.confirmQrisPayment({
+        transactionId,
+        proofId: proofId ?? "",
+      });
       clearCart();
       onPaid(
         res.id,

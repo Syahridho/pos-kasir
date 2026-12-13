@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file pos/v1/sale.proto.
  */
 export const file_pos_v1_sale: GenFile = /*@__PURE__*/
-  fileDesc("ChFwb3MvdjEvc2FsZS5wcm90bxIGcG9zLnYxIjAKDVNhbGVJdGVtSW5wdXQSEgoKcHJvZHVjdF9pZBgBIAEoCRILCgNxdHkYAiABKAMi0gEKEUNyZWF0ZVNhbGVSZXF1ZXN0EgoKAmlkGAEgASgJEhIKCnJlY2VpcHRfbm8YAiABKAkSJAoFaXRlbXMYAyADKAsyFS5wb3MudjEuU2FsZUl0ZW1JbnB1dBIVCg1jYXNoX3JlY2VpdmVkGAQgASgDEi0KDnBheW1lbnRfbWV0aG9kGAUgASgOMhUucG9zLnYxLlBheW1lbnRNZXRob2QSEwoLY291cG9uX2NvZGUYBiABKAkSHAoUc2VsZWN0ZWRfZGlzY291bnRfaWQYByABKAkirQIKEkNyZWF0ZVNhbGVSZXNwb25zZRIKCgJpZBgBIAEoCRISCgpyZWNlaXB0X25vGAIgASgJEg0KBXRvdGFsGAMgASgDEhUKDWNhc2hfcmVjZWl2ZWQYBCABKAMSDgoGY2hhbmdlGAUgASgDEhEKCWR1cGxpY2F0ZRgGIAEoCBISCgpjYXNoaWVyX2lkGAcgASgJEhQKDGNhc2hpZXJfbmFtZRgIIAEoCRItCg5wYXltZW50X21ldGhvZBgJIAEoDjIVLnBvcy52MS5QYXltZW50TWV0aG9kEhAKCHN1YnRvdGFsGAogASgDEhcKD2Rpc2NvdW50X2Ftb3VudBgLIAEoAxIVCg1kaXNjb3VudF9uYW1lGAwgASgJEhMKC2NvdXBvbl9jb2RlGA0gASgJIl8KFFN0b3JlUmVjZWlwdFNldHRpbmdzEhIKCnN0b3JlX25hbWUYASABKAkSDwoHYWRkcmVzcxgCIAEoCRINCgVwaG9uZRgDIAEoCRITCgtmb290ZXJfdGV4dBgEIAEoCSJJCgtSZWNlaXB0SXRlbRIMCgRuYW1lGAEgASgJEg0KBXByaWNlGAIgASgDEgsKA3F0eRgDIAEoAxIQCghzdWJ0b3RhbBgEIAEoAyLaBAoHUmVjZWlwdBIWCg50cmFuc2FjdGlvbl9pZBgBIAEoCRISCgpyZWNlaXB0X25vGAIgASgJEhIKCmNyZWF0ZWRfYXQYAyABKAkSFAoMY2FzaGllcl9uYW1lGAQgASgJEi0KDnBheW1lbnRfbWV0aG9kGAUgASgOMhUucG9zLnYxLlBheW1lbnRNZXRob2QSIgoFaXRlbXMYBiADKAsyEy5wb3MudjEuUmVjZWlwdEl0ZW0SDQoFdG90YWwYByABKAMSFQoNY2FzaF9yZWNlaXZlZBgIIAEoAxIOCgZjaGFuZ2UYCSABKAMSKwoFc3RvcmUYCiABKAsyHC5wb3MudjEuU3RvcmVSZWNlaXB0U2V0dGluZ3MSEAoIc3VidG90YWwYCyABKAMSFwoPZGlzY291bnRfYW1vdW50GAwgASgDEhUKDWRpc2NvdW50X25hbWUYDSABKAkSEwoLY291cG9uX2NvZGUYDiABKAkSDgoGc3RhdHVzGA8gASgJEhEKCXZvaWRlZF9hdBgQIAEoCRIWCg52b2lkZWRfYnlfbmFtZRgRIAEoCRIYChB2b2lkX3JlYXNvbl9jb2RlGBIgASgJEhEKCXZvaWRfbm90ZRgTIAEoCRIVCg1yZWZ1bmRfYW1vdW50GBQgASgDEhUKDXJlZnVuZF9tZXRob2QYFSABKAkSDgoGc291cmNlGBYgASgJEhQKDG5lZWRzX3JldmlldxgXIAEoCBIVCg1yZXZpZXdfcmVhc29uGBggASgJEhkKEWNsaWVudF9yZWNlaXB0X25vGBkgASgJIisKEUdldFJlY2VpcHRSZXF1ZXN0EhYKDnRyYW5zYWN0aW9uX2lkGAEgASgJIjYKEkdldFJlY2VpcHRSZXNwb25zZRIgCgdyZWNlaXB0GAEgASgLMg8ucG9zLnYxLlJlY2VpcHQiIAoeR2V0U3RvcmVSZWNlaXB0U2V0dGluZ3NSZXF1ZXN0IlEKH0dldFN0b3JlUmVjZWlwdFNldHRpbmdzUmVzcG9uc2USLgoIc2V0dGluZ3MYASABKAsyHC5wb3MudjEuU3RvcmVSZWNlaXB0U2V0dGluZ3MiUwohVXBkYXRlU3RvcmVSZWNlaXB0U2V0dGluZ3NSZXF1ZXN0Ei4KCHNldHRpbmdzGAEgASgLMhwucG9zLnYxLlN0b3JlUmVjZWlwdFNldHRpbmdzIlQKIlVwZGF0ZVN0b3JlUmVjZWlwdFNldHRpbmdzUmVzcG9uc2USLgoIc2V0dGluZ3MYASABKAsyHC5wb3MudjEuU3RvcmVSZWNlaXB0U2V0dGluZ3MiRwoMUXJpc1NldHRpbmdzEhIKCmNvbmZpZ3VyZWQYASABKAgSFQoNbWVyY2hhbnRfbmFtZRgCIAEoCRIMCgRubWlkGAMgASgJIhgKFkdldFFyaXNTZXR0aW5nc1JlcXVlc3QiQQoXR2V0UXJpc1NldHRpbmdzUmVzcG9uc2USJgoIc2V0dGluZ3MYASABKAsyFC5wb3MudjEuUXJpc1NldHRpbmdzIjgKGVVwZGF0ZVFyaXNTZXR0aW5nc1JlcXVlc3QSGwoTcXJpc19zdGF0aWNfcGF5bG9hZBgBIAEoCSJEChpVcGRhdGVRcmlzU2V0dGluZ3NSZXNwb25zZRImCghzZXR0aW5ncxgBIAEoCzIULnBvcy52MS5RcmlzU2V0dGluZ3MikwEKGENyZWF0ZVFyaXNQYXltZW50UmVxdWVzdBIKCgJpZBgBIAEoCRISCgpyZWNlaXB0X25vGAIgASgJEiQKBWl0ZW1zGAMgAygLMhUucG9zLnYxLlNhbGVJdGVtSW5wdXQSEwoLY291cG9uX2NvZGUYBCABKAkSHAoUc2VsZWN0ZWRfZGlzY291bnRfaWQYBSABKAki3QEKGUNyZWF0ZVFyaXNQYXltZW50UmVzcG9uc2USFgoOdHJhbnNhY3Rpb25faWQYASABKAkSEgoKcmVjZWlwdF9ubxgCIAEoCRINCgV0b3RhbBgDIAEoAxIXCg9keW5hbWljX3BheWxvYWQYBCABKAkSFQoNbWVyY2hhbnRfbmFtZRgFIAEoCRIQCghzdWJ0b3RhbBgGIAEoAxIXCg9kaXNjb3VudF9hbW91bnQYByABKAMSFQoNZGlzY291bnRfbmFtZRgIIAEoCRITCgtjb3Vwb25fY29kZRgJIAEoCSIzChlDb25maXJtUXJpc1BheW1lbnRSZXF1ZXN0EhYKDnRyYW5zYWN0aW9uX2lkGAEgASgJIh8KHUdldFN0b2NrRmVhdHVyZVNldHRpbmdSZXF1ZXN0IjEKHkdldFN0b2NrRmVhdHVyZVNldHRpbmdSZXNwb25zZRIPCgdlbmFibGVkGAEgASgIIjMKIFVwZGF0ZVN0b2NrRmVhdHVyZVNldHRpbmdSZXF1ZXN0Eg8KB2VuYWJsZWQYASABKAgiNAohVXBkYXRlU3RvY2tGZWF0dXJlU2V0dGluZ1Jlc3BvbnNlEg8KB2VuYWJsZWQYASABKAgiWAoPVm9pZFNhbGVSZXF1ZXN0Eg8KB3NhbGVfaWQYASABKAkSEwoLcmVhc29uX2NvZGUYAiABKAkSDAoEbm90ZRgDIAEoCRIRCglvd25lcl9waW4YBCABKAkiUQoPVm9pZGVkU3RvY2tJdGVtEhIKCnByb2R1Y3RfaWQYASABKAkSFAoMcHJvZHVjdF9uYW1lGAIgASgJEhQKDHJlc3RvcmVkX3F0eRgDIAEoBSLSAQoQVm9pZFNhbGVSZXNwb25zZRIPCgdzYWxlX2lkGAEgASgJEhIKCnJlY2VpcHRfbm8YAiABKAkSDgoGc3RhdHVzGAMgASgJEhEKCXZvaWRlZF9hdBgEIAEoCRIvCg5yZXN0b3JlZF9pdGVtcxgFIAMoCzIXLnBvcy52MS5Wb2lkZWRTdG9ja0l0ZW0SFwoPY291cG9uX3Jlc3RvcmVkGAYgASgIEhUKDXJlZnVuZF9hbW91bnQYByABKAMSFQoNcmVmdW5kX21ldGhvZBgIIAEoCSJFCgxWb2lkU2V0dGluZ3MSDwoHaGFzX3BpbhgBIAEoCBIkChxlbXBsb3llZV92b2lkX3dpbmRvd19taW51dGVzGAIgASgFIhgKFkdldFZvaWRTZXR0aW5nc1JlcXVlc3QiQQoXR2V0Vm9pZFNldHRpbmdzUmVzcG9uc2USJgoIc2V0dGluZ3MYASABKAsyFC5wb3MudjEuVm9pZFNldHRpbmdzIjkKEVNldFZvaWRQaW5SZXF1ZXN0Eg8KB25ld19waW4YASABKAkSEwoLY3VycmVudF9waW4YAiABKAkiJQoSU2V0Vm9pZFBpblJlc3BvbnNlEg8KB2hhc19waW4YASABKAgiQQoZVXBkYXRlVm9pZFNldHRpbmdzUmVxdWVzdBIkChxlbXBsb3llZV92b2lkX3dpbmRvd19taW51dGVzGAEgASgFIkQKGlVwZGF0ZVZvaWRTZXR0aW5nc1Jlc3BvbnNlEiYKCHNldHRpbmdzGAEgASgLMhQucG9zLnYxLlZvaWRTZXR0aW5ncyJoChRPZmZsaW5lU2FsZUl0ZW1JbnB1dBISCgpwcm9kdWN0X2lkGAEgASgJEgsKA3F0eRgCIAEoAxIZChFjbGllbnRfdW5pdF9wcmljZRgDIAEoAxIUCgxwcm9kdWN0X25hbWUYBCABKAki1wEKEE9mZmxpbmVTYWxlSW5wdXQSFgoOY2xpZW50X3NhbGVfaWQYASABKAkSGQoRY2xpZW50X3JlY2VpcHRfbm8YAiABKAkSEQoJZGV2aWNlX2lkGAMgASgJEhMKC29jY3VycmVkX2F0GAQgASgJEhIKCmNhc2hpZXJfaWQYBSABKAkSKwoFaXRlbXMYBiADKAsyHC5wb3MudjEuT2ZmbGluZVNhbGVJdGVtSW5wdXQSFQoNY2FzaF9yZWNlaXZlZBgHIAEoAxIQCghzaGlmdF9pZBgIIAEoCSJCChdTeW5jT2ZmbGluZVNhbGVzUmVxdWVzdBInCgVzYWxlcxgBIAMoCzIYLnBvcy52MS5PZmZsaW5lU2FsZUlucHV0IqIBChVPZmZsaW5lU3luY0l0ZW1SZXN1bHQSFgoOY2xpZW50X3NhbGVfaWQYASABKAkSDgoGc3RhdHVzGAIgASgJEg8KB3NhbGVfaWQYAyABKAkSEgoKcmVjZWlwdF9ubxgEIAEoCRIUCgxuZWVkc19yZXZpZXcYBSABKAgSFQoNcmV2aWV3X3JlYXNvbhgGIAEoCRIPCgdtZXNzYWdlGAcgASgJIkoKGFN5bmNPZmZsaW5lU2FsZXNSZXNwb25zZRIuCgdyZXN1bHRzGAEgAygLMh0ucG9zLnYxLk9mZmxpbmVTeW5jSXRlbVJlc3VsdCIqChdNYXJrU2FsZVJldmlld2VkUmVxdWVzdBIPCgdzYWxlX2lkGAEgASgJIkEKGE1hcmtTYWxlUmV2aWV3ZWRSZXNwb25zZRIPCgdzYWxlX2lkGAEgASgJEhQKDG5lZWRzX3JldmlldxgCIAEoCCojCg1QYXltZW50TWV0aG9kEggKBENBU0gQABIICgRRUklTEAEylgsKC1NhbGVTZXJ2aWNlEkMKCkNyZWF0ZVNhbGUSGS5wb3MudjEuQ3JlYXRlU2FsZVJlcXVlc3QaGi5wb3MudjEuQ3JlYXRlU2FsZVJlc3BvbnNlEkMKCkdldFJlY2VpcHQSGS5wb3MudjEuR2V0UmVjZWlwdFJlcXVlc3QaGi5wb3MudjEuR2V0UmVjZWlwdFJlc3BvbnNlEmoKF0dldFN0b3JlUmVjZWlwdFNldHRpbmdzEiYucG9zLnYxLkdldFN0b3JlUmVjZWlwdFNldHRpbmdzUmVxdWVzdBonLnBvcy52MS5HZXRTdG9yZVJlY2VpcHRTZXR0aW5nc1Jlc3BvbnNlEnMKGlVwZGF0ZVN0b3JlUmVjZWlwdFNldHRpbmdzEikucG9zLnYxLlVwZGF0ZVN0b3JlUmVjZWlwdFNldHRpbmdzUmVxdWVzdBoqLnBvcy52MS5VcGRhdGVTdG9yZVJlY2VpcHRTZXR0aW5nc1Jlc3BvbnNlElIKD0dldFFyaXNTZXR0aW5ncxIeLnBvcy52MS5HZXRRcmlzU2V0dGluZ3NSZXF1ZXN0Gh8ucG9zLnYxLkdldFFyaXNTZXR0aW5nc1Jlc3BvbnNlElsKElVwZGF0ZVFyaXNTZXR0aW5ncxIhLnBvcy52MS5VcGRhdGVRcmlzU2V0dGluZ3NSZXF1ZXN0GiIucG9zLnYxLlVwZGF0ZVFyaXNTZXR0aW5nc1Jlc3BvbnNlElgKEUNyZWF0ZVFyaXNQYXltZW50EiAucG9zLnYxLkNyZWF0ZVFyaXNQYXltZW50UmVxdWVzdBohLnBvcy52MS5DcmVhdGVRcmlzUGF5bWVudFJlc3BvbnNlElMKEkNvbmZpcm1RcmlzUGF5bWVudBIhLnBvcy52MS5Db25maXJtUXJpc1BheW1lbnRSZXF1ZXN0GhoucG9zLnYxLkNyZWF0ZVNhbGVSZXNwb25zZRJnChZHZXRTdG9ja0ZlYXR1cmVTZXR0aW5nEiUucG9zLnYxLkdldFN0b2NrRmVhdHVyZVNldHRpbmdSZXF1ZXN0GiYucG9zLnYxLkdldFN0b2NrRmVhdHVyZVNldHRpbmdSZXNwb25zZRJwChlVcGRhdGVTdG9ja0ZlYXR1cmVTZXR0aW5nEigucG9zLnYxLlVwZGF0ZVN0b2NrRmVhdHVyZVNldHRpbmdSZXF1ZXN0GikucG9zLnYxLlVwZGF0ZVN0b2NrRmVhdHVyZVNldHRpbmdSZXNwb25zZRI9CghWb2lkU2FsZRIXLnBvcy52MS5Wb2lkU2FsZVJlcXVlc3QaGC5wb3MudjEuVm9pZFNhbGVSZXNwb25zZRJSCg9HZXRWb2lkU2V0dGluZ3MSHi5wb3MudjEuR2V0Vm9pZFNldHRpbmdzUmVxdWVzdBofLnBvcy52MS5HZXRWb2lkU2V0dGluZ3NSZXNwb25zZRJDCgpTZXRWb2lkUGluEhkucG9zLnYxLlNldFZvaWRQaW5SZXF1ZXN0GhoucG9zLnYxLlNldFZvaWRQaW5SZXNwb25zZRJbChJVcGRhdGVWb2lkU2V0dGluZ3MSIS5wb3MudjEuVXBkYXRlVm9pZFNldHRpbmdzUmVxdWVzdBoiLnBvcy52MS5VcGRhdGVWb2lkU2V0dGluZ3NSZXNwb25zZRJVChBTeW5jT2ZmbGluZVNhbGVzEh8ucG9zLnYxLlN5bmNPZmZsaW5lU2FsZXNSZXF1ZXN0GiAucG9zLnYxLlN5bmNPZmZsaW5lU2FsZXNSZXNwb25zZRJVChBNYXJrU2FsZVJldmlld2VkEh8ucG9zLnYxLk1hcmtTYWxlUmV2aWV3ZWRSZXF1ZXN0GiAucG9zLnYxLk1hcmtTYWxlUmV2aWV3ZWRSZXNwb25zZUJ7Cgpjb20ucG9zLnYxQglTYWxlUHJvdG9QAVopZ2l0aHViLmNvbS9zeWFocmlkaG8vcG9zL2dlbi9wb3MvdjE7cG9zdjGiAgNQWFiqAgZQb3MuVjHKAgZQb3NcVjHiAhJQb3NcVjFcR1BCTWV0YWRhdGHqAgdQb3M6OlYxYgZwcm90bzM");
+  fileDesc("ChFwb3MvdjEvc2FsZS5wcm90bxIGcG9zLnYxIjAKDVNhbGVJdGVtSW5wdXQSEgoKcHJvZHVjdF9pZBgBIAEoCRILCgNxdHkYAiABKAMi0gEKEUNyZWF0ZVNhbGVSZXF1ZXN0EgoKAmlkGAEgASgJEhIKCnJlY2VpcHRfbm8YAiABKAkSJAoFaXRlbXMYAyADKAsyFS5wb3MudjEuU2FsZUl0ZW1JbnB1dBIVCg1jYXNoX3JlY2VpdmVkGAQgASgDEi0KDnBheW1lbnRfbWV0aG9kGAUgASgOMhUucG9zLnYxLlBheW1lbnRNZXRob2QSEwoLY291cG9uX2NvZGUYBiABKAkSHAoUc2VsZWN0ZWRfZGlzY291bnRfaWQYByABKAkirQIKEkNyZWF0ZVNhbGVSZXNwb25zZRIKCgJpZBgBIAEoCRISCgpyZWNlaXB0X25vGAIgASgJEg0KBXRvdGFsGAMgASgDEhUKDWNhc2hfcmVjZWl2ZWQYBCABKAMSDgoGY2hhbmdlGAUgASgDEhEKCWR1cGxpY2F0ZRgGIAEoCBISCgpjYXNoaWVyX2lkGAcgASgJEhQKDGNhc2hpZXJfbmFtZRgIIAEoCRItCg5wYXltZW50X21ldGhvZBgJIAEoDjIVLnBvcy52MS5QYXltZW50TWV0aG9kEhAKCHN1YnRvdGFsGAogASgDEhcKD2Rpc2NvdW50X2Ftb3VudBgLIAEoAxIVCg1kaXNjb3VudF9uYW1lGAwgASgJEhMKC2NvdXBvbl9jb2RlGA0gASgJIl8KFFN0b3JlUmVjZWlwdFNldHRpbmdzEhIKCnN0b3JlX25hbWUYASABKAkSDwoHYWRkcmVzcxgCIAEoCRINCgVwaG9uZRgDIAEoCRITCgtmb290ZXJfdGV4dBgEIAEoCSJJCgtSZWNlaXB0SXRlbRIMCgRuYW1lGAEgASgJEg0KBXByaWNlGAIgASgDEgsKA3F0eRgDIAEoAxIQCghzdWJ0b3RhbBgEIAEoAyL/BAoHUmVjZWlwdBIWCg50cmFuc2FjdGlvbl9pZBgBIAEoCRISCgpyZWNlaXB0X25vGAIgASgJEhIKCmNyZWF0ZWRfYXQYAyABKAkSFAoMY2FzaGllcl9uYW1lGAQgASgJEi0KDnBheW1lbnRfbWV0aG9kGAUgASgOMhUucG9zLnYxLlBheW1lbnRNZXRob2QSIgoFaXRlbXMYBiADKAsyEy5wb3MudjEuUmVjZWlwdEl0ZW0SDQoFdG90YWwYByABKAMSFQoNY2FzaF9yZWNlaXZlZBgIIAEoAxIOCgZjaGFuZ2UYCSABKAMSKwoFc3RvcmUYCiABKAsyHC5wb3MudjEuU3RvcmVSZWNlaXB0U2V0dGluZ3MSEAoIc3VidG90YWwYCyABKAMSFwoPZGlzY291bnRfYW1vdW50GAwgASgDEhUKDWRpc2NvdW50X25hbWUYDSABKAkSEwoLY291cG9uX2NvZGUYDiABKAkSDgoGc3RhdHVzGA8gASgJEhEKCXZvaWRlZF9hdBgQIAEoCRIWCg52b2lkZWRfYnlfbmFtZRgRIAEoCRIYChB2b2lkX3JlYXNvbl9jb2RlGBIgASgJEhEKCXZvaWRfbm90ZRgTIAEoCRIVCg1yZWZ1bmRfYW1vdW50GBQgASgDEhUKDXJlZnVuZF9tZXRob2QYFSABKAkSDgoGc291cmNlGBYgASgJEhQKDG5lZWRzX3JldmlldxgXIAEoCBIVCg1yZXZpZXdfcmVhc29uGBggASgJEhkKEWNsaWVudF9yZWNlaXB0X25vGBkgASgJEhEKCWhhc19wcm9vZhgaIAEoCBIQCghwcm9vZl9pZBgbIAEoCSIrChFHZXRSZWNlaXB0UmVxdWVzdBIWCg50cmFuc2FjdGlvbl9pZBgBIAEoCSI2ChJHZXRSZWNlaXB0UmVzcG9uc2USIAoHcmVjZWlwdBgBIAEoCzIPLnBvcy52MS5SZWNlaXB0IiAKHkdldFN0b3JlUmVjZWlwdFNldHRpbmdzUmVxdWVzdCJRCh9HZXRTdG9yZVJlY2VpcHRTZXR0aW5nc1Jlc3BvbnNlEi4KCHNldHRpbmdzGAEgASgLMhwucG9zLnYxLlN0b3JlUmVjZWlwdFNldHRpbmdzIlMKIVVwZGF0ZVN0b3JlUmVjZWlwdFNldHRpbmdzUmVxdWVzdBIuCghzZXR0aW5ncxgBIAEoCzIcLnBvcy52MS5TdG9yZVJlY2VpcHRTZXR0aW5ncyJUCiJVcGRhdGVTdG9yZVJlY2VpcHRTZXR0aW5nc1Jlc3BvbnNlEi4KCHNldHRpbmdzGAEgASgLMhwucG9zLnYxLlN0b3JlUmVjZWlwdFNldHRpbmdzIpgBCgxRcmlzU2V0dGluZ3MSEgoKY29uZmlndXJlZBgBIAEoCBIVCg1tZXJjaGFudF9uYW1lGAIgASgJEgwKBG5taWQYAyABKAkSGgoScXJpc19wcm9vZl9lbmFibGVkGAYgASgISgQIBBAFSgQIBRAGUhJxcmlzX3Byb29mX2RlZmF1bHRSE3FyaXNfcHJvb2ZfcmVxdWlyZWQiGwoZR2V0UXJpc1Byb29mUG9saWN5UmVxdWVzdCJtChpHZXRRcmlzUHJvb2ZQb2xpY3lSZXNwb25zZRIaChJxcmlzX3Byb29mX2VuYWJsZWQYAyABKAhKBAgBEAJKBAgCEANSEnFyaXNfcHJvb2ZfZGVmYXVsdFITcXJpc19wcm9vZl9yZXF1aXJlZCJvChxVcGRhdGVRcmlzUHJvb2ZQb2xpY3lSZXF1ZXN0EhoKEnFyaXNfcHJvb2ZfZW5hYmxlZBgDIAEoCEoECAEQAkoECAIQA1IScXJpc19wcm9vZl9kZWZhdWx0UhNxcmlzX3Byb29mX3JlcXVpcmVkInAKHVVwZGF0ZVFyaXNQcm9vZlBvbGljeVJlc3BvbnNlEhoKEnFyaXNfcHJvb2ZfZW5hYmxlZBgDIAEoCEoECAEQAkoECAIQA1IScXJpc19wcm9vZl9kZWZhdWx0UhNxcmlzX3Byb29mX3JlcXVpcmVkIhgKFkdldFFyaXNTZXR0aW5nc1JlcXVlc3QiQQoXR2V0UXJpc1NldHRpbmdzUmVzcG9uc2USJgoIc2V0dGluZ3MYASABKAsyFC5wb3MudjEuUXJpc1NldHRpbmdzIjgKGVVwZGF0ZVFyaXNTZXR0aW5nc1JlcXVlc3QSGwoTcXJpc19zdGF0aWNfcGF5bG9hZBgBIAEoCSJEChpVcGRhdGVRcmlzU2V0dGluZ3NSZXNwb25zZRImCghzZXR0aW5ncxgBIAEoCzIULnBvcy52MS5RcmlzU2V0dGluZ3MikwEKGENyZWF0ZVFyaXNQYXltZW50UmVxdWVzdBIKCgJpZBgBIAEoCRISCgpyZWNlaXB0X25vGAIgASgJEiQKBWl0ZW1zGAMgAygLMhUucG9zLnYxLlNhbGVJdGVtSW5wdXQSEwoLY291cG9uX2NvZGUYBCABKAkSHAoUc2VsZWN0ZWRfZGlzY291bnRfaWQYBSABKAki3QEKGUNyZWF0ZVFyaXNQYXltZW50UmVzcG9uc2USFgoOdHJhbnNhY3Rpb25faWQYASABKAkSEgoKcmVjZWlwdF9ubxgCIAEoCRINCgV0b3RhbBgDIAEoAxIXCg9keW5hbWljX3BheWxvYWQYBCABKAkSFQoNbWVyY2hhbnRfbmFtZRgFIAEoCRIQCghzdWJ0b3RhbBgGIAEoAxIXCg9kaXNjb3VudF9hbW91bnQYByABKAMSFQoNZGlzY291bnRfbmFtZRgIIAEoCRITCgtjb3Vwb25fY29kZRgJIAEoCSJFChlDb25maXJtUXJpc1BheW1lbnRSZXF1ZXN0EhYKDnRyYW5zYWN0aW9uX2lkGAEgASgJEhAKCHByb29mX2lkGAIgASgJIh8KHUdldFN0b2NrRmVhdHVyZVNldHRpbmdSZXF1ZXN0IjEKHkdldFN0b2NrRmVhdHVyZVNldHRpbmdSZXNwb25zZRIPCgdlbmFibGVkGAEgASgIIjMKIFVwZGF0ZVN0b2NrRmVhdHVyZVNldHRpbmdSZXF1ZXN0Eg8KB2VuYWJsZWQYASABKAgiNAohVXBkYXRlU3RvY2tGZWF0dXJlU2V0dGluZ1Jlc3BvbnNlEg8KB2VuYWJsZWQYASABKAgiWAoPVm9pZFNhbGVSZXF1ZXN0Eg8KB3NhbGVfaWQYASABKAkSEwoLcmVhc29uX2NvZGUYAiABKAkSDAoEbm90ZRgDIAEoCRIRCglvd25lcl9waW4YBCABKAkiUQoPVm9pZGVkU3RvY2tJdGVtEhIKCnByb2R1Y3RfaWQYASABKAkSFAoMcHJvZHVjdF9uYW1lGAIgASgJEhQKDHJlc3RvcmVkX3F0eRgDIAEoBSLSAQoQVm9pZFNhbGVSZXNwb25zZRIPCgdzYWxlX2lkGAEgASgJEhIKCnJlY2VpcHRfbm8YAiABKAkSDgoGc3RhdHVzGAMgASgJEhEKCXZvaWRlZF9hdBgEIAEoCRIvCg5yZXN0b3JlZF9pdGVtcxgFIAMoCzIXLnBvcy52MS5Wb2lkZWRTdG9ja0l0ZW0SFwoPY291cG9uX3Jlc3RvcmVkGAYgASgIEhUKDXJlZnVuZF9hbW91bnQYByABKAMSFQoNcmVmdW5kX21ldGhvZBgIIAEoCSJFCgxWb2lkU2V0dGluZ3MSDwoHaGFzX3BpbhgBIAEoCBIkChxlbXBsb3llZV92b2lkX3dpbmRvd19taW51dGVzGAIgASgFIhgKFkdldFZvaWRTZXR0aW5nc1JlcXVlc3QiQQoXR2V0Vm9pZFNldHRpbmdzUmVzcG9uc2USJgoIc2V0dGluZ3MYASABKAsyFC5wb3MudjEuVm9pZFNldHRpbmdzIjkKEVNldFZvaWRQaW5SZXF1ZXN0Eg8KB25ld19waW4YASABKAkSEwoLY3VycmVudF9waW4YAiABKAkiJQoSU2V0Vm9pZFBpblJlc3BvbnNlEg8KB2hhc19waW4YASABKAgiQQoZVXBkYXRlVm9pZFNldHRpbmdzUmVxdWVzdBIkChxlbXBsb3llZV92b2lkX3dpbmRvd19taW51dGVzGAEgASgFIkQKGlVwZGF0ZVZvaWRTZXR0aW5nc1Jlc3BvbnNlEiYKCHNldHRpbmdzGAEgASgLMhQucG9zLnYxLlZvaWRTZXR0aW5ncyJoChRPZmZsaW5lU2FsZUl0ZW1JbnB1dBISCgpwcm9kdWN0X2lkGAEgASgJEgsKA3F0eRgCIAEoAxIZChFjbGllbnRfdW5pdF9wcmljZRgDIAEoAxIUCgxwcm9kdWN0X25hbWUYBCABKAki1wEKEE9mZmxpbmVTYWxlSW5wdXQSFgoOY2xpZW50X3NhbGVfaWQYASABKAkSGQoRY2xpZW50X3JlY2VpcHRfbm8YAiABKAkSEQoJZGV2aWNlX2lkGAMgASgJEhMKC29jY3VycmVkX2F0GAQgASgJEhIKCmNhc2hpZXJfaWQYBSABKAkSKwoFaXRlbXMYBiADKAsyHC5wb3MudjEuT2ZmbGluZVNhbGVJdGVtSW5wdXQSFQoNY2FzaF9yZWNlaXZlZBgHIAEoAxIQCghzaGlmdF9pZBgIIAEoCSJCChdTeW5jT2ZmbGluZVNhbGVzUmVxdWVzdBInCgVzYWxlcxgBIAMoCzIYLnBvcy52MS5PZmZsaW5lU2FsZUlucHV0IqIBChVPZmZsaW5lU3luY0l0ZW1SZXN1bHQSFgoOY2xpZW50X3NhbGVfaWQYASABKAkSDgoGc3RhdHVzGAIgASgJEg8KB3NhbGVfaWQYAyABKAkSEgoKcmVjZWlwdF9ubxgEIAEoCRIUCgxuZWVkc19yZXZpZXcYBSABKAgSFQoNcmV2aWV3X3JlYXNvbhgGIAEoCRIPCgdtZXNzYWdlGAcgASgJIkoKGFN5bmNPZmZsaW5lU2FsZXNSZXNwb25zZRIuCgdyZXN1bHRzGAEgAygLMh0ucG9zLnYxLk9mZmxpbmVTeW5jSXRlbVJlc3VsdCIqChdNYXJrU2FsZVJldmlld2VkUmVxdWVzdBIPCgdzYWxlX2lkGAEgASgJIkEKGE1hcmtTYWxlUmV2aWV3ZWRSZXNwb25zZRIPCgdzYWxlX2lkGAEgASgJEhQKDG5lZWRzX3JldmlldxgCIAEoCCojCg1QYXltZW50TWV0aG9kEggKBENBU0gQABIICgRRUklTEAEy2QwKC1NhbGVTZXJ2aWNlEkMKCkNyZWF0ZVNhbGUSGS5wb3MudjEuQ3JlYXRlU2FsZVJlcXVlc3QaGi5wb3MudjEuQ3JlYXRlU2FsZVJlc3BvbnNlEkMKCkdldFJlY2VpcHQSGS5wb3MudjEuR2V0UmVjZWlwdFJlcXVlc3QaGi5wb3MudjEuR2V0UmVjZWlwdFJlc3BvbnNlEmoKF0dldFN0b3JlUmVjZWlwdFNldHRpbmdzEiYucG9zLnYxLkdldFN0b3JlUmVjZWlwdFNldHRpbmdzUmVxdWVzdBonLnBvcy52MS5HZXRTdG9yZVJlY2VpcHRTZXR0aW5nc1Jlc3BvbnNlEnMKGlVwZGF0ZVN0b3JlUmVjZWlwdFNldHRpbmdzEikucG9zLnYxLlVwZGF0ZVN0b3JlUmVjZWlwdFNldHRpbmdzUmVxdWVzdBoqLnBvcy52MS5VcGRhdGVTdG9yZVJlY2VpcHRTZXR0aW5nc1Jlc3BvbnNlElIKD0dldFFyaXNTZXR0aW5ncxIeLnBvcy52MS5HZXRRcmlzU2V0dGluZ3NSZXF1ZXN0Gh8ucG9zLnYxLkdldFFyaXNTZXR0aW5nc1Jlc3BvbnNlElsKElVwZGF0ZVFyaXNTZXR0aW5ncxIhLnBvcy52MS5VcGRhdGVRcmlzU2V0dGluZ3NSZXF1ZXN0GiIucG9zLnYxLlVwZGF0ZVFyaXNTZXR0aW5nc1Jlc3BvbnNlElgKEUNyZWF0ZVFyaXNQYXltZW50EiAucG9zLnYxLkNyZWF0ZVFyaXNQYXltZW50UmVxdWVzdBohLnBvcy52MS5DcmVhdGVRcmlzUGF5bWVudFJlc3BvbnNlElMKEkNvbmZpcm1RcmlzUGF5bWVudBIhLnBvcy52MS5Db25maXJtUXJpc1BheW1lbnRSZXF1ZXN0GhoucG9zLnYxLkNyZWF0ZVNhbGVSZXNwb25zZRJnChZHZXRTdG9ja0ZlYXR1cmVTZXR0aW5nEiUucG9zLnYxLkdldFN0b2NrRmVhdHVyZVNldHRpbmdSZXF1ZXN0GiYucG9zLnYxLkdldFN0b2NrRmVhdHVyZVNldHRpbmdSZXNwb25zZRJwChlVcGRhdGVTdG9ja0ZlYXR1cmVTZXR0aW5nEigucG9zLnYxLlVwZGF0ZVN0b2NrRmVhdHVyZVNldHRpbmdSZXF1ZXN0GikucG9zLnYxLlVwZGF0ZVN0b2NrRmVhdHVyZVNldHRpbmdSZXNwb25zZRI9CghWb2lkU2FsZRIXLnBvcy52MS5Wb2lkU2FsZVJlcXVlc3QaGC5wb3MudjEuVm9pZFNhbGVSZXNwb25zZRJSCg9HZXRWb2lkU2V0dGluZ3MSHi5wb3MudjEuR2V0Vm9pZFNldHRpbmdzUmVxdWVzdBofLnBvcy52MS5HZXRWb2lkU2V0dGluZ3NSZXNwb25zZRJDCgpTZXRWb2lkUGluEhkucG9zLnYxLlNldFZvaWRQaW5SZXF1ZXN0GhoucG9zLnYxLlNldFZvaWRQaW5SZXNwb25zZRJbChJVcGRhdGVWb2lkU2V0dGluZ3MSIS5wb3MudjEuVXBkYXRlVm9pZFNldHRpbmdzUmVxdWVzdBoiLnBvcy52MS5VcGRhdGVWb2lkU2V0dGluZ3NSZXNwb25zZRJVChBTeW5jT2ZmbGluZVNhbGVzEh8ucG9zLnYxLlN5bmNPZmZsaW5lU2FsZXNSZXF1ZXN0GiAucG9zLnYxLlN5bmNPZmZsaW5lU2FsZXNSZXNwb25zZRJVChBNYXJrU2FsZVJldmlld2VkEh8ucG9zLnYxLk1hcmtTYWxlUmV2aWV3ZWRSZXF1ZXN0GiAucG9zLnYxLk1hcmtTYWxlUmV2aWV3ZWRSZXNwb25zZRJbChJHZXRRcmlzUHJvb2ZQb2xpY3kSIS5wb3MudjEuR2V0UXJpc1Byb29mUG9saWN5UmVxdWVzdBoiLnBvcy52MS5HZXRRcmlzUHJvb2ZQb2xpY3lSZXNwb25zZRJkChVVcGRhdGVRcmlzUHJvb2ZQb2xpY3kSJC5wb3MudjEuVXBkYXRlUXJpc1Byb29mUG9saWN5UmVxdWVzdBolLnBvcy52MS5VcGRhdGVRcmlzUHJvb2ZQb2xpY3lSZXNwb25zZUJ7Cgpjb20ucG9zLnYxQglTYWxlUHJvdG9QAVopZ2l0aHViLmNvbS9zeWFocmlkaG8vcG9zL2dlbi9wb3MvdjE7cG9zdjGiAgNQWFiqAgZQb3MuVjHKAgZQb3NcVjHiAhJQb3NcVjFcR1BCTWV0YWRhdGHqAgdQb3M6OlYxYgZwcm90bzM");
 
 /**
  * @generated from message pos.v1.SaleItemInput
@@ -358,6 +358,16 @@ export type Receipt = Message<"pos.v1.Receipt"> & {
    * @generated from field: string client_receipt_no = 25;
    */
   clientReceiptNo: string;
+
+  /**
+   * @generated from field: bool has_proof = 26;
+   */
+  hasProof: boolean;
+
+  /**
+   * @generated from field: string proof_id = 27;
+   */
+  proofId: string;
 };
 
 /**
@@ -483,6 +493,11 @@ export type QrisSettings = Message<"pos.v1.QrisSettings"> & {
    * @generated from field: string nmid = 3;
    */
   nmid: string;
+
+  /**
+   * @generated from field: bool qris_proof_enabled = 6;
+   */
+  qrisProofEnabled: boolean;
 };
 
 /**
@@ -491,6 +506,70 @@ export type QrisSettings = Message<"pos.v1.QrisSettings"> & {
  */
 export const QrisSettingsSchema: GenMessage<QrisSettings> = /*@__PURE__*/
   messageDesc(file_pos_v1_sale, 12);
+
+/**
+ * @generated from message pos.v1.GetQrisProofPolicyRequest
+ */
+export type GetQrisProofPolicyRequest = Message<"pos.v1.GetQrisProofPolicyRequest"> & {
+};
+
+/**
+ * Describes the message pos.v1.GetQrisProofPolicyRequest.
+ * Use `create(GetQrisProofPolicyRequestSchema)` to create a new message.
+ */
+export const GetQrisProofPolicyRequestSchema: GenMessage<GetQrisProofPolicyRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 13);
+
+/**
+ * @generated from message pos.v1.GetQrisProofPolicyResponse
+ */
+export type GetQrisProofPolicyResponse = Message<"pos.v1.GetQrisProofPolicyResponse"> & {
+  /**
+   * @generated from field: bool qris_proof_enabled = 3;
+   */
+  qrisProofEnabled: boolean;
+};
+
+/**
+ * Describes the message pos.v1.GetQrisProofPolicyResponse.
+ * Use `create(GetQrisProofPolicyResponseSchema)` to create a new message.
+ */
+export const GetQrisProofPolicyResponseSchema: GenMessage<GetQrisProofPolicyResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 14);
+
+/**
+ * @generated from message pos.v1.UpdateQrisProofPolicyRequest
+ */
+export type UpdateQrisProofPolicyRequest = Message<"pos.v1.UpdateQrisProofPolicyRequest"> & {
+  /**
+   * @generated from field: bool qris_proof_enabled = 3;
+   */
+  qrisProofEnabled: boolean;
+};
+
+/**
+ * Describes the message pos.v1.UpdateQrisProofPolicyRequest.
+ * Use `create(UpdateQrisProofPolicyRequestSchema)` to create a new message.
+ */
+export const UpdateQrisProofPolicyRequestSchema: GenMessage<UpdateQrisProofPolicyRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 15);
+
+/**
+ * @generated from message pos.v1.UpdateQrisProofPolicyResponse
+ */
+export type UpdateQrisProofPolicyResponse = Message<"pos.v1.UpdateQrisProofPolicyResponse"> & {
+  /**
+   * @generated from field: bool qris_proof_enabled = 3;
+   */
+  qrisProofEnabled: boolean;
+};
+
+/**
+ * Describes the message pos.v1.UpdateQrisProofPolicyResponse.
+ * Use `create(UpdateQrisProofPolicyResponseSchema)` to create a new message.
+ */
+export const UpdateQrisProofPolicyResponseSchema: GenMessage<UpdateQrisProofPolicyResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_sale, 16);
 
 /**
  * @generated from message pos.v1.GetQrisSettingsRequest
@@ -503,7 +582,7 @@ export type GetQrisSettingsRequest = Message<"pos.v1.GetQrisSettingsRequest"> & 
  * Use `create(GetQrisSettingsRequestSchema)` to create a new message.
  */
 export const GetQrisSettingsRequestSchema: GenMessage<GetQrisSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_pos_v1_sale, 13);
+  messageDesc(file_pos_v1_sale, 17);
 
 /**
  * @generated from message pos.v1.GetQrisSettingsResponse
@@ -520,7 +599,7 @@ export type GetQrisSettingsResponse = Message<"pos.v1.GetQrisSettingsResponse"> 
  * Use `create(GetQrisSettingsResponseSchema)` to create a new message.
  */
 export const GetQrisSettingsResponseSchema: GenMessage<GetQrisSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_pos_v1_sale, 14);
+  messageDesc(file_pos_v1_sale, 18);
 
 /**
  * @generated from message pos.v1.UpdateQrisSettingsRequest
@@ -537,7 +616,7 @@ export type UpdateQrisSettingsRequest = Message<"pos.v1.UpdateQrisSettingsReques
  * Use `create(UpdateQrisSettingsRequestSchema)` to create a new message.
  */
 export const UpdateQrisSettingsRequestSchema: GenMessage<UpdateQrisSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_pos_v1_sale, 15);
+  messageDesc(file_pos_v1_sale, 19);
 
 /**
  * @generated from message pos.v1.UpdateQrisSettingsResponse
@@ -554,7 +633,7 @@ export type UpdateQrisSettingsResponse = Message<"pos.v1.UpdateQrisSettingsRespo
  * Use `create(UpdateQrisSettingsResponseSchema)` to create a new message.
  */
 export const UpdateQrisSettingsResponseSchema: GenMessage<UpdateQrisSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_pos_v1_sale, 16);
+  messageDesc(file_pos_v1_sale, 20);
 
 /**
  * @generated from message pos.v1.CreateQrisPaymentRequest
@@ -593,7 +672,7 @@ export type CreateQrisPaymentRequest = Message<"pos.v1.CreateQrisPaymentRequest"
  * Use `create(CreateQrisPaymentRequestSchema)` to create a new message.
  */
 export const CreateQrisPaymentRequestSchema: GenMessage<CreateQrisPaymentRequest> = /*@__PURE__*/
-  messageDesc(file_pos_v1_sale, 17);
+  messageDesc(file_pos_v1_sale, 21);
 
 /**
  * @generated from message pos.v1.CreateQrisPaymentResponse
@@ -650,7 +729,7 @@ export type CreateQrisPaymentResponse = Message<"pos.v1.CreateQrisPaymentRespons
  * Use `create(CreateQrisPaymentResponseSchema)` to create a new message.
  */
 export const CreateQrisPaymentResponseSchema: GenMessage<CreateQrisPaymentResponse> = /*@__PURE__*/
-  messageDesc(file_pos_v1_sale, 18);
+  messageDesc(file_pos_v1_sale, 22);
 
 /**
  * @generated from message pos.v1.ConfirmQrisPaymentRequest
@@ -660,6 +739,11 @@ export type ConfirmQrisPaymentRequest = Message<"pos.v1.ConfirmQrisPaymentReques
    * @generated from field: string transaction_id = 1;
    */
   transactionId: string;
+
+  /**
+   * @generated from field: string proof_id = 2;
+   */
+  proofId: string;
 };
 
 /**
@@ -667,7 +751,7 @@ export type ConfirmQrisPaymentRequest = Message<"pos.v1.ConfirmQrisPaymentReques
  * Use `create(ConfirmQrisPaymentRequestSchema)` to create a new message.
  */
 export const ConfirmQrisPaymentRequestSchema: GenMessage<ConfirmQrisPaymentRequest> = /*@__PURE__*/
-  messageDesc(file_pos_v1_sale, 19);
+  messageDesc(file_pos_v1_sale, 23);
 
 /**
  * @generated from message pos.v1.GetStockFeatureSettingRequest
@@ -680,7 +764,7 @@ export type GetStockFeatureSettingRequest = Message<"pos.v1.GetStockFeatureSetti
  * Use `create(GetStockFeatureSettingRequestSchema)` to create a new message.
  */
 export const GetStockFeatureSettingRequestSchema: GenMessage<GetStockFeatureSettingRequest> = /*@__PURE__*/
-  messageDesc(file_pos_v1_sale, 20);
+  messageDesc(file_pos_v1_sale, 24);
 
 /**
  * @generated from message pos.v1.GetStockFeatureSettingResponse
@@ -697,7 +781,7 @@ export type GetStockFeatureSettingResponse = Message<"pos.v1.GetStockFeatureSett
  * Use `create(GetStockFeatureSettingResponseSchema)` to create a new message.
  */
 export const GetStockFeatureSettingResponseSchema: GenMessage<GetStockFeatureSettingResponse> = /*@__PURE__*/
-  messageDesc(file_pos_v1_sale, 21);
+  messageDesc(file_pos_v1_sale, 25);
 
 /**
  * @generated from message pos.v1.UpdateStockFeatureSettingRequest
@@ -714,7 +798,7 @@ export type UpdateStockFeatureSettingRequest = Message<"pos.v1.UpdateStockFeatur
  * Use `create(UpdateStockFeatureSettingRequestSchema)` to create a new message.
  */
 export const UpdateStockFeatureSettingRequestSchema: GenMessage<UpdateStockFeatureSettingRequest> = /*@__PURE__*/
-  messageDesc(file_pos_v1_sale, 22);
+  messageDesc(file_pos_v1_sale, 26);
 
 /**
  * @generated from message pos.v1.UpdateStockFeatureSettingResponse
@@ -731,7 +815,7 @@ export type UpdateStockFeatureSettingResponse = Message<"pos.v1.UpdateStockFeatu
  * Use `create(UpdateStockFeatureSettingResponseSchema)` to create a new message.
  */
 export const UpdateStockFeatureSettingResponseSchema: GenMessage<UpdateStockFeatureSettingResponse> = /*@__PURE__*/
-  messageDesc(file_pos_v1_sale, 23);
+  messageDesc(file_pos_v1_sale, 27);
 
 /**
  * @generated from message pos.v1.VoidSaleRequest
@@ -763,7 +847,7 @@ export type VoidSaleRequest = Message<"pos.v1.VoidSaleRequest"> & {
  * Use `create(VoidSaleRequestSchema)` to create a new message.
  */
 export const VoidSaleRequestSchema: GenMessage<VoidSaleRequest> = /*@__PURE__*/
-  messageDesc(file_pos_v1_sale, 24);
+  messageDesc(file_pos_v1_sale, 28);
 
 /**
  * @generated from message pos.v1.VoidedStockItem
@@ -790,7 +874,7 @@ export type VoidedStockItem = Message<"pos.v1.VoidedStockItem"> & {
  * Use `create(VoidedStockItemSchema)` to create a new message.
  */
 export const VoidedStockItemSchema: GenMessage<VoidedStockItem> = /*@__PURE__*/
-  messageDesc(file_pos_v1_sale, 25);
+  messageDesc(file_pos_v1_sale, 29);
 
 /**
  * @generated from message pos.v1.VoidSaleResponse
@@ -842,7 +926,7 @@ export type VoidSaleResponse = Message<"pos.v1.VoidSaleResponse"> & {
  * Use `create(VoidSaleResponseSchema)` to create a new message.
  */
 export const VoidSaleResponseSchema: GenMessage<VoidSaleResponse> = /*@__PURE__*/
-  messageDesc(file_pos_v1_sale, 26);
+  messageDesc(file_pos_v1_sale, 30);
 
 /**
  * @generated from message pos.v1.VoidSettings
@@ -864,7 +948,7 @@ export type VoidSettings = Message<"pos.v1.VoidSettings"> & {
  * Use `create(VoidSettingsSchema)` to create a new message.
  */
 export const VoidSettingsSchema: GenMessage<VoidSettings> = /*@__PURE__*/
-  messageDesc(file_pos_v1_sale, 27);
+  messageDesc(file_pos_v1_sale, 31);
 
 /**
  * @generated from message pos.v1.GetVoidSettingsRequest
@@ -877,7 +961,7 @@ export type GetVoidSettingsRequest = Message<"pos.v1.GetVoidSettingsRequest"> & 
  * Use `create(GetVoidSettingsRequestSchema)` to create a new message.
  */
 export const GetVoidSettingsRequestSchema: GenMessage<GetVoidSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_pos_v1_sale, 28);
+  messageDesc(file_pos_v1_sale, 32);
 
 /**
  * @generated from message pos.v1.GetVoidSettingsResponse
@@ -894,7 +978,7 @@ export type GetVoidSettingsResponse = Message<"pos.v1.GetVoidSettingsResponse"> 
  * Use `create(GetVoidSettingsResponseSchema)` to create a new message.
  */
 export const GetVoidSettingsResponseSchema: GenMessage<GetVoidSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_pos_v1_sale, 29);
+  messageDesc(file_pos_v1_sale, 33);
 
 /**
  * @generated from message pos.v1.SetVoidPinRequest
@@ -916,7 +1000,7 @@ export type SetVoidPinRequest = Message<"pos.v1.SetVoidPinRequest"> & {
  * Use `create(SetVoidPinRequestSchema)` to create a new message.
  */
 export const SetVoidPinRequestSchema: GenMessage<SetVoidPinRequest> = /*@__PURE__*/
-  messageDesc(file_pos_v1_sale, 30);
+  messageDesc(file_pos_v1_sale, 34);
 
 /**
  * @generated from message pos.v1.SetVoidPinResponse
@@ -933,7 +1017,7 @@ export type SetVoidPinResponse = Message<"pos.v1.SetVoidPinResponse"> & {
  * Use `create(SetVoidPinResponseSchema)` to create a new message.
  */
 export const SetVoidPinResponseSchema: GenMessage<SetVoidPinResponse> = /*@__PURE__*/
-  messageDesc(file_pos_v1_sale, 31);
+  messageDesc(file_pos_v1_sale, 35);
 
 /**
  * @generated from message pos.v1.UpdateVoidSettingsRequest
@@ -950,7 +1034,7 @@ export type UpdateVoidSettingsRequest = Message<"pos.v1.UpdateVoidSettingsReques
  * Use `create(UpdateVoidSettingsRequestSchema)` to create a new message.
  */
 export const UpdateVoidSettingsRequestSchema: GenMessage<UpdateVoidSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_pos_v1_sale, 32);
+  messageDesc(file_pos_v1_sale, 36);
 
 /**
  * @generated from message pos.v1.UpdateVoidSettingsResponse
@@ -967,7 +1051,7 @@ export type UpdateVoidSettingsResponse = Message<"pos.v1.UpdateVoidSettingsRespo
  * Use `create(UpdateVoidSettingsResponseSchema)` to create a new message.
  */
 export const UpdateVoidSettingsResponseSchema: GenMessage<UpdateVoidSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_pos_v1_sale, 33);
+  messageDesc(file_pos_v1_sale, 37);
 
 /**
  * @generated from message pos.v1.OfflineSaleItemInput
@@ -999,7 +1083,7 @@ export type OfflineSaleItemInput = Message<"pos.v1.OfflineSaleItemInput"> & {
  * Use `create(OfflineSaleItemInputSchema)` to create a new message.
  */
 export const OfflineSaleItemInputSchema: GenMessage<OfflineSaleItemInput> = /*@__PURE__*/
-  messageDesc(file_pos_v1_sale, 34);
+  messageDesc(file_pos_v1_sale, 38);
 
 /**
  * @generated from message pos.v1.OfflineSaleInput
@@ -1051,7 +1135,7 @@ export type OfflineSaleInput = Message<"pos.v1.OfflineSaleInput"> & {
  * Use `create(OfflineSaleInputSchema)` to create a new message.
  */
 export const OfflineSaleInputSchema: GenMessage<OfflineSaleInput> = /*@__PURE__*/
-  messageDesc(file_pos_v1_sale, 35);
+  messageDesc(file_pos_v1_sale, 39);
 
 /**
  * @generated from message pos.v1.SyncOfflineSalesRequest
@@ -1068,7 +1152,7 @@ export type SyncOfflineSalesRequest = Message<"pos.v1.SyncOfflineSalesRequest"> 
  * Use `create(SyncOfflineSalesRequestSchema)` to create a new message.
  */
 export const SyncOfflineSalesRequestSchema: GenMessage<SyncOfflineSalesRequest> = /*@__PURE__*/
-  messageDesc(file_pos_v1_sale, 36);
+  messageDesc(file_pos_v1_sale, 40);
 
 /**
  * @generated from message pos.v1.OfflineSyncItemResult
@@ -1117,7 +1201,7 @@ export type OfflineSyncItemResult = Message<"pos.v1.OfflineSyncItemResult"> & {
  * Use `create(OfflineSyncItemResultSchema)` to create a new message.
  */
 export const OfflineSyncItemResultSchema: GenMessage<OfflineSyncItemResult> = /*@__PURE__*/
-  messageDesc(file_pos_v1_sale, 37);
+  messageDesc(file_pos_v1_sale, 41);
 
 /**
  * @generated from message pos.v1.SyncOfflineSalesResponse
@@ -1134,7 +1218,7 @@ export type SyncOfflineSalesResponse = Message<"pos.v1.SyncOfflineSalesResponse"
  * Use `create(SyncOfflineSalesResponseSchema)` to create a new message.
  */
 export const SyncOfflineSalesResponseSchema: GenMessage<SyncOfflineSalesResponse> = /*@__PURE__*/
-  messageDesc(file_pos_v1_sale, 38);
+  messageDesc(file_pos_v1_sale, 42);
 
 /**
  * @generated from message pos.v1.MarkSaleReviewedRequest
@@ -1151,7 +1235,7 @@ export type MarkSaleReviewedRequest = Message<"pos.v1.MarkSaleReviewedRequest"> 
  * Use `create(MarkSaleReviewedRequestSchema)` to create a new message.
  */
 export const MarkSaleReviewedRequestSchema: GenMessage<MarkSaleReviewedRequest> = /*@__PURE__*/
-  messageDesc(file_pos_v1_sale, 39);
+  messageDesc(file_pos_v1_sale, 43);
 
 /**
  * @generated from message pos.v1.MarkSaleReviewedResponse
@@ -1173,7 +1257,7 @@ export type MarkSaleReviewedResponse = Message<"pos.v1.MarkSaleReviewedResponse"
  * Use `create(MarkSaleReviewedResponseSchema)` to create a new message.
  */
 export const MarkSaleReviewedResponseSchema: GenMessage<MarkSaleReviewedResponse> = /*@__PURE__*/
-  messageDesc(file_pos_v1_sale, 40);
+  messageDesc(file_pos_v1_sale, 44);
 
 /**
  * @generated from enum pos.v1.PaymentMethod
@@ -1327,6 +1411,22 @@ export const SaleService: GenService<{
     methodKind: "unary";
     input: typeof MarkSaleReviewedRequestSchema;
     output: typeof MarkSaleReviewedResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.SaleService.GetQrisProofPolicy
+   */
+  getQrisProofPolicy: {
+    methodKind: "unary";
+    input: typeof GetQrisProofPolicyRequestSchema;
+    output: typeof GetQrisProofPolicyResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.SaleService.UpdateQrisProofPolicy
+   */
+  updateQrisProofPolicy: {
+    methodKind: "unary";
+    input: typeof UpdateQrisProofPolicyRequestSchema;
+    output: typeof UpdateQrisProofPolicyResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_pos_v1_sale, 0);

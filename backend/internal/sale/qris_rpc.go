@@ -50,12 +50,56 @@ func (s *Service) GetQrisSettings(
 	}
 
 	merchantName, nmid, _ := ValidateStaticQris(payload)
+	var qrisProofEnabled bool
+	if s.q != nil {
+		var pErr error
+		qrisProofEnabled, pErr = s.q.GetQrisProofPolicy(ctx)
+		if pErr != nil && !errors.Is(pErr, pgx.ErrNoRows) {
+			return nil, connect.NewError(connect.CodeInternal, pErr)
+		}
+	}
 	return connect.NewResponse(&posv1.GetQrisSettingsResponse{
 		Settings: &posv1.QrisSettings{
-			Configured:   true,
-			MerchantName: merchantName,
-			Nmid:         nmid,
+			Configured:       true,
+			MerchantName:     merchantName,
+			Nmid:             nmid,
+			QrisProofEnabled: qrisProofEnabled,
 		},
+	}), nil
+}
+
+func (s *Service) GetQrisProofPolicy(
+	ctx context.Context,
+	_ *connect.Request[posv1.GetQrisProofPolicyRequest],
+) (*connect.Response[posv1.GetQrisProofPolicyResponse], error) {
+	if _, ok := auth.FromContext(ctx); !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sesi tidak valid, silakan login kembali"))
+	}
+	qrisProofEnabled, err := s.q.GetQrisProofPolicy(ctx)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return connect.NewResponse(&posv1.GetQrisProofPolicyResponse{}), nil
+	}
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(&posv1.GetQrisProofPolicyResponse{
+		QrisProofEnabled: qrisProofEnabled,
+	}), nil
+}
+
+func (s *Service) UpdateQrisProofPolicy(
+	ctx context.Context,
+	req *connect.Request[posv1.UpdateQrisProofPolicyRequest],
+) (*connect.Response[posv1.UpdateQrisProofPolicyResponse], error) {
+	if err := auth.RequireOwner(ctx); err != nil {
+		return nil, err
+	}
+	updated, err := s.q.UpdateQrisProofPolicy(ctx, req.Msg.QrisProofEnabled)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(&posv1.UpdateQrisProofPolicyResponse{
+		QrisProofEnabled: updated,
 	}), nil
 }
 
@@ -279,12 +323,30 @@ func (s *Service) ConfirmQrisPayment(
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("transaction_id bukan UUID valid"))
 	}
 
+	rawProofID := strings.TrimSpace(req.Msg.ProofId)
+	var proofID uuid.UUID
+	if rawProofID != "" {
+		parsedProof, pErr := uuid.Parse(rawProofID)
+		if pErr != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("proof_id bukan UUID valid"))
+		}
+		proofID = parsedProof
+	}
+
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	defer tx.Rollback(ctx)
 	qtx := s.q.WithTx(tx)
+
+	qrisProofEnabled, polErr := qtx.GetQrisProofPolicy(ctx)
+	if polErr != nil && !errors.Is(polErr, pgx.ErrNoRows) {
+		return nil, connect.NewError(connect.CodeInternal, polErr)
+	}
+	if qrisProofEnabled && rawProofID == "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("Foto bukti transfer wajib diambil."))
+	}
 
 	saleRow, err := qtx.ConfirmQrisSale(ctx, txID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -365,6 +427,23 @@ func (s *Service) ConfirmQrisPayment(
 		}
 	}
 
+	var linkedProofID string
+	if rawProofID != "" {
+		linked, linkErr := qtx.LinkPendingProofToTransaction(ctx, db.LinkPendingProofToTransactionParams{
+			ID:            proofID,
+			TransactionID: pgtype.UUID{Bytes: txID, Valid: true},
+			StoreID:       1,
+			UploadedBy:    cashier.ID,
+		})
+		if errors.Is(linkErr, pgx.ErrNoRows) {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("bukti transfer tidak ditemukan atau sudah dipakai"))
+		}
+		if linkErr != nil {
+			return nil, connect.NewError(connect.CodeInternal, linkErr)
+		}
+		linkedProofID = linked.ID.String()
+	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -399,6 +478,8 @@ func (s *Service) ConfirmQrisPayment(
 			DiscountAmount: saleRow.DiscountAmount,
 			DiscountName:   saleRow.DiscountName,
 			CouponCode:     saleRow.CouponCode,
+			HasProof:       linkedProofID != "",
+			ProofId:        linkedProofID,
 		}); pubErr != nil {
 			log.Println("gagal publish event penjualan QRIS:", pubErr)
 		}

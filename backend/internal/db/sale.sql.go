@@ -113,11 +113,14 @@ SELECT
     p.change_amount,
     COALESCE(s.cashier_id, '00000000-0000-0000-0000-000000000000'::uuid) AS cashier_id,
     COALESCE(NULLIF(btrim(e.name), ''), e.email, 'Kasir') AS cashier_name,
-    COALESCE(NULLIF(btrim(ve.name), ''), ve.email, '') AS voided_by_name
+    COALESCE(NULLIF(btrim(ve.name), ''), ve.email, '') AS voided_by_name,
+    (pp.id IS NOT NULL)::boolean AS has_proof,
+    COALESCE(pp.id::text, '')::text AS proof_id
 FROM sales s
 JOIN payments p ON p.sale_id = s.id
 LEFT JOIN employees e ON e.id = s.cashier_id
 LEFT JOIN employees ve ON ve.id = s.voided_by
+LEFT JOIN payment_proofs pp ON pp.transaction_id = s.id AND pp.deleted_at IS NULL
 WHERE s.id = $1
 `
 
@@ -146,6 +149,8 @@ type GetReceiptSaleRow struct {
 	CashierID       pgtype.UUID
 	CashierName     string
 	VoidedByName    string
+	HasProof        bool
+	ProofID         string
 }
 
 func (q *Queries) GetReceiptSale(ctx context.Context, id uuid.UUID) (GetReceiptSaleRow, error) {
@@ -176,6 +181,8 @@ func (q *Queries) GetReceiptSale(ctx context.Context, id uuid.UUID) (GetReceiptS
 		&i.CashierID,
 		&i.CashierName,
 		&i.VoidedByName,
+		&i.HasProof,
+		&i.ProofID,
 	)
 	return i, err
 }
@@ -630,10 +637,13 @@ SELECT
     p.cash_received,
     p.change_amount,
     COALESCE(s.cashier_id, '00000000-0000-0000-0000-000000000000'::uuid) AS cashier_id,
-    COALESCE(NULLIF(btrim(e.name), ''), e.email, 'Kasir') AS cashier_name
+    COALESCE(NULLIF(btrim(e.name), ''), e.email, 'Kasir') AS cashier_name,
+    (pp.id IS NOT NULL)::boolean AS has_proof,
+    COALESCE(pp.id::text, '')::text AS proof_id
 FROM sales s
 JOIN payments p ON p.sale_id = s.id
 LEFT JOIN employees e ON e.id = s.cashier_id
+LEFT JOIN payment_proofs pp ON pp.transaction_id = s.id AND pp.deleted_at IS NULL
 WHERE s.status = 'paid'
   AND s.created_at > $1::timestamptz
 ORDER BY s.created_at DESC
@@ -659,6 +669,8 @@ type ListRecentSalesRow struct {
 	ChangeAmount   int64
 	CashierID      pgtype.UUID
 	CashierName    string
+	HasProof       bool
+	ProofID        string
 }
 
 func (q *Queries) ListRecentSales(ctx context.Context, arg ListRecentSalesParams) ([]ListRecentSalesRow, error) {
@@ -684,6 +696,8 @@ func (q *Queries) ListRecentSales(ctx context.Context, arg ListRecentSalesParams
 			&i.ChangeAmount,
 			&i.CashierID,
 			&i.CashierName,
+			&i.HasProof,
+			&i.ProofID,
 		); err != nil {
 			return nil, err
 		}

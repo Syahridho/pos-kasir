@@ -77,6 +77,12 @@ const (
 	// SaleServiceMarkSaleReviewedProcedure is the fully-qualified name of the SaleService's
 	// MarkSaleReviewed RPC.
 	SaleServiceMarkSaleReviewedProcedure = "/pos.v1.SaleService/MarkSaleReviewed"
+	// SaleServiceGetQrisProofPolicyProcedure is the fully-qualified name of the SaleService's
+	// GetQrisProofPolicy RPC.
+	SaleServiceGetQrisProofPolicyProcedure = "/pos.v1.SaleService/GetQrisProofPolicy"
+	// SaleServiceUpdateQrisProofPolicyProcedure is the fully-qualified name of the SaleService's
+	// UpdateQrisProofPolicy RPC.
+	SaleServiceUpdateQrisProofPolicyProcedure = "/pos.v1.SaleService/UpdateQrisProofPolicy"
 )
 
 // SaleServiceClient is a client for the pos.v1.SaleService service.
@@ -97,6 +103,8 @@ type SaleServiceClient interface {
 	UpdateVoidSettings(context.Context, *connect.Request[v1.UpdateVoidSettingsRequest]) (*connect.Response[v1.UpdateVoidSettingsResponse], error)
 	SyncOfflineSales(context.Context, *connect.Request[v1.SyncOfflineSalesRequest]) (*connect.Response[v1.SyncOfflineSalesResponse], error)
 	MarkSaleReviewed(context.Context, *connect.Request[v1.MarkSaleReviewedRequest]) (*connect.Response[v1.MarkSaleReviewedResponse], error)
+	GetQrisProofPolicy(context.Context, *connect.Request[v1.GetQrisProofPolicyRequest]) (*connect.Response[v1.GetQrisProofPolicyResponse], error)
+	UpdateQrisProofPolicy(context.Context, *connect.Request[v1.UpdateQrisProofPolicyRequest]) (*connect.Response[v1.UpdateQrisProofPolicyResponse], error)
 }
 
 // NewSaleServiceClient constructs a client for the pos.v1.SaleService service. By default, it uses
@@ -206,6 +214,18 @@ func NewSaleServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(saleServiceMethods.ByName("MarkSaleReviewed")),
 			connect.WithClientOptions(opts...),
 		),
+		getQrisProofPolicy: connect.NewClient[v1.GetQrisProofPolicyRequest, v1.GetQrisProofPolicyResponse](
+			httpClient,
+			baseURL+SaleServiceGetQrisProofPolicyProcedure,
+			connect.WithSchema(saleServiceMethods.ByName("GetQrisProofPolicy")),
+			connect.WithClientOptions(opts...),
+		),
+		updateQrisProofPolicy: connect.NewClient[v1.UpdateQrisProofPolicyRequest, v1.UpdateQrisProofPolicyResponse](
+			httpClient,
+			baseURL+SaleServiceUpdateQrisProofPolicyProcedure,
+			connect.WithSchema(saleServiceMethods.ByName("UpdateQrisProofPolicy")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -227,6 +247,8 @@ type saleServiceClient struct {
 	updateVoidSettings         *connect.Client[v1.UpdateVoidSettingsRequest, v1.UpdateVoidSettingsResponse]
 	syncOfflineSales           *connect.Client[v1.SyncOfflineSalesRequest, v1.SyncOfflineSalesResponse]
 	markSaleReviewed           *connect.Client[v1.MarkSaleReviewedRequest, v1.MarkSaleReviewedResponse]
+	getQrisProofPolicy         *connect.Client[v1.GetQrisProofPolicyRequest, v1.GetQrisProofPolicyResponse]
+	updateQrisProofPolicy      *connect.Client[v1.UpdateQrisProofPolicyRequest, v1.UpdateQrisProofPolicyResponse]
 }
 
 // CreateSale calls pos.v1.SaleService.CreateSale.
@@ -309,6 +331,16 @@ func (c *saleServiceClient) MarkSaleReviewed(ctx context.Context, req *connect.R
 	return c.markSaleReviewed.CallUnary(ctx, req)
 }
 
+// GetQrisProofPolicy calls pos.v1.SaleService.GetQrisProofPolicy.
+func (c *saleServiceClient) GetQrisProofPolicy(ctx context.Context, req *connect.Request[v1.GetQrisProofPolicyRequest]) (*connect.Response[v1.GetQrisProofPolicyResponse], error) {
+	return c.getQrisProofPolicy.CallUnary(ctx, req)
+}
+
+// UpdateQrisProofPolicy calls pos.v1.SaleService.UpdateQrisProofPolicy.
+func (c *saleServiceClient) UpdateQrisProofPolicy(ctx context.Context, req *connect.Request[v1.UpdateQrisProofPolicyRequest]) (*connect.Response[v1.UpdateQrisProofPolicyResponse], error) {
+	return c.updateQrisProofPolicy.CallUnary(ctx, req)
+}
+
 // SaleServiceHandler is an implementation of the pos.v1.SaleService service.
 type SaleServiceHandler interface {
 	CreateSale(context.Context, *connect.Request[v1.CreateSaleRequest]) (*connect.Response[v1.CreateSaleResponse], error)
@@ -327,6 +359,8 @@ type SaleServiceHandler interface {
 	UpdateVoidSettings(context.Context, *connect.Request[v1.UpdateVoidSettingsRequest]) (*connect.Response[v1.UpdateVoidSettingsResponse], error)
 	SyncOfflineSales(context.Context, *connect.Request[v1.SyncOfflineSalesRequest]) (*connect.Response[v1.SyncOfflineSalesResponse], error)
 	MarkSaleReviewed(context.Context, *connect.Request[v1.MarkSaleReviewedRequest]) (*connect.Response[v1.MarkSaleReviewedResponse], error)
+	GetQrisProofPolicy(context.Context, *connect.Request[v1.GetQrisProofPolicyRequest]) (*connect.Response[v1.GetQrisProofPolicyResponse], error)
+	UpdateQrisProofPolicy(context.Context, *connect.Request[v1.UpdateQrisProofPolicyRequest]) (*connect.Response[v1.UpdateQrisProofPolicyResponse], error)
 }
 
 // NewSaleServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -432,6 +466,18 @@ func NewSaleServiceHandler(svc SaleServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(saleServiceMethods.ByName("MarkSaleReviewed")),
 		connect.WithHandlerOptions(opts...),
 	)
+	saleServiceGetQrisProofPolicyHandler := connect.NewUnaryHandler(
+		SaleServiceGetQrisProofPolicyProcedure,
+		svc.GetQrisProofPolicy,
+		connect.WithSchema(saleServiceMethods.ByName("GetQrisProofPolicy")),
+		connect.WithHandlerOptions(opts...),
+	)
+	saleServiceUpdateQrisProofPolicyHandler := connect.NewUnaryHandler(
+		SaleServiceUpdateQrisProofPolicyProcedure,
+		svc.UpdateQrisProofPolicy,
+		connect.WithSchema(saleServiceMethods.ByName("UpdateQrisProofPolicy")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/pos.v1.SaleService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SaleServiceCreateSaleProcedure:
@@ -466,6 +512,10 @@ func NewSaleServiceHandler(svc SaleServiceHandler, opts ...connect.HandlerOption
 			saleServiceSyncOfflineSalesHandler.ServeHTTP(w, r)
 		case SaleServiceMarkSaleReviewedProcedure:
 			saleServiceMarkSaleReviewedHandler.ServeHTTP(w, r)
+		case SaleServiceGetQrisProofPolicyProcedure:
+			saleServiceGetQrisProofPolicyHandler.ServeHTTP(w, r)
+		case SaleServiceUpdateQrisProofPolicyProcedure:
+			saleServiceUpdateQrisProofPolicyHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -537,4 +587,12 @@ func (UnimplementedSaleServiceHandler) SyncOfflineSales(context.Context, *connec
 
 func (UnimplementedSaleServiceHandler) MarkSaleReviewed(context.Context, *connect.Request[v1.MarkSaleReviewedRequest]) (*connect.Response[v1.MarkSaleReviewedResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.SaleService.MarkSaleReviewed is not implemented"))
+}
+
+func (UnimplementedSaleServiceHandler) GetQrisProofPolicy(context.Context, *connect.Request[v1.GetQrisProofPolicyRequest]) (*connect.Response[v1.GetQrisProofPolicyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.SaleService.GetQrisProofPolicy is not implemented"))
+}
+
+func (UnimplementedSaleServiceHandler) UpdateQrisProofPolicy(context.Context, *connect.Request[v1.UpdateQrisProofPolicyRequest]) (*connect.Response[v1.UpdateQrisProofPolicyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.SaleService.UpdateQrisProofPolicy is not implemented"))
 }

@@ -41,6 +41,8 @@ function toSaleEventData(m: SaleEvent): SaleEventData {
     discountAmount: Number(m.discountAmount || 0),
     discountName: m.discountName || "",
     couponCode: m.couponCode || "",
+    hasProof: m.hasProof,
+    proofId: m.proofId || "",
   };
 }
 
@@ -176,6 +178,17 @@ export function useSalesStream() {
                     if (!cancelled) setSummary(toTodaySummary(sumRes));
                   })
                   .catch(() => {});
+                continue;
+              }
+              if (msg.event.value.eventType === "proof_updated") {
+                const updatedId = msg.event.value.id;
+                const hasProof = msg.event.value.hasProof;
+                const proofId = msg.event.value.proofId || "";
+                setFeed((prev) =>
+                  prev.map((s) =>
+                    s.id === updatedId ? { ...s, hasProof, proofId } : s,
+                  ),
+                );
                 continue;
               }
               const ev = toSaleEventData(msg.event.value);

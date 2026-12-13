@@ -34,6 +34,7 @@ var ownerOnlyProcedures = map[string]bool{
 	"/pos.v1.SaleService/SetVoidPin":                 true,
 	"/pos.v1.SaleService/UpdateVoidSettings":         true,
 	"/pos.v1.SaleService/MarkSaleReviewed":           true,
+	"/pos.v1.SaleService/UpdateQrisProofPolicy":      true,
 	"/pos.v1.DiscountService/ListDiscounts":          true,
 	"/pos.v1.DiscountService/CreateDiscount":         true,
 	"/pos.v1.DiscountService/UpdateDiscount":         true,

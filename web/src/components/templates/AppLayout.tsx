@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { WifiOff } from "lucide-react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
@@ -36,6 +37,28 @@ export function AppLayout() {
   const { settings: workSettings } = useWorkScheduleSettings();
   const location = useLocation();
   const navigate = useNavigate();
+  const headerRef = useRef<HTMLElement | null>(null);
+  const [headerHeight, setHeaderHeight] = useState(66);
+
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const updateHeight = () => {
+      const h = el.getBoundingClientRect().height;
+      if (h > 0) setHeaderHeight(Math.round(h));
+    };
+    updateHeight();
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(updateHeight)
+        : null;
+    ro?.observe(el);
+    window.addEventListener("resize", updateHeight);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", updateHeight);
+    };
+  }, []);
 
   if (!employee) return null;
 
@@ -46,11 +69,17 @@ export function AppLayout() {
   );
 
   return (
-    <div className="min-h-dvh bg-surface-muted">
-      <header className="border-b-2 border-border bg-surface pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
-        <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-4">
-            <span className="text-sm font-semibold text-foreground">
+    <div
+      style={{ "--header-h": `${headerHeight}px` } as React.CSSProperties}
+      className="min-h-dvh overflow-x-clip bg-surface-muted"
+    >
+      <header
+        ref={headerRef}
+        className="sticky top-0 z-30 border-b-2 border-border bg-surface pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
+      >
+        <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-4">
+            <span className="truncate text-sm font-semibold text-foreground">
               POS Kasir
             </span>
 
@@ -90,7 +119,7 @@ export function AppLayout() {
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <OfflineStatusBadge
               connection={shell.connection}
               isSyncing={shell.isSyncing}
@@ -121,7 +150,7 @@ export function AppLayout() {
         </div>
       </header>
 
-      <main>
+      <main className="pb-24 sm:pb-6">
         {shell.isOffline && offlineExpired ? (
           <div className="p-4 md:p-6">
             <div className="mx-auto max-w-md rounded-xl border bg-background p-6 text-center shadow-sm">

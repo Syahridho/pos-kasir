@@ -85,6 +85,8 @@ type SaleSummaryRow struct {
 	NeedsReview     bool                   `protobuf:"varint,14,opt,name=needs_review,json=needsReview,proto3" json:"needs_review,omitempty"`
 	ReviewReason    string                 `protobuf:"bytes,15,opt,name=review_reason,json=reviewReason,proto3" json:"review_reason,omitempty"`
 	ClientReceiptNo string                 `protobuf:"bytes,16,opt,name=client_receipt_no,json=clientReceiptNo,proto3" json:"client_receipt_no,omitempty"`
+	HasProof        bool                   `protobuf:"varint,17,opt,name=has_proof,json=hasProof,proto3" json:"has_proof,omitempty"`
+	ProofId         string                 `protobuf:"bytes,18,opt,name=proof_id,json=proofId,proto3" json:"proof_id,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -227,6 +229,20 @@ func (x *SaleSummaryRow) GetReviewReason() string {
 func (x *SaleSummaryRow) GetClientReceiptNo() string {
 	if x != nil {
 		return x.ClientReceiptNo
+	}
+	return ""
+}
+
+func (x *SaleSummaryRow) GetHasProof() bool {
+	if x != nil {
+		return x.HasProof
+	}
+	return false
+}
+
+func (x *SaleSummaryRow) GetProofId() string {
+	if x != nil {
+		return x.ProofId
 	}
 	return ""
 }
@@ -1179,7 +1195,7 @@ var File_pos_v1_report_proto protoreflect.FileDescriptor
 
 const file_pos_v1_report_proto_rawDesc = "" +
 	"\n" +
-	"\x13pos/v1/report.proto\x12\x06pos.v1\x1a\x11pos/v1/sale.proto\"\xac\x04\n" +
+	"\x13pos/v1/report.proto\x12\x06pos.v1\x1a\x11pos/v1/sale.proto\"\xe4\x04\n" +
 	"\x0eSaleSummaryRow\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -1200,7 +1216,9 @@ const file_pos_v1_report_proto_rawDesc = "" +
 	"\x06source\x18\r \x01(\tR\x06source\x12!\n" +
 	"\fneeds_review\x18\x0e \x01(\bR\vneedsReview\x12#\n" +
 	"\rreview_reason\x18\x0f \x01(\tR\freviewReason\x12*\n" +
-	"\x11client_receipt_no\x18\x10 \x01(\tR\x0fclientReceiptNo\"\x8d\x02\n" +
+	"\x11client_receipt_no\x18\x10 \x01(\tR\x0fclientReceiptNo\x12\x1b\n" +
+	"\thas_proof\x18\x11 \x01(\bR\bhasProof\x12\x19\n" +
+	"\bproof_id\x18\x12 \x01(\tR\aproofId\"\x8d\x02\n" +
 	"\x10ListSalesRequest\x12\x12\n" +
 	"\x04from\x18\x01 \x01(\tR\x04from\x12\x0e\n" +
 	"\x02to\x18\x02 \x01(\tR\x02to\x12\x1d\n" +

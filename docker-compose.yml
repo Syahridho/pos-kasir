@@ -22,3 +22,6 @@ services:
 volumes:
   pos-pgdata:
   pos-redisdata:
+  # Mount volume ini ke PROOF_STORAGE_DIR (mis. /data/proofs) pada container backend
+  # agar file bukti transfer QRIS persisten saat container di-recreate:
+  # pos-proofs:

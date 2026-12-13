@@ -16,6 +16,7 @@ import { ReportService } from "./gen/pos/v1/report_pb";
 import { SalesMonitorService } from "./gen/pos/v1/sales_monitor_pb";
 import { ShiftService } from "./gen/pos/v1/shift_pb";
 import { WorkScheduleService } from "./gen/pos/v1/work_schedule_pb";
+import { PaymentProofService } from "./gen/pos/v1/payment_proof_pb";
 
 /** Satu tempat untuk alamat backend. Kosong = memakai origin yang sama (proxy dev). */
 export const API_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
@@ -43,6 +44,7 @@ export const productClient = createClient(ProductService, transport);
 export const saleClient = createClient(SaleService, transport);
 export const employeeClient = createClient(EmployeeService, transport);
 export const salesMonitorClient = createClient(SalesMonitorService, transport);
+export const paymentProofClient = createClient(PaymentProofService, transport);
 export const discountClient = createClient(DiscountService, transport);
 export const reportClient = createClient(ReportService, transport);
 export const shiftClient = createClient(ShiftService, transport);
@@ -166,6 +168,8 @@ export async function getReceipt(transactionId: string): Promise<ReceiptData> {
     voidNote: r.voidNote || "",
     refundAmount: Number(r.refundAmount || 0),
     refundMethod: r.refundMethod || "",
+    hasProof: r.hasProof,
+    proofId: r.proofId || "",
     store: {
       storeName: r.store?.storeName ?? "Toko POS",
       address: r.store?.address ?? "",
@@ -194,6 +198,28 @@ export async function updateStoreReceiptSettings(
     address: res.settings?.address ?? settings.address,
     phone: res.settings?.phone ?? settings.phone,
     footerText: res.settings?.footerText ?? settings.footerText,
+  };
+}
+
+export async function getQrisProofPolicy(): Promise<{
+  qrisProofEnabled: boolean;
+}> {
+  const res = await saleClient.getQrisProofPolicy({});
+  return {
+    qrisProofEnabled: res.qrisProofEnabled,
+  };
+}
+
+export async function updateQrisProofPolicy(
+  qrisProofEnabled: boolean,
+): Promise<{
+  qrisProofEnabled: boolean;
+}> {
+  const res = await saleClient.updateQrisProofPolicy({
+    qrisProofEnabled,
+  });
+  return {
+    qrisProofEnabled: res.qrisProofEnabled,
   };
 }
 

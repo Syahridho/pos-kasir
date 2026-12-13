@@ -21,6 +21,8 @@ export type SaleEventData = {
   discountAmount?: number;
   discountName?: string;
   couponCode?: string;
+  hasProof?: boolean;
+  proofId?: string;
 };
 
 export type TopProduct = {

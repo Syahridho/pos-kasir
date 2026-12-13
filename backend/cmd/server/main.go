@@ -5,8 +5,10 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"connectrpc.com/connect"
@@ -23,6 +25,7 @@ import (
 	"github.com/syahridho/pos/internal/db"
 	"github.com/syahridho/pos/internal/discount"
 	"github.com/syahridho/pos/internal/employee"
+	"github.com/syahridho/pos/internal/paymentproof"
 	"github.com/syahridho/pos/internal/product"
 	"github.com/syahridho/pos/internal/report"
 	"github.com/syahridho/pos/internal/sale"
@@ -35,7 +38,8 @@ import (
 const uploadDir = "uploads"
 
 func main() {
-	ctx := context.Background()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 
 	// Untuk dev: backend/.env. Di production, isi environment langsung.
 	_ = godotenv.Load(".env")
@@ -88,6 +92,22 @@ func main() {
 	salesBus := salesmonitor.NewRedisBus(redisClient)
 	authHandlers := auth.NewHandlers(authCfg, queries, sessions, auth.NewGoogleVerifier(clientID))
 
+	proofDir := envString("PROOF_STORAGE_DIR", "uploads/proofs")
+	proofMaxBytes := envInt64("PROOF_MAX_BYTES", 1<<20)
+	proofURLTTL := envDuration("PROOF_URL_TTL", 5*time.Minute)
+	publicBaseURL := envString("PUBLIC_BASE_URL", "")
+	proofStorage, err := paymentproof.NewLocalProofStorage(proofDir)
+	if err != nil {
+		log.Fatal("gagal menyiapkan penyimpanan bukti pembayaran: ", err)
+	}
+	proofTokens := paymentproof.NewRedisTokenStore(redisClient)
+	proofSvc := paymentproof.NewService(pool, queries, proofStorage, proofTokens, rateLimiter, salesBus, paymentproof.Config{
+		MaxBytes:      proofMaxBytes,
+		URLTTL:        proofURLTTL,
+		PublicBaseURL: publicBaseURL,
+	})
+	proofSvc.StartCleanupWorker(ctx)
+
 	// Endpoint publik: healthcheck, login, dan file gambar. Preflight CORS ditangani withCORS.
 	open := http.NewServeMux()
 	open.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
@@ -98,6 +118,7 @@ func main() {
 	})
 	open.Handle("POST /auth/google", auth.LimitLogins(10, time.Minute, http.HandlerFunc(authHandlers.Google)))
 	open.Handle("/uploads/", http.StripPrefix("/uploads/", http.FileServer(http.Dir(uploadDir))))
+	open.Handle("/proofs/", paymentproof.NewHTTPHandler(queries, proofStorage, proofTokens))
 
 	// Semua RPC dan POST /upload wajib sesi valid + RBAC interceptor.
 	interceptors := connect.WithInterceptors(auth.NewRBACInterceptor())
@@ -117,6 +138,8 @@ func main() {
 	path, handler = posv1connect.NewShiftServiceHandler(shift.NewService(pool, queries), interceptors)
 	protected.Handle(path, handler)
 	path, handler = posv1connect.NewWorkScheduleServiceHandler(workschedule.NewService(pool, queries), interceptors)
+	protected.Handle(path, handler)
+	path, handler = posv1connect.NewPaymentProofServiceHandler(proofSvc, interceptors, connect.WithReadMaxBytes(2<<20))
 	protected.Handle(path, handler)
 	protected.Handle("POST /upload", upload.NewHandler(uploadDir))
 	protected.Handle("POST /work/upload-attachment", upload.NewAttachmentHandler(uploadDir))
@@ -181,4 +204,35 @@ func envList(key string, fallback []string) []string {
 		return fallback
 	}
 	return out
+}
+
+func envString(key, fallback string) string {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		return v
+	}
+	return fallback
+}
+
+func envInt64(key string, fallback int64) int64 {
+	v := strings.TrimSpace(os.Getenv(key))
+	if v == "" {
+		return fallback
+	}
+	n, err := strconv.ParseInt(v, 10, 64)
+	if err != nil || n <= 0 {
+		log.Fatalf("%s harus angka > 0, dapat %q", key, v)
+	}
+	return n
+}
+
+func envDuration(key string, fallback time.Duration) time.Duration {
+	v := strings.TrimSpace(os.Getenv(key))
+	if v == "" {
+		return fallback
+	}
+	d, err := time.ParseDuration(v)
+	if err != nil || d <= 0 {
+		log.Fatalf("%s harus durasi valid (mis. 5m), dapat %q", key, v)
+	}
+	return d
 }

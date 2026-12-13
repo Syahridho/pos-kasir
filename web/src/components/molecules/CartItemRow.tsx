@@ -20,17 +20,19 @@ export function CartItemRow({
     stockEnabled && product.trackStock && qty >= product.stockQuantity;
 
   return (
-    <div className="flex items-center gap-2">
+    <div role="listitem" className="flex min-w-0 items-center gap-1.5">
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm font-medium">{product.name}</div>
-        <div className="text-xs text-muted-foreground">
+        <div className="text-xs text-muted-foreground tabular-nums">
           <Money value={product.price} />
         </div>
       </div>
       <Button
+        type="button"
         size="icon"
         variant="outline"
-        className="size-7"
+        aria-label={`Kurangi ${product.name}`}
+        className="size-9 shrink-0"
         onClick={() => onChangeQty(product.id, -1)}
       >
         {qty === 1 ? (
@@ -39,17 +41,21 @@ export function CartItemRow({
           <Minus className="size-3.5" />
         )}
       </Button>
-      <span className="w-6 text-center text-sm">{qty}</span>
+      <span className="w-6 shrink-0 text-center text-sm tabular-nums">
+        {qty}
+      </span>
       <Button
+        type="button"
         size="icon"
         variant="outline"
-        className="size-7"
+        aria-label={`Tambah ${product.name}`}
+        className="size-9 shrink-0"
         disabled={maxReached}
         onClick={() => onChangeQty(product.id, 1)}
       >
         <Plus className="size-3.5" />
       </Button>
-      <div className="w-24 text-right text-sm">
+      <div className="min-w-[4.75rem] shrink-0 text-right text-sm tabular-nums">
         <Money value={Number(product.price) * qty} />
       </div>
     </div>

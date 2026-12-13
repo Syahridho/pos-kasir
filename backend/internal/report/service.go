@@ -251,6 +251,8 @@ func (s *Service) ListSales(
 			NeedsReview:     r.NeedsReview,
 			ReviewReason:    r.ReviewReason,
 			ClientReceiptNo: r.ClientReceiptNo,
+			HasProof:        r.HasProof,
+			ProofId:         r.ProofID,
 		})
 	}
 	if hasMore && len(rows) > 0 {
@@ -333,6 +335,8 @@ func (s *Service) GetSalesDetail(
 			CashReceived:   row.CashReceived,
 			Change:         row.ChangeAmount,
 			Subtotal:       row.SubtotalAmount,
+			HasProof:       row.HasProof,
+			ProofId:        row.ProofID,
 			DiscountAmount: row.DiscountAmount,
 			DiscountName:   row.DiscountName,
 			CouponCode:     row.CouponCode,

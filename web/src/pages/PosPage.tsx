@@ -2,13 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
-import { getReceipt, imageSrc } from "@/api";
+import { getQrisProofPolicy, getReceipt, imageSrc } from "@/api";
 import { useAppShell } from "@/hooks/useAppShell";
 import { useAuth } from "@/hooks/useAuth";
 import { useAvailableDiscounts } from "@/hooks/useAvailableDiscounts";
 import { useCart } from "@/hooks/useCart";
 import { useCartPreview } from "@/hooks/useCartPreview";
 import { useCheckout } from "@/hooks/useCheckout";
+import { usePaymentProof } from "@/hooks/usePaymentProof";
 import { useProducts } from "@/hooks/useProducts";
 import { useReceiptPrinter } from "@/hooks/useReceiptPrinter";
 import { useShift } from "@/hooks/useShift";
@@ -36,6 +37,7 @@ export function PosPage() {
 
   const [notice, setNotice] = useState<Notice | null>(null);
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
+  const [isWaitingPayment, setIsWaitingPayment] = useState(false);
   const [paymentSessionKey, setPaymentSessionKey] = useState(0);
   const [openShiftDialogOpen, setOpenShiftDialogOpen] = useState(false);
   const [cashMovementDialogOpen, setCashMovementDialogOpen] = useState(false);
@@ -48,7 +50,24 @@ export function PosPage() {
 
   const shift = useShift(employee?.id ?? null, isOffline);
   const printer = useReceiptPrinter();
+  const paymentProof = usePaymentProof();
+  const [qrisProofEnabled, setQrisProofEnabled] = useState(false);
   const { stockFeatureEnabled } = useStockFeature();
+
+  useEffect(() => {
+    if (isOffline) return;
+    let active = true;
+    void getQrisProofPolicy()
+      .then((res) => {
+        if (active) setQrisProofEnabled(res.qrisProofEnabled);
+      })
+      .catch(() => {
+        // Gunakan default false bila gagal memuat kebijakan bukti.
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOffline]);
   const {
     products,
     categories,
@@ -317,9 +336,18 @@ export function PosPage() {
       appliedDiscount={isOffline ? null : preview.appliedDiscount}
       total={total}
       isCalculatingDiscount={isOffline ? false : preview.isCalculating}
+      isRefreshingDiscount={
+        isOffline ? false : preview.isRefreshing && preview.hasLoaded
+      }
+      discountError={isOffline ? null : preview.previewError}
+      onRetryDiscount={preview.recalculate}
+      isWaitingPayment={isWaitingPayment}
       availableDiscounts={isOffline ? [] : promos.availableDiscounts}
       autoDiscount={isOffline ? null : promos.autoDiscount}
       isLoadingPromos={isOffline ? false : promos.isLoading}
+      isRefreshingPromos={
+        isOffline ? false : promos.isRefreshing && promos.hasLoaded
+      }
       promosError={isOffline ? null : promos.error}
       onRetryPromos={promos.retry}
       selectedDiscountId={isOffline ? "" : selectedDiscountId}
@@ -359,6 +387,9 @@ export function PosPage() {
         },
         onCheckPrinter: printer.checkPrinter,
       }}
+      qrisProofEnabled={qrisProofEnabled}
+      onUploadProof={paymentProof.uploadProof}
+      onDeleteProof={paymentProof.deleteProof}
       buildPreviewReceipt={buildPreviewReceipt}
       canReprint={lastSaleId !== null || lastLocalReceipt !== null}
       onReprint={() => {
@@ -376,17 +407,29 @@ export function PosPage() {
       onSetCash={checkout.fillCash}
       onResetCash={checkout.resetCash}
       onOpenPayment={() => {
-        setNotice(null);
-        checkout.resetCash();
-        setPaymentSessionKey((k) => k + 1);
-        setPaymentDialogOpen(true);
+        if (isWaitingPayment) return;
+        const openModal = () => {
+          setNotice(null);
+          checkout.resetCash();
+          setPaymentSessionKey((k) => k + 1);
+          setPaymentDialogOpen(true);
+        };
+        if (!isOffline && (preview.isRefreshing || preview.isCalculating)) {
+          setIsWaitingPayment(true);
+          void preview.waitForSettled().finally(() => {
+            setIsWaitingPayment(false);
+            openModal();
+          });
+          return;
+        }
+        openModal();
       }}
       onConfirmCash={() => {
         void checkout.payCash();
       }}
       onCreateQris={checkout.createQris}
-      onConfirmQris={(transactionId) => {
-        void checkout.confirmQris(transactionId);
+      onConfirmQris={(transactionId, proofId) => {
+        void checkout.confirmQris(transactionId, proofId);
       }}
       onClearCart={() => {
         clearCart();

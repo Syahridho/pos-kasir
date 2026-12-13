@@ -1,5 +1,17 @@
-import { AlertTriangle, Check, Printer, RotateCcw } from "lucide-react";
+import { useRef, useState, type ChangeEvent } from "react";
+import {
+  AlertTriangle,
+  Camera,
+  Check,
+  Eye,
+  Loader2,
+  Printer,
+  RefreshCw,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
 
+import { PaymentProofCamera } from "@/components/organisms/PaymentProofCamera";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -13,6 +25,7 @@ import {
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatRupiah } from "@/lib/format";
+import { canUseInAppCamera, compressProofImage } from "@/lib/proofImage";
 import type { ReceiptData } from "@/lib/receiptEscPos";
 import { formatWibDateTime } from "@/lib/reportFilter";
 import { voidReasonLabel } from "@/lib/void";
@@ -21,6 +34,7 @@ import { cn } from "@/lib/utils";
 type SaleDetailSheetProps = {
   open: boolean;
   isOwner?: boolean;
+  qrisProofEnabled?: boolean;
   receipt: ReceiptData | null;
   loading: boolean;
   error: string | null;
@@ -28,11 +42,19 @@ type SaleDetailSheetProps = {
   onReprint: (receipt: ReceiptData) => void;
   onRequestVoid: (receipt: ReceiptData) => void;
   onMarkReviewed?: (saleId: string) => void;
+  onViewProof?: (proofId: string) => void;
+  onUploadProof?: (
+    transactionId: string,
+    bytes: Uint8Array,
+    mimeType: string,
+  ) => Promise<void>;
+  onDeleteProof?: (proofId: string) => Promise<void>;
 };
 
 export function SaleDetailSheet({
   open,
   isOwner = false,
+  qrisProofEnabled = false,
   receipt,
   loading,
   error,
@@ -40,10 +62,72 @@ export function SaleDetailSheet({
   onReprint,
   onRequestVoid,
   onMarkReviewed,
+  onViewProof,
+  onUploadProof,
+  onDeleteProof,
 }: SaleDetailSheetProps) {
   const isVoided = receipt?.status === "voided";
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const captureBtnRef = useRef<HTMLButtonElement | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [proofBusy, setProofBusy] = useState(false);
+  const [proofError, setProofError] = useState<string | null>(null);
+
+  const submitProofBytes = async (bytes: Uint8Array, mimeType: string) => {
+    if (!receipt || !onUploadProof) return;
+    setProofError(null);
+    setProofBusy(true);
+    try {
+      await onUploadProof(receipt.transactionId, bytes, mimeType);
+    } catch (err) {
+      setProofError(
+        err instanceof Error ? err.message : "Gagal mengunggah bukti.",
+      );
+    } finally {
+      setProofBusy(false);
+    }
+  };
+
+  const handleProofFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !receipt || !onUploadProof) return;
+    setProofError(null);
+    setProofBusy(true);
+    try {
+      const compressed = await compressProofImage(file);
+      URL.revokeObjectURL(compressed.previewUrl);
+      await onUploadProof(
+        receipt.transactionId,
+        compressed.bytes,
+        compressed.mimeType,
+      );
+    } catch (err) {
+      setProofError(
+        err instanceof Error ? err.message : "Gagal mengunggah bukti.",
+      );
+    } finally {
+      setProofBusy(false);
+    }
+  };
+
+  const handleDeleteProofClick = async () => {
+    if (!receipt?.proofId || !onDeleteProof) return;
+    setProofError(null);
+    setProofBusy(true);
+    try {
+      await onDeleteProof(receipt.proofId);
+    } catch (err) {
+      setProofError(
+        err instanceof Error ? err.message : "Gagal menghapus bukti.",
+      );
+    } finally {
+      setProofBusy(false);
+    }
+  };
 
   return (
+    <>
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="flex w-full flex-col sm:max-w-md">
         <SheetHeader>
@@ -146,6 +230,100 @@ export function SaleDetailSheet({
                 )}
               </div>
 
+              {receipt.paymentMethod === "qris" && (
+                <div className="space-y-2 rounded-lg border bg-card p-3 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-foreground">
+                      Bukti Transfer QRIS
+                    </span>
+                    {receipt.hasProof ? (
+                      <Badge
+                        variant="secondary"
+                        className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                      >
+                        Ada bukti
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline">Belum ada</Badge>
+                    )}
+                  </div>
+
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    className="sr-only"
+                    onChange={(e) => {
+                      void handleProofFileChange(e);
+                    }}
+                  />
+
+                  <div className="flex flex-wrap gap-2">
+                    {receipt.hasProof && receipt.proofId && onViewProof && (
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="outline"
+                        disabled={proofBusy}
+                        onClick={() => onViewProof(receipt.proofId!)}
+                      >
+                        <Eye className="size-3.5" />
+                        Lihat bukti
+                      </Button>
+                    )}
+                    {!isVoided && qrisProofEnabled && onUploadProof && (
+                      <Button
+                        ref={captureBtnRef}
+                        type="button"
+                        size="xs"
+                        variant="outline"
+                        disabled={proofBusy}
+                        onClick={() => {
+                          if (canUseInAppCamera()) {
+                            setCameraOpen(true);
+                          } else {
+                            fileInputRef.current?.click();
+                          }
+                        }}
+                      >
+                        {proofBusy ? (
+                          <Loader2 className="size-3.5 animate-spin" />
+                        ) : receipt.hasProof ? (
+                          <RefreshCw className="size-3.5" />
+                        ) : (
+                          <Camera className="size-3.5" />
+                        )}
+                        {receipt.hasProof ? "Ganti bukti" : "Tambah bukti"}
+                      </Button>
+                    )}
+                    {!isVoided &&
+                      isOwner &&
+                      receipt.hasProof &&
+                      receipt.proofId &&
+                      onDeleteProof && (
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="ghost"
+                          disabled={proofBusy}
+                          className="text-destructive hover:text-destructive"
+                          onClick={() => {
+                            void handleDeleteProofClick();
+                          }}
+                        >
+                          <Trash2 className="size-3.5" />
+                          Hapus bukti
+                        </Button>
+                      )}
+                  </div>
+
+                  {proofError && (
+                    <p className="text-xs text-destructive">{proofError}</p>
+                  )}
+                </div>
+              )}
+
               {isVoided && (
                 <div className="space-y-1.5 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-xs">
                   <p className="font-semibold text-destructive">
@@ -231,5 +409,25 @@ export function SaleDetailSheet({
         )}
       </SheetContent>
     </Sheet>
+
+    <PaymentProofCamera
+      open={cameraOpen}
+      onOpenChange={(next) => {
+        setCameraOpen(next);
+        if (!next) {
+          requestAnimationFrame(() => {
+            captureBtnRef.current?.focus();
+          });
+        }
+      }}
+      onCapture={(bytes, mimeType, previewUrl) => {
+        URL.revokeObjectURL(previewUrl);
+        void submitProofBytes(bytes, mimeType);
+      }}
+      onUseFallbackCapture={() => {
+        fileInputRef.current?.click();
+      }}
+    />
+    </>
   );
 }

@@ -2,9 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
-import { saleClient } from "@/api";
+import { getQrisProofPolicy, saleClient } from "@/api";
 import { useAppShell } from "@/hooks/useAppShell";
 import { useAuth } from "@/hooks/useAuth";
+import { usePaymentProof } from "@/hooks/usePaymentProof";
 import { useReceiptPrinter } from "@/hooks/useReceiptPrinter";
 import { useReports } from "@/hooks/useReports";
 import { useShiftHistory } from "@/hooks/useShiftHistory";
@@ -23,6 +24,7 @@ export function ReportsPage() {
   const { storeSettings } = useAppShell();
   const [searchParams, setSearchParams] = useSearchParams();
   const printer = useReceiptPrinter();
+  const paymentProof = usePaymentProof();
 
   const isOwner = employee?.role === "owner";
   const [filters, setFilters] = useState<ReportFilters>(() =>
@@ -37,6 +39,21 @@ export function ReportsPage() {
 
   const [voidOpen, setVoidOpen] = useState(false);
   const [voidTarget, setVoidTarget] = useState<ReceiptData | null>(null);
+  const [qrisProofEnabled, setQrisProofEnabled] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void getQrisProofPolicy()
+      .then((res) => {
+        if (active) setQrisProofEnabled(res.qrisProofEnabled);
+      })
+      .catch(() => {
+        // Abaikan jika gagal memuat kebijakan bukti.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const updateFilters = useCallback((patch: Partial<ReportFilters>) => {
     setFilters((prev) => ({ ...prev, ...patch }));
@@ -131,6 +148,27 @@ export function ReportsPage() {
             rep.reload();
           })
           .catch((e) => toast.error(errorText(e)));
+      }}
+      onFetchProofUrl={paymentProof.getProofUrl}
+      qrisProofEnabled={qrisProofEnabled}
+      onUploadProof={async (transactionId, bytes, mimeType) => {
+        await paymentProof.uploadProof({
+          clientRef: crypto.randomUUID(),
+          transactionId,
+          bytes,
+          mimeType,
+        });
+        toast.success("Bukti transfer berhasil disimpan.");
+        await handleOpenDetail(transactionId);
+        rep.reload();
+      }}
+      onDeleteProof={async (proofId) => {
+        await paymentProof.deleteProof(proofId);
+        toast.success("Bukti transfer dihapus.");
+        if (detailReceipt) {
+          await handleOpenDetail(detailReceipt.transactionId);
+        }
+        rep.reload();
       }}
       voidOpen={voidOpen}
       voidTarget={voidTarget}

@@ -32,12 +32,15 @@ export function ProductCatalog({
   children,
 }: ProductCatalogProps) {
   return (
-    <Card>
+    <Card className="min-w-0">
       <CardHeader>
         <CardTitle>Produk</CardTitle>
         {action && <CardAction>{action}</CardAction>}
       </CardHeader>
-      <CardContent aria-busy={busy ? true : undefined} className="space-y-4">
+      <CardContent
+        aria-busy={busy ? true : undefined}
+        className="min-w-0 space-y-4"
+      >
         {filter}
         {children}
       </CardContent>

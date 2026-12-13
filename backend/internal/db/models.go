@@ -113,6 +113,21 @@ type Payment struct {
 	PaymentReference pgtype.Text
 }
 
+type PaymentProof struct {
+	ID            uuid.UUID
+	StoreID       int32
+	TransactionID pgtype.UUID
+	ClientRef     uuid.UUID
+	StoragePath   string
+	MimeType      string
+	SizeBytes     int64
+	Sha256        string
+	UploadedBy    uuid.UUID
+	UploadedAt    pgtype.Timestamptz
+	DeletedAt     pgtype.Timestamptz
+	DeletedBy     pgtype.UUID
+}
+
 type Product struct {
 	ID                uuid.UUID
 	Name              string
@@ -244,6 +259,7 @@ type StoreSetting struct {
 	VoidPinHash               pgtype.Text
 	EmployeeVoidWindowMinutes int32
 	CategoriesSeeded          bool
+	QrisProofEnabled          bool
 }
 
 type WorkAuditLog struct {

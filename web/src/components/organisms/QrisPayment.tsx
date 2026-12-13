@@ -17,7 +17,9 @@ type QrisPaymentProps = {
   merchantName: string;
   errorMessage: string | null;
   isSubmitting?: boolean;
+  hideFooter?: boolean;
   printSection?: ReactNode;
+  proofSection?: ReactNode;
   onFullscreenChange?: (open: boolean) => void;
   onRetry: () => void;
   onConfirm: () => void;
@@ -31,7 +33,9 @@ export function QrisPayment({
   merchantName,
   errorMessage,
   isSubmitting = false,
+  hideFooter = false,
   printSection,
+  proofSection,
   onFullscreenChange,
   onRetry,
   onConfirm,
@@ -49,61 +53,91 @@ export function QrisPayment({
   };
 
   return (
-    <div className="space-y-4">
-      <div
-        aria-busy={status === "loading"}
-        aria-live="polite"
-        className="flex min-h-[280px] flex-col items-center justify-center gap-3 rounded-lg border bg-muted/20 p-5 text-center"
-      >
-        {status === "loading" && (
-          <div className="flex flex-col items-center gap-3">
-            <span className="sr-only">Membuat kode QRIS dinamis</span>
-            <Skeleton className="h-4 w-32 motion-reduce:animate-none" />
-            <Skeleton className="size-[202px] rounded-xl motion-reduce:animate-none" />
-            <Skeleton className="h-7 w-28 motion-reduce:animate-none" />
-          </div>
-        )}
-
-        {status === "error" && (
-          <div className="flex flex-col items-center gap-2.5 py-4">
-            <AlertTriangle className="size-8 text-destructive" aria-hidden="true" />
-            <p className="text-sm font-semibold text-foreground">
-              QR gagal dibuat
-            </p>
-            <p className="max-w-xs text-xs text-muted-foreground">
-              {errorMessage || "Gagal terhubung ke server."}
-            </p>
-            <Button type="button" variant="outline" size="sm" onClick={onRetry}>
-              Coba lagi
-            </Button>
-          </div>
-        )}
-
-        {isReady && (
-          <div className="flex flex-col items-center gap-3 animate-in fade-in duration-300 motion-reduce:animate-none">
-            {merchantName ? (
-              <p className="text-sm font-semibold text-foreground">
-                {merchantName}
-              </p>
-            ) : null}
-            <div className="rounded-xl border bg-white p-3 shadow-sm">
-              <QRCodeSVG value={dynamicPayload} size={176} />
+    <div className="w-full min-w-0 max-w-full space-y-4">
+      <div className="min-w-0 space-y-4 [@media(orientation:landscape)_and_(max-height:500px)]:grid [@media(orientation:landscape)_and_(max-height:500px)]:grid-cols-2 [@media(orientation:landscape)_and_(max-height:500px)]:items-start [@media(orientation:landscape)_and_(max-height:500px)]:gap-4 [@media(orientation:landscape)_and_(max-height:500px)]:space-y-0">
+        <div
+          aria-busy={status === "loading"}
+          aria-live="polite"
+          className="flex min-w-0 flex-col items-center justify-center gap-3 rounded-lg border bg-muted/20 p-3 text-center sm:p-4"
+        >
+          {status === "loading" && (
+            <div className="flex w-full min-w-0 flex-col items-center gap-3">
+              <span className="sr-only">Membuat kode QRIS dinamis</span>
+              <Skeleton className="h-4 w-32 motion-reduce:animate-none" />
+              <Skeleton className="aspect-square w-full max-w-[320px] rounded-xl sm:max-w-[360px] motion-reduce:animate-none" />
+              <Skeleton className="h-7 w-28 motion-reduce:animate-none" />
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              aria-label="Layar penuh"
-              onClick={() => setFullscreen(true)}
-            >
-              <Maximize2 className="size-3.5" aria-hidden="true" />
-              Layar penuh
-            </Button>
-            <p className="text-xl font-bold tabular-nums">
-              <Money value={amount} />
-            </p>
-          </div>
-        )}
+          )}
+
+          {status === "error" && (
+            <div className="flex flex-col items-center gap-2.5 py-6">
+              <AlertTriangle
+                className="size-8 text-destructive"
+                aria-hidden="true"
+              />
+              <p className="text-sm font-semibold text-foreground">
+                QR gagal dibuat
+              </p>
+              <p className="max-w-xs text-xs text-muted-foreground">
+                {errorMessage || "Gagal terhubung ke server."}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onRetry}
+              >
+                Coba lagi
+              </Button>
+            </div>
+          )}
+
+          {isReady && (
+            <div className="flex w-full min-w-0 flex-col items-center gap-3 animate-in fade-in duration-300 motion-reduce:animate-none">
+              {merchantName ? (
+                <p className="w-full truncate text-center text-sm font-medium text-foreground">
+                  {merchantName}
+                </p>
+              ) : null}
+
+              <div className="mx-auto aspect-square w-full max-w-[320px] rounded-xl border border-neutral-200 bg-white p-3 sm:max-w-[360px] sm:p-4">
+                <QRCodeSVG
+                  value={dynamicPayload}
+                  size={512}
+                  className="h-full w-full object-contain [image-rendering:pixelated]"
+                />
+              </div>
+
+              <p className="text-2xl font-bold tabular-nums">
+                <Money value={amount} />
+              </p>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label="Layar penuh"
+                onClick={() => setFullscreen(true)}
+                className="h-9"
+              >
+                <Maximize2 className="size-3.5 shrink-0" aria-hidden="true" />
+                Layar penuh
+              </Button>
+            </div>
+          )}
+        </div>
+
+        <div className="min-w-0 space-y-3">
+          <Alert className="flex items-start gap-2 border-amber-500/40 bg-amber-500/10 text-sm text-amber-900 dark:text-amber-200">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+            <AlertDescription className="min-w-0 whitespace-normal text-sm leading-snug">
+              Pastikan dana sudah masuk sebelum konfirmasi.
+            </AlertDescription>
+          </Alert>
+
+          {proofSection}
+          {printSection}
+        </div>
       </div>
 
       {isReady && (
@@ -116,33 +150,30 @@ export function QrisPayment({
         />
       )}
 
-      <Alert className="border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200">
-        <AlertTriangle className="size-4" />
-        <AlertDescription className="text-xs">
-          Pastikan dana sudah masuk sebelum konfirmasi.
-        </AlertDescription>
-      </Alert>
-
-      {printSection}
-
-      <div className="flex items-center justify-between gap-2 pt-2">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={onCancel}
-          disabled={isSubmitting}
-        >
-          <ArrowLeft className="size-4" />
-          Kembali
-        </Button>
-        <Button
-          type="button"
-          onClick={onConfirm}
-          disabled={isSubmitting || !isReady}
-        >
-          {isSubmitting ? "Memproses..." : "Tandai Sudah Dibayar"}
-        </Button>
-      </div>
+      {!hideFooter && (
+        <div className="flex flex-col-reverse gap-2 pt-2 min-[360px]:grid min-[360px]:grid-cols-[auto_1fr]">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onCancel}
+            disabled={isSubmitting}
+            className="h-11 w-full min-[360px]:w-auto"
+          >
+            <ArrowLeft className="size-4 shrink-0" />
+            <span className="truncate">Kembali</span>
+          </Button>
+          <Button
+            type="button"
+            onClick={onConfirm}
+            disabled={isSubmitting || !isReady}
+            className="h-11 w-full min-w-0"
+          >
+            <span className="truncate">
+              {isSubmitting ? "Memproses..." : "Tandai Sudah Dibayar"}
+            </span>
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

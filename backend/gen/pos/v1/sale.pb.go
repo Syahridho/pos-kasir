@@ -514,6 +514,8 @@ type Receipt struct {
 	NeedsReview     bool                   `protobuf:"varint,23,opt,name=needs_review,json=needsReview,proto3" json:"needs_review,omitempty"`
 	ReviewReason    string                 `protobuf:"bytes,24,opt,name=review_reason,json=reviewReason,proto3" json:"review_reason,omitempty"`
 	ClientReceiptNo string                 `protobuf:"bytes,25,opt,name=client_receipt_no,json=clientReceiptNo,proto3" json:"client_receipt_no,omitempty"`
+	HasProof        bool                   `protobuf:"varint,26,opt,name=has_proof,json=hasProof,proto3" json:"has_proof,omitempty"`
+	ProofId         string                 `protobuf:"bytes,27,opt,name=proof_id,json=proofId,proto3" json:"proof_id,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -719,6 +721,20 @@ func (x *Receipt) GetReviewReason() string {
 func (x *Receipt) GetClientReceiptNo() string {
 	if x != nil {
 		return x.ClientReceiptNo
+	}
+	return ""
+}
+
+func (x *Receipt) GetHasProof() bool {
+	if x != nil {
+		return x.HasProof
+	}
+	return false
+}
+
+func (x *Receipt) GetProofId() string {
+	if x != nil {
+		return x.ProofId
 	}
 	return ""
 }
@@ -980,12 +996,13 @@ func (x *UpdateStoreReceiptSettingsResponse) GetSettings() *StoreReceiptSettings
 }
 
 type QrisSettings struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Configured    bool                   `protobuf:"varint,1,opt,name=configured,proto3" json:"configured,omitempty"`
-	MerchantName  string                 `protobuf:"bytes,2,opt,name=merchant_name,json=merchantName,proto3" json:"merchant_name,omitempty"`
-	Nmid          string                 `protobuf:"bytes,3,opt,name=nmid,proto3" json:"nmid,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Configured       bool                   `protobuf:"varint,1,opt,name=configured,proto3" json:"configured,omitempty"`
+	MerchantName     string                 `protobuf:"bytes,2,opt,name=merchant_name,json=merchantName,proto3" json:"merchant_name,omitempty"`
+	Nmid             string                 `protobuf:"bytes,3,opt,name=nmid,proto3" json:"nmid,omitempty"`
+	QrisProofEnabled bool                   `protobuf:"varint,6,opt,name=qris_proof_enabled,json=qrisProofEnabled,proto3" json:"qris_proof_enabled,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *QrisSettings) Reset() {
@@ -1039,6 +1056,181 @@ func (x *QrisSettings) GetNmid() string {
 	return ""
 }
 
+func (x *QrisSettings) GetQrisProofEnabled() bool {
+	if x != nil {
+		return x.QrisProofEnabled
+	}
+	return false
+}
+
+type GetQrisProofPolicyRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetQrisProofPolicyRequest) Reset() {
+	*x = GetQrisProofPolicyRequest{}
+	mi := &file_pos_v1_sale_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetQrisProofPolicyRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetQrisProofPolicyRequest) ProtoMessage() {}
+
+func (x *GetQrisProofPolicyRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetQrisProofPolicyRequest.ProtoReflect.Descriptor instead.
+func (*GetQrisProofPolicyRequest) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{13}
+}
+
+type GetQrisProofPolicyResponse struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	QrisProofEnabled bool                   `protobuf:"varint,3,opt,name=qris_proof_enabled,json=qrisProofEnabled,proto3" json:"qris_proof_enabled,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *GetQrisProofPolicyResponse) Reset() {
+	*x = GetQrisProofPolicyResponse{}
+	mi := &file_pos_v1_sale_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetQrisProofPolicyResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetQrisProofPolicyResponse) ProtoMessage() {}
+
+func (x *GetQrisProofPolicyResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetQrisProofPolicyResponse.ProtoReflect.Descriptor instead.
+func (*GetQrisProofPolicyResponse) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *GetQrisProofPolicyResponse) GetQrisProofEnabled() bool {
+	if x != nil {
+		return x.QrisProofEnabled
+	}
+	return false
+}
+
+type UpdateQrisProofPolicyRequest struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	QrisProofEnabled bool                   `protobuf:"varint,3,opt,name=qris_proof_enabled,json=qrisProofEnabled,proto3" json:"qris_proof_enabled,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *UpdateQrisProofPolicyRequest) Reset() {
+	*x = UpdateQrisProofPolicyRequest{}
+	mi := &file_pos_v1_sale_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateQrisProofPolicyRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateQrisProofPolicyRequest) ProtoMessage() {}
+
+func (x *UpdateQrisProofPolicyRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateQrisProofPolicyRequest.ProtoReflect.Descriptor instead.
+func (*UpdateQrisProofPolicyRequest) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *UpdateQrisProofPolicyRequest) GetQrisProofEnabled() bool {
+	if x != nil {
+		return x.QrisProofEnabled
+	}
+	return false
+}
+
+type UpdateQrisProofPolicyResponse struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	QrisProofEnabled bool                   `protobuf:"varint,3,opt,name=qris_proof_enabled,json=qrisProofEnabled,proto3" json:"qris_proof_enabled,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *UpdateQrisProofPolicyResponse) Reset() {
+	*x = UpdateQrisProofPolicyResponse{}
+	mi := &file_pos_v1_sale_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateQrisProofPolicyResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateQrisProofPolicyResponse) ProtoMessage() {}
+
+func (x *UpdateQrisProofPolicyResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_sale_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateQrisProofPolicyResponse.ProtoReflect.Descriptor instead.
+func (*UpdateQrisProofPolicyResponse) Descriptor() ([]byte, []int) {
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *UpdateQrisProofPolicyResponse) GetQrisProofEnabled() bool {
+	if x != nil {
+		return x.QrisProofEnabled
+	}
+	return false
+}
+
 type GetQrisSettingsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1047,7 +1239,7 @@ type GetQrisSettingsRequest struct {
 
 func (x *GetQrisSettingsRequest) Reset() {
 	*x = GetQrisSettingsRequest{}
-	mi := &file_pos_v1_sale_proto_msgTypes[13]
+	mi := &file_pos_v1_sale_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1059,7 +1251,7 @@ func (x *GetQrisSettingsRequest) String() string {
 func (*GetQrisSettingsRequest) ProtoMessage() {}
 
 func (x *GetQrisSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pos_v1_sale_proto_msgTypes[13]
+	mi := &file_pos_v1_sale_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1072,7 +1264,7 @@ func (x *GetQrisSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetQrisSettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetQrisSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_pos_v1_sale_proto_rawDescGZIP(), []int{13}
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{17}
 }
 
 type GetQrisSettingsResponse struct {
@@ -1084,7 +1276,7 @@ type GetQrisSettingsResponse struct {
 
 func (x *GetQrisSettingsResponse) Reset() {
 	*x = GetQrisSettingsResponse{}
-	mi := &file_pos_v1_sale_proto_msgTypes[14]
+	mi := &file_pos_v1_sale_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1096,7 +1288,7 @@ func (x *GetQrisSettingsResponse) String() string {
 func (*GetQrisSettingsResponse) ProtoMessage() {}
 
 func (x *GetQrisSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pos_v1_sale_proto_msgTypes[14]
+	mi := &file_pos_v1_sale_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1109,7 +1301,7 @@ func (x *GetQrisSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetQrisSettingsResponse.ProtoReflect.Descriptor instead.
 func (*GetQrisSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_pos_v1_sale_proto_rawDescGZIP(), []int{14}
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetQrisSettingsResponse) GetSettings() *QrisSettings {
@@ -1128,7 +1320,7 @@ type UpdateQrisSettingsRequest struct {
 
 func (x *UpdateQrisSettingsRequest) Reset() {
 	*x = UpdateQrisSettingsRequest{}
-	mi := &file_pos_v1_sale_proto_msgTypes[15]
+	mi := &file_pos_v1_sale_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1140,7 +1332,7 @@ func (x *UpdateQrisSettingsRequest) String() string {
 func (*UpdateQrisSettingsRequest) ProtoMessage() {}
 
 func (x *UpdateQrisSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pos_v1_sale_proto_msgTypes[15]
+	mi := &file_pos_v1_sale_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1153,7 +1345,7 @@ func (x *UpdateQrisSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateQrisSettingsRequest.ProtoReflect.Descriptor instead.
 func (*UpdateQrisSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_pos_v1_sale_proto_rawDescGZIP(), []int{15}
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *UpdateQrisSettingsRequest) GetQrisStaticPayload() string {
@@ -1172,7 +1364,7 @@ type UpdateQrisSettingsResponse struct {
 
 func (x *UpdateQrisSettingsResponse) Reset() {
 	*x = UpdateQrisSettingsResponse{}
-	mi := &file_pos_v1_sale_proto_msgTypes[16]
+	mi := &file_pos_v1_sale_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1184,7 +1376,7 @@ func (x *UpdateQrisSettingsResponse) String() string {
 func (*UpdateQrisSettingsResponse) ProtoMessage() {}
 
 func (x *UpdateQrisSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pos_v1_sale_proto_msgTypes[16]
+	mi := &file_pos_v1_sale_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1197,7 +1389,7 @@ func (x *UpdateQrisSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateQrisSettingsResponse.ProtoReflect.Descriptor instead.
 func (*UpdateQrisSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_pos_v1_sale_proto_rawDescGZIP(), []int{16}
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *UpdateQrisSettingsResponse) GetSettings() *QrisSettings {
@@ -1220,7 +1412,7 @@ type CreateQrisPaymentRequest struct {
 
 func (x *CreateQrisPaymentRequest) Reset() {
 	*x = CreateQrisPaymentRequest{}
-	mi := &file_pos_v1_sale_proto_msgTypes[17]
+	mi := &file_pos_v1_sale_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1232,7 +1424,7 @@ func (x *CreateQrisPaymentRequest) String() string {
 func (*CreateQrisPaymentRequest) ProtoMessage() {}
 
 func (x *CreateQrisPaymentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pos_v1_sale_proto_msgTypes[17]
+	mi := &file_pos_v1_sale_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1245,7 +1437,7 @@ func (x *CreateQrisPaymentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateQrisPaymentRequest.ProtoReflect.Descriptor instead.
 func (*CreateQrisPaymentRequest) Descriptor() ([]byte, []int) {
-	return file_pos_v1_sale_proto_rawDescGZIP(), []int{17}
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *CreateQrisPaymentRequest) GetId() string {
@@ -1300,7 +1492,7 @@ type CreateQrisPaymentResponse struct {
 
 func (x *CreateQrisPaymentResponse) Reset() {
 	*x = CreateQrisPaymentResponse{}
-	mi := &file_pos_v1_sale_proto_msgTypes[18]
+	mi := &file_pos_v1_sale_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1312,7 +1504,7 @@ func (x *CreateQrisPaymentResponse) String() string {
 func (*CreateQrisPaymentResponse) ProtoMessage() {}
 
 func (x *CreateQrisPaymentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pos_v1_sale_proto_msgTypes[18]
+	mi := &file_pos_v1_sale_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1325,7 +1517,7 @@ func (x *CreateQrisPaymentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateQrisPaymentResponse.ProtoReflect.Descriptor instead.
 func (*CreateQrisPaymentResponse) Descriptor() ([]byte, []int) {
-	return file_pos_v1_sale_proto_rawDescGZIP(), []int{18}
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *CreateQrisPaymentResponse) GetTransactionId() string {
@@ -1394,13 +1586,14 @@ func (x *CreateQrisPaymentResponse) GetCouponCode() string {
 type ConfirmQrisPaymentRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	TransactionId string                 `protobuf:"bytes,1,opt,name=transaction_id,json=transactionId,proto3" json:"transaction_id,omitempty"`
+	ProofId       string                 `protobuf:"bytes,2,opt,name=proof_id,json=proofId,proto3" json:"proof_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ConfirmQrisPaymentRequest) Reset() {
 	*x = ConfirmQrisPaymentRequest{}
-	mi := &file_pos_v1_sale_proto_msgTypes[19]
+	mi := &file_pos_v1_sale_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1412,7 +1605,7 @@ func (x *ConfirmQrisPaymentRequest) String() string {
 func (*ConfirmQrisPaymentRequest) ProtoMessage() {}
 
 func (x *ConfirmQrisPaymentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pos_v1_sale_proto_msgTypes[19]
+	mi := &file_pos_v1_sale_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1425,12 +1618,19 @@ func (x *ConfirmQrisPaymentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmQrisPaymentRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmQrisPaymentRequest) Descriptor() ([]byte, []int) {
-	return file_pos_v1_sale_proto_rawDescGZIP(), []int{19}
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ConfirmQrisPaymentRequest) GetTransactionId() string {
 	if x != nil {
 		return x.TransactionId
+	}
+	return ""
+}
+
+func (x *ConfirmQrisPaymentRequest) GetProofId() string {
+	if x != nil {
+		return x.ProofId
 	}
 	return ""
 }
@@ -1443,7 +1643,7 @@ type GetStockFeatureSettingRequest struct {
 
 func (x *GetStockFeatureSettingRequest) Reset() {
 	*x = GetStockFeatureSettingRequest{}
-	mi := &file_pos_v1_sale_proto_msgTypes[20]
+	mi := &file_pos_v1_sale_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1455,7 +1655,7 @@ func (x *GetStockFeatureSettingRequest) String() string {
 func (*GetStockFeatureSettingRequest) ProtoMessage() {}
 
 func (x *GetStockFeatureSettingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pos_v1_sale_proto_msgTypes[20]
+	mi := &file_pos_v1_sale_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1468,7 +1668,7 @@ func (x *GetStockFeatureSettingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStockFeatureSettingRequest.ProtoReflect.Descriptor instead.
 func (*GetStockFeatureSettingRequest) Descriptor() ([]byte, []int) {
-	return file_pos_v1_sale_proto_rawDescGZIP(), []int{20}
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{24}
 }
 
 type GetStockFeatureSettingResponse struct {
@@ -1480,7 +1680,7 @@ type GetStockFeatureSettingResponse struct {
 
 func (x *GetStockFeatureSettingResponse) Reset() {
 	*x = GetStockFeatureSettingResponse{}
-	mi := &file_pos_v1_sale_proto_msgTypes[21]
+	mi := &file_pos_v1_sale_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1492,7 +1692,7 @@ func (x *GetStockFeatureSettingResponse) String() string {
 func (*GetStockFeatureSettingResponse) ProtoMessage() {}
 
 func (x *GetStockFeatureSettingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pos_v1_sale_proto_msgTypes[21]
+	mi := &file_pos_v1_sale_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1505,7 +1705,7 @@ func (x *GetStockFeatureSettingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStockFeatureSettingResponse.ProtoReflect.Descriptor instead.
 func (*GetStockFeatureSettingResponse) Descriptor() ([]byte, []int) {
-	return file_pos_v1_sale_proto_rawDescGZIP(), []int{21}
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *GetStockFeatureSettingResponse) GetEnabled() bool {
@@ -1524,7 +1724,7 @@ type UpdateStockFeatureSettingRequest struct {
 
 func (x *UpdateStockFeatureSettingRequest) Reset() {
 	*x = UpdateStockFeatureSettingRequest{}
-	mi := &file_pos_v1_sale_proto_msgTypes[22]
+	mi := &file_pos_v1_sale_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1536,7 +1736,7 @@ func (x *UpdateStockFeatureSettingRequest) String() string {
 func (*UpdateStockFeatureSettingRequest) ProtoMessage() {}
 
 func (x *UpdateStockFeatureSettingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pos_v1_sale_proto_msgTypes[22]
+	mi := &file_pos_v1_sale_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1549,7 +1749,7 @@ func (x *UpdateStockFeatureSettingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateStockFeatureSettingRequest.ProtoReflect.Descriptor instead.
 func (*UpdateStockFeatureSettingRequest) Descriptor() ([]byte, []int) {
-	return file_pos_v1_sale_proto_rawDescGZIP(), []int{22}
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *UpdateStockFeatureSettingRequest) GetEnabled() bool {
@@ -1568,7 +1768,7 @@ type UpdateStockFeatureSettingResponse struct {
 
 func (x *UpdateStockFeatureSettingResponse) Reset() {
 	*x = UpdateStockFeatureSettingResponse{}
-	mi := &file_pos_v1_sale_proto_msgTypes[23]
+	mi := &file_pos_v1_sale_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1580,7 +1780,7 @@ func (x *UpdateStockFeatureSettingResponse) String() string {
 func (*UpdateStockFeatureSettingResponse) ProtoMessage() {}
 
 func (x *UpdateStockFeatureSettingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pos_v1_sale_proto_msgTypes[23]
+	mi := &file_pos_v1_sale_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1593,7 +1793,7 @@ func (x *UpdateStockFeatureSettingResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use UpdateStockFeatureSettingResponse.ProtoReflect.Descriptor instead.
 func (*UpdateStockFeatureSettingResponse) Descriptor() ([]byte, []int) {
-	return file_pos_v1_sale_proto_rawDescGZIP(), []int{23}
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *UpdateStockFeatureSettingResponse) GetEnabled() bool {
@@ -1615,7 +1815,7 @@ type VoidSaleRequest struct {
 
 func (x *VoidSaleRequest) Reset() {
 	*x = VoidSaleRequest{}
-	mi := &file_pos_v1_sale_proto_msgTypes[24]
+	mi := &file_pos_v1_sale_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1627,7 +1827,7 @@ func (x *VoidSaleRequest) String() string {
 func (*VoidSaleRequest) ProtoMessage() {}
 
 func (x *VoidSaleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pos_v1_sale_proto_msgTypes[24]
+	mi := &file_pos_v1_sale_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1640,7 +1840,7 @@ func (x *VoidSaleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VoidSaleRequest.ProtoReflect.Descriptor instead.
 func (*VoidSaleRequest) Descriptor() ([]byte, []int) {
-	return file_pos_v1_sale_proto_rawDescGZIP(), []int{24}
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *VoidSaleRequest) GetSaleId() string {
@@ -1682,7 +1882,7 @@ type VoidedStockItem struct {
 
 func (x *VoidedStockItem) Reset() {
 	*x = VoidedStockItem{}
-	mi := &file_pos_v1_sale_proto_msgTypes[25]
+	mi := &file_pos_v1_sale_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1694,7 +1894,7 @@ func (x *VoidedStockItem) String() string {
 func (*VoidedStockItem) ProtoMessage() {}
 
 func (x *VoidedStockItem) ProtoReflect() protoreflect.Message {
-	mi := &file_pos_v1_sale_proto_msgTypes[25]
+	mi := &file_pos_v1_sale_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1707,7 +1907,7 @@ func (x *VoidedStockItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VoidedStockItem.ProtoReflect.Descriptor instead.
 func (*VoidedStockItem) Descriptor() ([]byte, []int) {
-	return file_pos_v1_sale_proto_rawDescGZIP(), []int{25}
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *VoidedStockItem) GetProductId() string {
@@ -1747,7 +1947,7 @@ type VoidSaleResponse struct {
 
 func (x *VoidSaleResponse) Reset() {
 	*x = VoidSaleResponse{}
-	mi := &file_pos_v1_sale_proto_msgTypes[26]
+	mi := &file_pos_v1_sale_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1759,7 +1959,7 @@ func (x *VoidSaleResponse) String() string {
 func (*VoidSaleResponse) ProtoMessage() {}
 
 func (x *VoidSaleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pos_v1_sale_proto_msgTypes[26]
+	mi := &file_pos_v1_sale_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1772,7 +1972,7 @@ func (x *VoidSaleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VoidSaleResponse.ProtoReflect.Descriptor instead.
 func (*VoidSaleResponse) Descriptor() ([]byte, []int) {
-	return file_pos_v1_sale_proto_rawDescGZIP(), []int{26}
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *VoidSaleResponse) GetSaleId() string {
@@ -1841,7 +2041,7 @@ type VoidSettings struct {
 
 func (x *VoidSettings) Reset() {
 	*x = VoidSettings{}
-	mi := &file_pos_v1_sale_proto_msgTypes[27]
+	mi := &file_pos_v1_sale_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1853,7 +2053,7 @@ func (x *VoidSettings) String() string {
 func (*VoidSettings) ProtoMessage() {}
 
 func (x *VoidSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_pos_v1_sale_proto_msgTypes[27]
+	mi := &file_pos_v1_sale_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1866,7 +2066,7 @@ func (x *VoidSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VoidSettings.ProtoReflect.Descriptor instead.
 func (*VoidSettings) Descriptor() ([]byte, []int) {
-	return file_pos_v1_sale_proto_rawDescGZIP(), []int{27}
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *VoidSettings) GetHasPin() bool {
@@ -1891,7 +2091,7 @@ type GetVoidSettingsRequest struct {
 
 func (x *GetVoidSettingsRequest) Reset() {
 	*x = GetVoidSettingsRequest{}
-	mi := &file_pos_v1_sale_proto_msgTypes[28]
+	mi := &file_pos_v1_sale_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1903,7 +2103,7 @@ func (x *GetVoidSettingsRequest) String() string {
 func (*GetVoidSettingsRequest) ProtoMessage() {}
 
 func (x *GetVoidSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pos_v1_sale_proto_msgTypes[28]
+	mi := &file_pos_v1_sale_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1916,7 +2116,7 @@ func (x *GetVoidSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetVoidSettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetVoidSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_pos_v1_sale_proto_rawDescGZIP(), []int{28}
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{32}
 }
 
 type GetVoidSettingsResponse struct {
@@ -1928,7 +2128,7 @@ type GetVoidSettingsResponse struct {
 
 func (x *GetVoidSettingsResponse) Reset() {
 	*x = GetVoidSettingsResponse{}
-	mi := &file_pos_v1_sale_proto_msgTypes[29]
+	mi := &file_pos_v1_sale_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1940,7 +2140,7 @@ func (x *GetVoidSettingsResponse) String() string {
 func (*GetVoidSettingsResponse) ProtoMessage() {}
 
 func (x *GetVoidSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pos_v1_sale_proto_msgTypes[29]
+	mi := &file_pos_v1_sale_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1953,7 +2153,7 @@ func (x *GetVoidSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetVoidSettingsResponse.ProtoReflect.Descriptor instead.
 func (*GetVoidSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_pos_v1_sale_proto_rawDescGZIP(), []int{29}
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *GetVoidSettingsResponse) GetSettings() *VoidSettings {
@@ -1973,7 +2173,7 @@ type SetVoidPinRequest struct {
 
 func (x *SetVoidPinRequest) Reset() {
 	*x = SetVoidPinRequest{}
-	mi := &file_pos_v1_sale_proto_msgTypes[30]
+	mi := &file_pos_v1_sale_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1985,7 +2185,7 @@ func (x *SetVoidPinRequest) String() string {
 func (*SetVoidPinRequest) ProtoMessage() {}
 
 func (x *SetVoidPinRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pos_v1_sale_proto_msgTypes[30]
+	mi := &file_pos_v1_sale_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1998,7 +2198,7 @@ func (x *SetVoidPinRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetVoidPinRequest.ProtoReflect.Descriptor instead.
 func (*SetVoidPinRequest) Descriptor() ([]byte, []int) {
-	return file_pos_v1_sale_proto_rawDescGZIP(), []int{30}
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *SetVoidPinRequest) GetNewPin() string {
@@ -2024,7 +2224,7 @@ type SetVoidPinResponse struct {
 
 func (x *SetVoidPinResponse) Reset() {
 	*x = SetVoidPinResponse{}
-	mi := &file_pos_v1_sale_proto_msgTypes[31]
+	mi := &file_pos_v1_sale_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2036,7 +2236,7 @@ func (x *SetVoidPinResponse) String() string {
 func (*SetVoidPinResponse) ProtoMessage() {}
 
 func (x *SetVoidPinResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pos_v1_sale_proto_msgTypes[31]
+	mi := &file_pos_v1_sale_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2049,7 +2249,7 @@ func (x *SetVoidPinResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetVoidPinResponse.ProtoReflect.Descriptor instead.
 func (*SetVoidPinResponse) Descriptor() ([]byte, []int) {
-	return file_pos_v1_sale_proto_rawDescGZIP(), []int{31}
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *SetVoidPinResponse) GetHasPin() bool {
@@ -2068,7 +2268,7 @@ type UpdateVoidSettingsRequest struct {
 
 func (x *UpdateVoidSettingsRequest) Reset() {
 	*x = UpdateVoidSettingsRequest{}
-	mi := &file_pos_v1_sale_proto_msgTypes[32]
+	mi := &file_pos_v1_sale_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2080,7 +2280,7 @@ func (x *UpdateVoidSettingsRequest) String() string {
 func (*UpdateVoidSettingsRequest) ProtoMessage() {}
 
 func (x *UpdateVoidSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pos_v1_sale_proto_msgTypes[32]
+	mi := &file_pos_v1_sale_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2093,7 +2293,7 @@ func (x *UpdateVoidSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateVoidSettingsRequest.ProtoReflect.Descriptor instead.
 func (*UpdateVoidSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_pos_v1_sale_proto_rawDescGZIP(), []int{32}
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *UpdateVoidSettingsRequest) GetEmployeeVoidWindowMinutes() int32 {
@@ -2112,7 +2312,7 @@ type UpdateVoidSettingsResponse struct {
 
 func (x *UpdateVoidSettingsResponse) Reset() {
 	*x = UpdateVoidSettingsResponse{}
-	mi := &file_pos_v1_sale_proto_msgTypes[33]
+	mi := &file_pos_v1_sale_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2124,7 +2324,7 @@ func (x *UpdateVoidSettingsResponse) String() string {
 func (*UpdateVoidSettingsResponse) ProtoMessage() {}
 
 func (x *UpdateVoidSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pos_v1_sale_proto_msgTypes[33]
+	mi := &file_pos_v1_sale_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2137,7 +2337,7 @@ func (x *UpdateVoidSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateVoidSettingsResponse.ProtoReflect.Descriptor instead.
 func (*UpdateVoidSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_pos_v1_sale_proto_rawDescGZIP(), []int{33}
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *UpdateVoidSettingsResponse) GetSettings() *VoidSettings {
@@ -2159,7 +2359,7 @@ type OfflineSaleItemInput struct {
 
 func (x *OfflineSaleItemInput) Reset() {
 	*x = OfflineSaleItemInput{}
-	mi := &file_pos_v1_sale_proto_msgTypes[34]
+	mi := &file_pos_v1_sale_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2171,7 +2371,7 @@ func (x *OfflineSaleItemInput) String() string {
 func (*OfflineSaleItemInput) ProtoMessage() {}
 
 func (x *OfflineSaleItemInput) ProtoReflect() protoreflect.Message {
-	mi := &file_pos_v1_sale_proto_msgTypes[34]
+	mi := &file_pos_v1_sale_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2184,7 +2384,7 @@ func (x *OfflineSaleItemInput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OfflineSaleItemInput.ProtoReflect.Descriptor instead.
 func (*OfflineSaleItemInput) Descriptor() ([]byte, []int) {
-	return file_pos_v1_sale_proto_rawDescGZIP(), []int{34}
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *OfflineSaleItemInput) GetProductId() string {
@@ -2231,7 +2431,7 @@ type OfflineSaleInput struct {
 
 func (x *OfflineSaleInput) Reset() {
 	*x = OfflineSaleInput{}
-	mi := &file_pos_v1_sale_proto_msgTypes[35]
+	mi := &file_pos_v1_sale_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2243,7 +2443,7 @@ func (x *OfflineSaleInput) String() string {
 func (*OfflineSaleInput) ProtoMessage() {}
 
 func (x *OfflineSaleInput) ProtoReflect() protoreflect.Message {
-	mi := &file_pos_v1_sale_proto_msgTypes[35]
+	mi := &file_pos_v1_sale_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2256,7 +2456,7 @@ func (x *OfflineSaleInput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OfflineSaleInput.ProtoReflect.Descriptor instead.
 func (*OfflineSaleInput) Descriptor() ([]byte, []int) {
-	return file_pos_v1_sale_proto_rawDescGZIP(), []int{35}
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *OfflineSaleInput) GetClientSaleId() string {
@@ -2324,7 +2524,7 @@ type SyncOfflineSalesRequest struct {
 
 func (x *SyncOfflineSalesRequest) Reset() {
 	*x = SyncOfflineSalesRequest{}
-	mi := &file_pos_v1_sale_proto_msgTypes[36]
+	mi := &file_pos_v1_sale_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2336,7 +2536,7 @@ func (x *SyncOfflineSalesRequest) String() string {
 func (*SyncOfflineSalesRequest) ProtoMessage() {}
 
 func (x *SyncOfflineSalesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pos_v1_sale_proto_msgTypes[36]
+	mi := &file_pos_v1_sale_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2349,7 +2549,7 @@ func (x *SyncOfflineSalesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncOfflineSalesRequest.ProtoReflect.Descriptor instead.
 func (*SyncOfflineSalesRequest) Descriptor() ([]byte, []int) {
-	return file_pos_v1_sale_proto_rawDescGZIP(), []int{36}
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *SyncOfflineSalesRequest) GetSales() []*OfflineSaleInput {
@@ -2374,7 +2574,7 @@ type OfflineSyncItemResult struct {
 
 func (x *OfflineSyncItemResult) Reset() {
 	*x = OfflineSyncItemResult{}
-	mi := &file_pos_v1_sale_proto_msgTypes[37]
+	mi := &file_pos_v1_sale_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2386,7 +2586,7 @@ func (x *OfflineSyncItemResult) String() string {
 func (*OfflineSyncItemResult) ProtoMessage() {}
 
 func (x *OfflineSyncItemResult) ProtoReflect() protoreflect.Message {
-	mi := &file_pos_v1_sale_proto_msgTypes[37]
+	mi := &file_pos_v1_sale_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2399,7 +2599,7 @@ func (x *OfflineSyncItemResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OfflineSyncItemResult.ProtoReflect.Descriptor instead.
 func (*OfflineSyncItemResult) Descriptor() ([]byte, []int) {
-	return file_pos_v1_sale_proto_rawDescGZIP(), []int{37}
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *OfflineSyncItemResult) GetClientSaleId() string {
@@ -2460,7 +2660,7 @@ type SyncOfflineSalesResponse struct {
 
 func (x *SyncOfflineSalesResponse) Reset() {
 	*x = SyncOfflineSalesResponse{}
-	mi := &file_pos_v1_sale_proto_msgTypes[38]
+	mi := &file_pos_v1_sale_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2472,7 +2672,7 @@ func (x *SyncOfflineSalesResponse) String() string {
 func (*SyncOfflineSalesResponse) ProtoMessage() {}
 
 func (x *SyncOfflineSalesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pos_v1_sale_proto_msgTypes[38]
+	mi := &file_pos_v1_sale_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2485,7 +2685,7 @@ func (x *SyncOfflineSalesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncOfflineSalesResponse.ProtoReflect.Descriptor instead.
 func (*SyncOfflineSalesResponse) Descriptor() ([]byte, []int) {
-	return file_pos_v1_sale_proto_rawDescGZIP(), []int{38}
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *SyncOfflineSalesResponse) GetResults() []*OfflineSyncItemResult {
@@ -2504,7 +2704,7 @@ type MarkSaleReviewedRequest struct {
 
 func (x *MarkSaleReviewedRequest) Reset() {
 	*x = MarkSaleReviewedRequest{}
-	mi := &file_pos_v1_sale_proto_msgTypes[39]
+	mi := &file_pos_v1_sale_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2516,7 +2716,7 @@ func (x *MarkSaleReviewedRequest) String() string {
 func (*MarkSaleReviewedRequest) ProtoMessage() {}
 
 func (x *MarkSaleReviewedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pos_v1_sale_proto_msgTypes[39]
+	mi := &file_pos_v1_sale_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2529,7 +2729,7 @@ func (x *MarkSaleReviewedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkSaleReviewedRequest.ProtoReflect.Descriptor instead.
 func (*MarkSaleReviewedRequest) Descriptor() ([]byte, []int) {
-	return file_pos_v1_sale_proto_rawDescGZIP(), []int{39}
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *MarkSaleReviewedRequest) GetSaleId() string {
@@ -2549,7 +2749,7 @@ type MarkSaleReviewedResponse struct {
 
 func (x *MarkSaleReviewedResponse) Reset() {
 	*x = MarkSaleReviewedResponse{}
-	mi := &file_pos_v1_sale_proto_msgTypes[40]
+	mi := &file_pos_v1_sale_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2561,7 +2761,7 @@ func (x *MarkSaleReviewedResponse) String() string {
 func (*MarkSaleReviewedResponse) ProtoMessage() {}
 
 func (x *MarkSaleReviewedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pos_v1_sale_proto_msgTypes[40]
+	mi := &file_pos_v1_sale_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2574,7 +2774,7 @@ func (x *MarkSaleReviewedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkSaleReviewedResponse.ProtoReflect.Descriptor instead.
 func (*MarkSaleReviewedResponse) Descriptor() ([]byte, []int) {
-	return file_pos_v1_sale_proto_rawDescGZIP(), []int{40}
+	return file_pos_v1_sale_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *MarkSaleReviewedResponse) GetSaleId() string {
@@ -2639,7 +2839,7 @@ const file_pos_v1_sale_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05price\x18\x02 \x01(\x03R\x05price\x12\x10\n" +
 	"\x03qty\x18\x03 \x01(\x03R\x03qty\x12\x1a\n" +
-	"\bsubtotal\x18\x04 \x01(\x03R\bsubtotal\"\x84\a\n" +
+	"\bsubtotal\x18\x04 \x01(\x03R\bsubtotal\"\xbc\a\n" +
 	"\aReceipt\x12%\n" +
 	"\x0etransaction_id\x18\x01 \x01(\tR\rtransactionId\x12\x1d\n" +
 	"\n" +
@@ -2669,7 +2869,9 @@ const file_pos_v1_sale_proto_rawDesc = "" +
 	"\x06source\x18\x16 \x01(\tR\x06source\x12!\n" +
 	"\fneeds_review\x18\x17 \x01(\bR\vneedsReview\x12#\n" +
 	"\rreview_reason\x18\x18 \x01(\tR\freviewReason\x12*\n" +
-	"\x11client_receipt_no\x18\x19 \x01(\tR\x0fclientReceiptNo\":\n" +
+	"\x11client_receipt_no\x18\x19 \x01(\tR\x0fclientReceiptNo\x12\x1b\n" +
+	"\thas_proof\x18\x1a \x01(\bR\bhasProof\x12\x19\n" +
+	"\bproof_id\x18\x1b \x01(\tR\aproofId\":\n" +
 	"\x11GetReceiptRequest\x12%\n" +
 	"\x0etransaction_id\x18\x01 \x01(\tR\rtransactionId\"?\n" +
 	"\x12GetReceiptResponse\x12)\n" +
@@ -2680,13 +2882,21 @@ const file_pos_v1_sale_proto_rawDesc = "" +
 	"!UpdateStoreReceiptSettingsRequest\x128\n" +
 	"\bsettings\x18\x01 \x01(\v2\x1c.pos.v1.StoreReceiptSettingsR\bsettings\"^\n" +
 	"\"UpdateStoreReceiptSettingsResponse\x128\n" +
-	"\bsettings\x18\x01 \x01(\v2\x1c.pos.v1.StoreReceiptSettingsR\bsettings\"g\n" +
+	"\bsettings\x18\x01 \x01(\v2\x1c.pos.v1.StoreReceiptSettingsR\bsettings\"\xca\x01\n" +
 	"\fQrisSettings\x12\x1e\n" +
 	"\n" +
 	"configured\x18\x01 \x01(\bR\n" +
 	"configured\x12#\n" +
 	"\rmerchant_name\x18\x02 \x01(\tR\fmerchantName\x12\x12\n" +
-	"\x04nmid\x18\x03 \x01(\tR\x04nmid\"\x18\n" +
+	"\x04nmid\x18\x03 \x01(\tR\x04nmid\x12,\n" +
+	"\x12qris_proof_enabled\x18\x06 \x01(\bR\x10qrisProofEnabledJ\x04\b\x04\x10\x05J\x04\b\x05\x10\x06R\x12qris_proof_defaultR\x13qris_proof_required\"\x1b\n" +
+	"\x19GetQrisProofPolicyRequest\"\x7f\n" +
+	"\x1aGetQrisProofPolicyResponse\x12,\n" +
+	"\x12qris_proof_enabled\x18\x03 \x01(\bR\x10qrisProofEnabledJ\x04\b\x01\x10\x02J\x04\b\x02\x10\x03R\x12qris_proof_defaultR\x13qris_proof_required\"\x81\x01\n" +
+	"\x1cUpdateQrisProofPolicyRequest\x12,\n" +
+	"\x12qris_proof_enabled\x18\x03 \x01(\bR\x10qrisProofEnabledJ\x04\b\x01\x10\x02J\x04\b\x02\x10\x03R\x12qris_proof_defaultR\x13qris_proof_required\"\x82\x01\n" +
+	"\x1dUpdateQrisProofPolicyResponse\x12,\n" +
+	"\x12qris_proof_enabled\x18\x03 \x01(\bR\x10qrisProofEnabledJ\x04\b\x01\x10\x02J\x04\b\x02\x10\x03R\x12qris_proof_defaultR\x13qris_proof_required\"\x18\n" +
 	"\x16GetQrisSettingsRequest\"K\n" +
 	"\x17GetQrisSettingsResponse\x120\n" +
 	"\bsettings\x18\x01 \x01(\v2\x14.pos.v1.QrisSettingsR\bsettings\"K\n" +
@@ -2713,9 +2923,10 @@ const file_pos_v1_sale_proto_rawDesc = "" +
 	"\x0fdiscount_amount\x18\a \x01(\x03R\x0ediscountAmount\x12#\n" +
 	"\rdiscount_name\x18\b \x01(\tR\fdiscountName\x12\x1f\n" +
 	"\vcoupon_code\x18\t \x01(\tR\n" +
-	"couponCode\"B\n" +
+	"couponCode\"]\n" +
 	"\x19ConfirmQrisPaymentRequest\x12%\n" +
-	"\x0etransaction_id\x18\x01 \x01(\tR\rtransactionId\"\x1f\n" +
+	"\x0etransaction_id\x18\x01 \x01(\tR\rtransactionId\x12\x19\n" +
+	"\bproof_id\x18\x02 \x01(\tR\aproofId\"\x1f\n" +
 	"\x1dGetStockFeatureSettingRequest\":\n" +
 	"\x1eGetStockFeatureSettingResponse\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\"<\n" +
@@ -2797,7 +3008,7 @@ const file_pos_v1_sale_proto_rawDesc = "" +
 	"\fneeds_review\x18\x02 \x01(\bR\vneedsReview*#\n" +
 	"\rPaymentMethod\x12\b\n" +
 	"\x04CASH\x10\x00\x12\b\n" +
-	"\x04QRIS\x10\x012\x96\v\n" +
+	"\x04QRIS\x10\x012\xd9\f\n" +
 	"\vSaleService\x12C\n" +
 	"\n" +
 	"CreateSale\x12\x19.pos.v1.CreateSaleRequest\x1a\x1a.pos.v1.CreateSaleResponse\x12C\n" +
@@ -2817,7 +3028,9 @@ const file_pos_v1_sale_proto_rawDesc = "" +
 	"SetVoidPin\x12\x19.pos.v1.SetVoidPinRequest\x1a\x1a.pos.v1.SetVoidPinResponse\x12[\n" +
 	"\x12UpdateVoidSettings\x12!.pos.v1.UpdateVoidSettingsRequest\x1a\".pos.v1.UpdateVoidSettingsResponse\x12U\n" +
 	"\x10SyncOfflineSales\x12\x1f.pos.v1.SyncOfflineSalesRequest\x1a .pos.v1.SyncOfflineSalesResponse\x12U\n" +
-	"\x10MarkSaleReviewed\x12\x1f.pos.v1.MarkSaleReviewedRequest\x1a .pos.v1.MarkSaleReviewedResponseB{\n" +
+	"\x10MarkSaleReviewed\x12\x1f.pos.v1.MarkSaleReviewedRequest\x1a .pos.v1.MarkSaleReviewedResponse\x12[\n" +
+	"\x12GetQrisProofPolicy\x12!.pos.v1.GetQrisProofPolicyRequest\x1a\".pos.v1.GetQrisProofPolicyResponse\x12d\n" +
+	"\x15UpdateQrisProofPolicy\x12$.pos.v1.UpdateQrisProofPolicyRequest\x1a%.pos.v1.UpdateQrisProofPolicyResponseB{\n" +
 	"\n" +
 	"com.pos.v1B\tSaleProtoP\x01Z)github.com/syahridho/pos/gen/pos/v1;posv1\xa2\x02\x03PXX\xaa\x02\x06Pos.V1\xca\x02\x06Pos\\V1\xe2\x02\x12Pos\\V1\\GPBMetadata\xea\x02\aPos::V1b\x06proto3"
 
@@ -2834,7 +3047,7 @@ func file_pos_v1_sale_proto_rawDescGZIP() []byte {
 }
 
 var file_pos_v1_sale_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_pos_v1_sale_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
+var file_pos_v1_sale_proto_msgTypes = make([]protoimpl.MessageInfo, 45)
 var file_pos_v1_sale_proto_goTypes = []any{
 	(PaymentMethod)(0),                         // 0: pos.v1.PaymentMethod
 	(*SaleItemInput)(nil),                      // 1: pos.v1.SaleItemInput
@@ -2850,34 +3063,38 @@ var file_pos_v1_sale_proto_goTypes = []any{
 	(*UpdateStoreReceiptSettingsRequest)(nil),  // 11: pos.v1.UpdateStoreReceiptSettingsRequest
 	(*UpdateStoreReceiptSettingsResponse)(nil), // 12: pos.v1.UpdateStoreReceiptSettingsResponse
 	(*QrisSettings)(nil),                       // 13: pos.v1.QrisSettings
-	(*GetQrisSettingsRequest)(nil),             // 14: pos.v1.GetQrisSettingsRequest
-	(*GetQrisSettingsResponse)(nil),            // 15: pos.v1.GetQrisSettingsResponse
-	(*UpdateQrisSettingsRequest)(nil),          // 16: pos.v1.UpdateQrisSettingsRequest
-	(*UpdateQrisSettingsResponse)(nil),         // 17: pos.v1.UpdateQrisSettingsResponse
-	(*CreateQrisPaymentRequest)(nil),           // 18: pos.v1.CreateQrisPaymentRequest
-	(*CreateQrisPaymentResponse)(nil),          // 19: pos.v1.CreateQrisPaymentResponse
-	(*ConfirmQrisPaymentRequest)(nil),          // 20: pos.v1.ConfirmQrisPaymentRequest
-	(*GetStockFeatureSettingRequest)(nil),      // 21: pos.v1.GetStockFeatureSettingRequest
-	(*GetStockFeatureSettingResponse)(nil),     // 22: pos.v1.GetStockFeatureSettingResponse
-	(*UpdateStockFeatureSettingRequest)(nil),   // 23: pos.v1.UpdateStockFeatureSettingRequest
-	(*UpdateStockFeatureSettingResponse)(nil),  // 24: pos.v1.UpdateStockFeatureSettingResponse
-	(*VoidSaleRequest)(nil),                    // 25: pos.v1.VoidSaleRequest
-	(*VoidedStockItem)(nil),                    // 26: pos.v1.VoidedStockItem
-	(*VoidSaleResponse)(nil),                   // 27: pos.v1.VoidSaleResponse
-	(*VoidSettings)(nil),                       // 28: pos.v1.VoidSettings
-	(*GetVoidSettingsRequest)(nil),             // 29: pos.v1.GetVoidSettingsRequest
-	(*GetVoidSettingsResponse)(nil),            // 30: pos.v1.GetVoidSettingsResponse
-	(*SetVoidPinRequest)(nil),                  // 31: pos.v1.SetVoidPinRequest
-	(*SetVoidPinResponse)(nil),                 // 32: pos.v1.SetVoidPinResponse
-	(*UpdateVoidSettingsRequest)(nil),          // 33: pos.v1.UpdateVoidSettingsRequest
-	(*UpdateVoidSettingsResponse)(nil),         // 34: pos.v1.UpdateVoidSettingsResponse
-	(*OfflineSaleItemInput)(nil),               // 35: pos.v1.OfflineSaleItemInput
-	(*OfflineSaleInput)(nil),                   // 36: pos.v1.OfflineSaleInput
-	(*SyncOfflineSalesRequest)(nil),            // 37: pos.v1.SyncOfflineSalesRequest
-	(*OfflineSyncItemResult)(nil),              // 38: pos.v1.OfflineSyncItemResult
-	(*SyncOfflineSalesResponse)(nil),           // 39: pos.v1.SyncOfflineSalesResponse
-	(*MarkSaleReviewedRequest)(nil),            // 40: pos.v1.MarkSaleReviewedRequest
-	(*MarkSaleReviewedResponse)(nil),           // 41: pos.v1.MarkSaleReviewedResponse
+	(*GetQrisProofPolicyRequest)(nil),          // 14: pos.v1.GetQrisProofPolicyRequest
+	(*GetQrisProofPolicyResponse)(nil),         // 15: pos.v1.GetQrisProofPolicyResponse
+	(*UpdateQrisProofPolicyRequest)(nil),       // 16: pos.v1.UpdateQrisProofPolicyRequest
+	(*UpdateQrisProofPolicyResponse)(nil),      // 17: pos.v1.UpdateQrisProofPolicyResponse
+	(*GetQrisSettingsRequest)(nil),             // 18: pos.v1.GetQrisSettingsRequest
+	(*GetQrisSettingsResponse)(nil),            // 19: pos.v1.GetQrisSettingsResponse
+	(*UpdateQrisSettingsRequest)(nil),          // 20: pos.v1.UpdateQrisSettingsRequest
+	(*UpdateQrisSettingsResponse)(nil),         // 21: pos.v1.UpdateQrisSettingsResponse
+	(*CreateQrisPaymentRequest)(nil),           // 22: pos.v1.CreateQrisPaymentRequest
+	(*CreateQrisPaymentResponse)(nil),          // 23: pos.v1.CreateQrisPaymentResponse
+	(*ConfirmQrisPaymentRequest)(nil),          // 24: pos.v1.ConfirmQrisPaymentRequest
+	(*GetStockFeatureSettingRequest)(nil),      // 25: pos.v1.GetStockFeatureSettingRequest
+	(*GetStockFeatureSettingResponse)(nil),     // 26: pos.v1.GetStockFeatureSettingResponse
+	(*UpdateStockFeatureSettingRequest)(nil),   // 27: pos.v1.UpdateStockFeatureSettingRequest
+	(*UpdateStockFeatureSettingResponse)(nil),  // 28: pos.v1.UpdateStockFeatureSettingResponse
+	(*VoidSaleRequest)(nil),                    // 29: pos.v1.VoidSaleRequest
+	(*VoidedStockItem)(nil),                    // 30: pos.v1.VoidedStockItem
+	(*VoidSaleResponse)(nil),                   // 31: pos.v1.VoidSaleResponse
+	(*VoidSettings)(nil),                       // 32: pos.v1.VoidSettings
+	(*GetVoidSettingsRequest)(nil),             // 33: pos.v1.GetVoidSettingsRequest
+	(*GetVoidSettingsResponse)(nil),            // 34: pos.v1.GetVoidSettingsResponse
+	(*SetVoidPinRequest)(nil),                  // 35: pos.v1.SetVoidPinRequest
+	(*SetVoidPinResponse)(nil),                 // 36: pos.v1.SetVoidPinResponse
+	(*UpdateVoidSettingsRequest)(nil),          // 37: pos.v1.UpdateVoidSettingsRequest
+	(*UpdateVoidSettingsResponse)(nil),         // 38: pos.v1.UpdateVoidSettingsResponse
+	(*OfflineSaleItemInput)(nil),               // 39: pos.v1.OfflineSaleItemInput
+	(*OfflineSaleInput)(nil),                   // 40: pos.v1.OfflineSaleInput
+	(*SyncOfflineSalesRequest)(nil),            // 41: pos.v1.SyncOfflineSalesRequest
+	(*OfflineSyncItemResult)(nil),              // 42: pos.v1.OfflineSyncItemResult
+	(*SyncOfflineSalesResponse)(nil),           // 43: pos.v1.SyncOfflineSalesResponse
+	(*MarkSaleReviewedRequest)(nil),            // 44: pos.v1.MarkSaleReviewedRequest
+	(*MarkSaleReviewedResponse)(nil),           // 45: pos.v1.MarkSaleReviewedResponse
 }
 var file_pos_v1_sale_proto_depIdxs = []int32{
 	1,  // 0: pos.v1.CreateSaleRequest.items:type_name -> pos.v1.SaleItemInput
@@ -2893,46 +3110,50 @@ var file_pos_v1_sale_proto_depIdxs = []int32{
 	13, // 10: pos.v1.GetQrisSettingsResponse.settings:type_name -> pos.v1.QrisSettings
 	13, // 11: pos.v1.UpdateQrisSettingsResponse.settings:type_name -> pos.v1.QrisSettings
 	1,  // 12: pos.v1.CreateQrisPaymentRequest.items:type_name -> pos.v1.SaleItemInput
-	26, // 13: pos.v1.VoidSaleResponse.restored_items:type_name -> pos.v1.VoidedStockItem
-	28, // 14: pos.v1.GetVoidSettingsResponse.settings:type_name -> pos.v1.VoidSettings
-	28, // 15: pos.v1.UpdateVoidSettingsResponse.settings:type_name -> pos.v1.VoidSettings
-	35, // 16: pos.v1.OfflineSaleInput.items:type_name -> pos.v1.OfflineSaleItemInput
-	36, // 17: pos.v1.SyncOfflineSalesRequest.sales:type_name -> pos.v1.OfflineSaleInput
-	38, // 18: pos.v1.SyncOfflineSalesResponse.results:type_name -> pos.v1.OfflineSyncItemResult
+	30, // 13: pos.v1.VoidSaleResponse.restored_items:type_name -> pos.v1.VoidedStockItem
+	32, // 14: pos.v1.GetVoidSettingsResponse.settings:type_name -> pos.v1.VoidSettings
+	32, // 15: pos.v1.UpdateVoidSettingsResponse.settings:type_name -> pos.v1.VoidSettings
+	39, // 16: pos.v1.OfflineSaleInput.items:type_name -> pos.v1.OfflineSaleItemInput
+	40, // 17: pos.v1.SyncOfflineSalesRequest.sales:type_name -> pos.v1.OfflineSaleInput
+	42, // 18: pos.v1.SyncOfflineSalesResponse.results:type_name -> pos.v1.OfflineSyncItemResult
 	2,  // 19: pos.v1.SaleService.CreateSale:input_type -> pos.v1.CreateSaleRequest
 	7,  // 20: pos.v1.SaleService.GetReceipt:input_type -> pos.v1.GetReceiptRequest
 	9,  // 21: pos.v1.SaleService.GetStoreReceiptSettings:input_type -> pos.v1.GetStoreReceiptSettingsRequest
 	11, // 22: pos.v1.SaleService.UpdateStoreReceiptSettings:input_type -> pos.v1.UpdateStoreReceiptSettingsRequest
-	14, // 23: pos.v1.SaleService.GetQrisSettings:input_type -> pos.v1.GetQrisSettingsRequest
-	16, // 24: pos.v1.SaleService.UpdateQrisSettings:input_type -> pos.v1.UpdateQrisSettingsRequest
-	18, // 25: pos.v1.SaleService.CreateQrisPayment:input_type -> pos.v1.CreateQrisPaymentRequest
-	20, // 26: pos.v1.SaleService.ConfirmQrisPayment:input_type -> pos.v1.ConfirmQrisPaymentRequest
-	21, // 27: pos.v1.SaleService.GetStockFeatureSetting:input_type -> pos.v1.GetStockFeatureSettingRequest
-	23, // 28: pos.v1.SaleService.UpdateStockFeatureSetting:input_type -> pos.v1.UpdateStockFeatureSettingRequest
-	25, // 29: pos.v1.SaleService.VoidSale:input_type -> pos.v1.VoidSaleRequest
-	29, // 30: pos.v1.SaleService.GetVoidSettings:input_type -> pos.v1.GetVoidSettingsRequest
-	31, // 31: pos.v1.SaleService.SetVoidPin:input_type -> pos.v1.SetVoidPinRequest
-	33, // 32: pos.v1.SaleService.UpdateVoidSettings:input_type -> pos.v1.UpdateVoidSettingsRequest
-	37, // 33: pos.v1.SaleService.SyncOfflineSales:input_type -> pos.v1.SyncOfflineSalesRequest
-	40, // 34: pos.v1.SaleService.MarkSaleReviewed:input_type -> pos.v1.MarkSaleReviewedRequest
-	3,  // 35: pos.v1.SaleService.CreateSale:output_type -> pos.v1.CreateSaleResponse
-	8,  // 36: pos.v1.SaleService.GetReceipt:output_type -> pos.v1.GetReceiptResponse
-	10, // 37: pos.v1.SaleService.GetStoreReceiptSettings:output_type -> pos.v1.GetStoreReceiptSettingsResponse
-	12, // 38: pos.v1.SaleService.UpdateStoreReceiptSettings:output_type -> pos.v1.UpdateStoreReceiptSettingsResponse
-	15, // 39: pos.v1.SaleService.GetQrisSettings:output_type -> pos.v1.GetQrisSettingsResponse
-	17, // 40: pos.v1.SaleService.UpdateQrisSettings:output_type -> pos.v1.UpdateQrisSettingsResponse
-	19, // 41: pos.v1.SaleService.CreateQrisPayment:output_type -> pos.v1.CreateQrisPaymentResponse
-	3,  // 42: pos.v1.SaleService.ConfirmQrisPayment:output_type -> pos.v1.CreateSaleResponse
-	22, // 43: pos.v1.SaleService.GetStockFeatureSetting:output_type -> pos.v1.GetStockFeatureSettingResponse
-	24, // 44: pos.v1.SaleService.UpdateStockFeatureSetting:output_type -> pos.v1.UpdateStockFeatureSettingResponse
-	27, // 45: pos.v1.SaleService.VoidSale:output_type -> pos.v1.VoidSaleResponse
-	30, // 46: pos.v1.SaleService.GetVoidSettings:output_type -> pos.v1.GetVoidSettingsResponse
-	32, // 47: pos.v1.SaleService.SetVoidPin:output_type -> pos.v1.SetVoidPinResponse
-	34, // 48: pos.v1.SaleService.UpdateVoidSettings:output_type -> pos.v1.UpdateVoidSettingsResponse
-	39, // 49: pos.v1.SaleService.SyncOfflineSales:output_type -> pos.v1.SyncOfflineSalesResponse
-	41, // 50: pos.v1.SaleService.MarkSaleReviewed:output_type -> pos.v1.MarkSaleReviewedResponse
-	35, // [35:51] is the sub-list for method output_type
-	19, // [19:35] is the sub-list for method input_type
+	18, // 23: pos.v1.SaleService.GetQrisSettings:input_type -> pos.v1.GetQrisSettingsRequest
+	20, // 24: pos.v1.SaleService.UpdateQrisSettings:input_type -> pos.v1.UpdateQrisSettingsRequest
+	22, // 25: pos.v1.SaleService.CreateQrisPayment:input_type -> pos.v1.CreateQrisPaymentRequest
+	24, // 26: pos.v1.SaleService.ConfirmQrisPayment:input_type -> pos.v1.ConfirmQrisPaymentRequest
+	25, // 27: pos.v1.SaleService.GetStockFeatureSetting:input_type -> pos.v1.GetStockFeatureSettingRequest
+	27, // 28: pos.v1.SaleService.UpdateStockFeatureSetting:input_type -> pos.v1.UpdateStockFeatureSettingRequest
+	29, // 29: pos.v1.SaleService.VoidSale:input_type -> pos.v1.VoidSaleRequest
+	33, // 30: pos.v1.SaleService.GetVoidSettings:input_type -> pos.v1.GetVoidSettingsRequest
+	35, // 31: pos.v1.SaleService.SetVoidPin:input_type -> pos.v1.SetVoidPinRequest
+	37, // 32: pos.v1.SaleService.UpdateVoidSettings:input_type -> pos.v1.UpdateVoidSettingsRequest
+	41, // 33: pos.v1.SaleService.SyncOfflineSales:input_type -> pos.v1.SyncOfflineSalesRequest
+	44, // 34: pos.v1.SaleService.MarkSaleReviewed:input_type -> pos.v1.MarkSaleReviewedRequest
+	14, // 35: pos.v1.SaleService.GetQrisProofPolicy:input_type -> pos.v1.GetQrisProofPolicyRequest
+	16, // 36: pos.v1.SaleService.UpdateQrisProofPolicy:input_type -> pos.v1.UpdateQrisProofPolicyRequest
+	3,  // 37: pos.v1.SaleService.CreateSale:output_type -> pos.v1.CreateSaleResponse
+	8,  // 38: pos.v1.SaleService.GetReceipt:output_type -> pos.v1.GetReceiptResponse
+	10, // 39: pos.v1.SaleService.GetStoreReceiptSettings:output_type -> pos.v1.GetStoreReceiptSettingsResponse
+	12, // 40: pos.v1.SaleService.UpdateStoreReceiptSettings:output_type -> pos.v1.UpdateStoreReceiptSettingsResponse
+	19, // 41: pos.v1.SaleService.GetQrisSettings:output_type -> pos.v1.GetQrisSettingsResponse
+	21, // 42: pos.v1.SaleService.UpdateQrisSettings:output_type -> pos.v1.UpdateQrisSettingsResponse
+	23, // 43: pos.v1.SaleService.CreateQrisPayment:output_type -> pos.v1.CreateQrisPaymentResponse
+	3,  // 44: pos.v1.SaleService.ConfirmQrisPayment:output_type -> pos.v1.CreateSaleResponse
+	26, // 45: pos.v1.SaleService.GetStockFeatureSetting:output_type -> pos.v1.GetStockFeatureSettingResponse
+	28, // 46: pos.v1.SaleService.UpdateStockFeatureSetting:output_type -> pos.v1.UpdateStockFeatureSettingResponse
+	31, // 47: pos.v1.SaleService.VoidSale:output_type -> pos.v1.VoidSaleResponse
+	34, // 48: pos.v1.SaleService.GetVoidSettings:output_type -> pos.v1.GetVoidSettingsResponse
+	36, // 49: pos.v1.SaleService.SetVoidPin:output_type -> pos.v1.SetVoidPinResponse
+	38, // 50: pos.v1.SaleService.UpdateVoidSettings:output_type -> pos.v1.UpdateVoidSettingsResponse
+	43, // 51: pos.v1.SaleService.SyncOfflineSales:output_type -> pos.v1.SyncOfflineSalesResponse
+	45, // 52: pos.v1.SaleService.MarkSaleReviewed:output_type -> pos.v1.MarkSaleReviewedResponse
+	15, // 53: pos.v1.SaleService.GetQrisProofPolicy:output_type -> pos.v1.GetQrisProofPolicyResponse
+	17, // 54: pos.v1.SaleService.UpdateQrisProofPolicy:output_type -> pos.v1.UpdateQrisProofPolicyResponse
+	37, // [37:55] is the sub-list for method output_type
+	19, // [19:37] is the sub-list for method input_type
 	19, // [19:19] is the sub-list for extension type_name
 	19, // [19:19] is the sub-list for extension extendee
 	0,  // [0:19] is the sub-list for field type_name
@@ -2949,7 +3170,7 @@ func file_pos_v1_sale_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_pos_v1_sale_proto_rawDesc), len(file_pos_v1_sale_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   41,
+			NumMessages:   45,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -27,8 +27,10 @@ message SaleEvent {
   int64 discount_amount = 12;
   string discount_name = 13;
   string coupon_code = 14;
-  string event_type = 15; // "sale" (default) | "void"
+  string event_type = 15; // "sale" (default) | "void" | "proof_updated"
   string source = 16;     // "online" | "offline"
+  bool has_proof = 17;
+  string proof_id = 18;
 }
 
 message TopProductSummary {

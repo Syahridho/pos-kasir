@@ -12,6 +12,7 @@ import type {
   PrinterStatus,
   PrintOutputMode,
 } from "@/lib/printer/types";
+import { cn } from "@/lib/utils";
 
 export type PrintReceiptProps = {
   printEnabled: boolean;
@@ -76,67 +77,78 @@ export function PrintReceiptSection({
   const badge = statusView(status, printer);
 
   return (
-    <div className="space-y-3 rounded-lg border bg-muted/20 p-3">
-      <div className="flex items-center justify-between gap-2">
+    <div className="w-full min-w-0 max-w-full space-y-3 rounded-lg border bg-muted/20 p-3">
+      <div className="flex min-w-0 items-center justify-between gap-3">
         <Label
           htmlFor="print-receipt-switch"
-          className="flex cursor-pointer items-center gap-2 text-sm font-medium"
+          className="flex min-w-0 cursor-pointer items-center gap-2 text-sm font-medium"
         >
-          <Printer className="size-4 text-muted-foreground" />
-          Cetak struk
+          <Printer className="size-4 shrink-0 text-muted-foreground" />
+          <span className="truncate">Cetak struk</span>
         </Label>
         <Switch
           id="print-receipt-switch"
           checked={printEnabled}
           onCheckedChange={onTogglePrint}
           disabled={disabled}
+          className="shrink-0"
         />
       </div>
 
       {printEnabled && (
         <>
           <Separator />
-          <div className="space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 space-y-2.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
               {status === "checking" ? (
                 <div aria-busy="true" className="flex items-center gap-2">
                   <span className="sr-only">Memeriksa status printer</span>
                   <Skeleton className="h-5 w-32 rounded-full motion-reduce:animate-none" />
                 </div>
               ) : (
-                <Badge className={badge.className}>{badge.label}</Badge>
+                <Badge
+                  className={cn(
+                    "max-w-full whitespace-normal text-left",
+                    badge.className,
+                  )}
+                >
+                  {badge.label}
+                </Badge>
               )}
-              <div className="flex items-center gap-1.5">
+              <div className="flex min-w-0 flex-wrap gap-2">
                 {isBrowserSupported && status !== "connected" && (
                   <Button
                     type="button"
-                    size="xs"
+                    size="sm"
                     variant="outline"
                     onClick={onConnectPrinter}
                     disabled={disabled || status === "checking"}
+                    className="h-9 text-sm"
                   >
                     Hubungkan Printer
                   </Button>
                 )}
                 <Button
                   type="button"
-                  size="xs"
+                  size="sm"
                   variant="ghost"
                   onClick={onCheckPrinter}
                   disabled={disabled || status === "checking"}
                   title="Cek ulang printer"
+                  className="h-9 text-sm"
                 >
-                  <RefreshCw className="size-3.5" />
+                  <RefreshCw className="size-3.5 shrink-0" />
                   Cek ulang
                 </Button>
                 <Button
                   type="button"
-                  size="xs"
+                  size="sm"
                   variant="ghost"
                   onClick={onPreview}
                   disabled={disabled}
+                  className="h-9 text-sm"
                 >
-                  <Eye className="size-3.5" />
+                  <Eye className="size-3.5 shrink-0" />
                   Pratinjau
                 </Button>
               </div>
@@ -154,7 +166,7 @@ export function PrintReceiptSection({
               onValueChange={(v) =>
                 onChangeOutput(v === "printer" ? "printer" : "pdf")
               }
-              className="flex items-center gap-4 pt-1"
+              className="flex flex-wrap gap-x-4 gap-y-2 pt-1"
               disabled={disabled}
             >
               <div className="flex items-center gap-2">
