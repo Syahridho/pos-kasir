@@ -21,11 +21,11 @@ import (
 // Store adalah query yang dipakai service produk; *db.Queries memenuhinya.
 type Store interface {
 	CreateProduct(ctx context.Context, arg db.CreateProductParams) (db.Product, error)
-	ListProducts(ctx context.Context) ([]db.Product, error)
-	ListProductCategories(ctx context.Context) ([]db.ProductCategory, error)
-	GetProductCategory(ctx context.Context, id uuid.UUID) (db.ProductCategory, error)
-	SeedDefaultProductCategories(ctx context.Context) error
-	GetProductForUpdate(ctx context.Context, id uuid.UUID) (db.Product, error)
+	ListProducts(ctx context.Context, storeID int32) ([]db.Product, error)
+	ListProductCategories(ctx context.Context, storeID int32) ([]db.ProductCategory, error)
+	GetProductCategory(ctx context.Context, arg db.GetProductCategoryParams) (db.ProductCategory, error)
+	SeedDefaultProductCategories(ctx context.Context, storeID int32) error
+	GetProductForUpdate(ctx context.Context, arg db.GetProductForUpdateParams) (db.Product, error)
 	UpdateProductStockDelta(ctx context.Context, arg db.UpdateProductStockDeltaParams) (db.Product, error)
 	SetProductStockAbsolute(ctx context.Context, arg db.SetProductStockAbsoluteParams) (db.Product, error)
 	UpdateProductStockSettings(ctx context.Context, arg db.UpdateProductStockSettingsParams) (db.Product, error)
@@ -65,6 +65,10 @@ func (s *Service) CreateProduct(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 
 	name := strings.TrimSpace(req.Msg.Name)
 	if name == "" || utf8.RuneCountInString(name) > 100 {
@@ -80,7 +84,10 @@ func (s *Service) CreateProduct(
 		if err != nil {
 			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("category_id bukan UUID valid"))
 		}
-		if _, err := s.q.GetProductCategory(ctx, parsed); errors.Is(err, pgx.ErrNoRows) {
+		if _, err := s.q.GetProductCategory(ctx, db.GetProductCategoryParams{
+			ID:      parsed,
+			StoreID: storeID,
+		}); errors.Is(err, pgx.ErrNoRows) {
 			return nil, connect.NewError(connect.CodeNotFound, errors.New("kategori tidak ditemukan"))
 		} else if err != nil {
 			return nil, connect.NewError(connect.CodeInternal, err)
@@ -89,6 +96,7 @@ func (s *Service) CreateProduct(
 	}
 
 	p, err := s.q.CreateProduct(ctx, db.CreateProductParams{
+		StoreID:    storeID,
 		Name:       name,
 		Price:      req.Msg.Price,
 		ImageUrl:   strings.TrimSpace(req.Msg.ImageUrl),
@@ -114,11 +122,14 @@ func (s *Service) ListProducts(
 	ctx context.Context,
 	req *connect.Request[posv1.ListProductsRequest],
 ) (*connect.Response[posv1.ListProductsResponse], error) {
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	caller, _ := auth.FromContext(ctx)
 	isOwner := caller.Role == "owner"
 
 	var rows []db.Product
-	var err error
 	if isOwner && (req.Msg.IncludeArchived || strings.TrimSpace(req.Msg.Search) != "" || strings.TrimSpace(req.Msg.CategoryId) != "") {
 		if mq := s.manageQueries(); mq != nil {
 			var search pgtype.Text
@@ -132,15 +143,16 @@ func (s *Service) ListProducts(
 				}
 			}
 			rows, err = mq.ListProductsAdmin(ctx, db.ListProductsAdminParams{
+				StoreID:         storeID,
 				IncludeArchived: req.Msg.IncludeArchived,
 				Search:          search,
 				CategoryID:      catID,
 			})
 		} else {
-			rows, err = s.q.ListProducts(ctx)
+			rows, err = s.q.ListProducts(ctx, storeID)
 		}
 	} else {
-		rows, err = s.q.ListProducts(ctx)
+		rows, err = s.q.ListProducts(ctx, storeID)
 	}
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
@@ -158,26 +170,30 @@ func (s *Service) ListProductCategories(
 	ctx context.Context,
 	_ *connect.Request[posv1.ListProductCategoriesRequest],
 ) (*connect.Response[posv1.ListProductCategoriesResponse], error) {
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	mq := s.manageQueries()
 	seeded := false
 	if mq != nil {
-		if v, err := mq.GetCategoriesSeeded(ctx); err == nil {
+		if v, err := mq.GetCategoriesSeeded(ctx, storeID); err == nil {
 			seeded = v
 		}
 	}
 
-	rows, err := s.q.ListProductCategories(ctx)
+	rows, err := s.q.ListProductCategories(ctx, storeID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	if len(rows) == 0 && !seeded {
-		if err := s.q.SeedDefaultProductCategories(ctx); err != nil {
+		if err := s.q.SeedDefaultProductCategories(ctx, storeID); err != nil {
 			return nil, connect.NewError(connect.CodeInternal, err)
 		}
 		if mq != nil {
-			_ = mq.MarkCategoriesSeeded(ctx)
+			_ = mq.MarkCategoriesSeeded(ctx, storeID)
 		}
-		rows, err = s.q.ListProductCategories(ctx)
+		rows, err = s.q.ListProductCategories(ctx, storeID)
 		if err != nil {
 			return nil, connect.NewError(connect.CodeInternal, err)
 		}
@@ -186,7 +202,7 @@ func (s *Service) ListProductCategories(
 	counts := map[uuid.UUID]int32{}
 	var uncategorized int32
 	if mq != nil {
-		if cRows, cErr := mq.CountActiveProductsByCategory(ctx); cErr == nil {
+		if cRows, cErr := mq.CountActiveProductsByCategory(ctx, storeID); cErr == nil {
 			for _, c := range cRows {
 				cid := uuid.UUID(c.CategoryID.Bytes)
 				if !c.CategoryID.Valid || cid == uuid.Nil {

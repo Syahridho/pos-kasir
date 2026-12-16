@@ -13,72 +13,85 @@ import (
 )
 
 const addDiscountCategory = `-- name: AddDiscountCategory :exec
-INSERT INTO discount_categories (discount_id, category_id)
-VALUES ($1, $2)
+INSERT INTO discount_categories (store_id, discount_id, category_id)
+VALUES ($1, $2, $3)
 ON CONFLICT DO NOTHING
 `
 
 type AddDiscountCategoryParams struct {
+	StoreID    int32
 	DiscountID uuid.UUID
 	CategoryID uuid.UUID
 }
 
 func (q *Queries) AddDiscountCategory(ctx context.Context, arg AddDiscountCategoryParams) error {
-	_, err := q.db.Exec(ctx, addDiscountCategory, arg.DiscountID, arg.CategoryID)
+	_, err := q.db.Exec(ctx, addDiscountCategory, arg.StoreID, arg.DiscountID, arg.CategoryID)
 	return err
 }
 
 const addDiscountProduct = `-- name: AddDiscountProduct :exec
-INSERT INTO discount_products (discount_id, product_id)
-VALUES ($1, $2)
+INSERT INTO discount_products (store_id, discount_id, product_id)
+VALUES ($1, $2, $3)
 ON CONFLICT DO NOTHING
 `
 
 type AddDiscountProductParams struct {
+	StoreID    int32
 	DiscountID uuid.UUID
 	ProductID  uuid.UUID
 }
 
 func (q *Queries) AddDiscountProduct(ctx context.Context, arg AddDiscountProductParams) error {
-	_, err := q.db.Exec(ctx, addDiscountProduct, arg.DiscountID, arg.ProductID)
+	_, err := q.db.Exec(ctx, addDiscountProduct, arg.StoreID, arg.DiscountID, arg.ProductID)
 	return err
 }
 
 const clearDiscountCategories = `-- name: ClearDiscountCategories :exec
-DELETE FROM discount_categories WHERE discount_id = $1
+DELETE FROM discount_categories WHERE discount_id = $1 AND store_id = $2
 `
 
-func (q *Queries) ClearDiscountCategories(ctx context.Context, discountID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, clearDiscountCategories, discountID)
+type ClearDiscountCategoriesParams struct {
+	DiscountID uuid.UUID
+	StoreID    int32
+}
+
+func (q *Queries) ClearDiscountCategories(ctx context.Context, arg ClearDiscountCategoriesParams) error {
+	_, err := q.db.Exec(ctx, clearDiscountCategories, arg.DiscountID, arg.StoreID)
 	return err
 }
 
 const clearDiscountProducts = `-- name: ClearDiscountProducts :exec
-DELETE FROM discount_products WHERE discount_id = $1
+DELETE FROM discount_products WHERE discount_id = $1 AND store_id = $2
 `
 
-func (q *Queries) ClearDiscountProducts(ctx context.Context, discountID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, clearDiscountProducts, discountID)
+type ClearDiscountProductsParams struct {
+	DiscountID uuid.UUID
+	StoreID    int32
+}
+
+func (q *Queries) ClearDiscountProducts(ctx context.Context, arg ClearDiscountProductsParams) error {
+	_, err := q.db.Exec(ctx, clearDiscountProducts, arg.DiscountID, arg.StoreID)
 	return err
 }
 
 const createDiscount = `-- name: CreateDiscount :one
 INSERT INTO discounts (
-    name, description, is_active, type, value,
+    store_id, name, description, is_active, type, value,
     max_discount_amount, min_purchase_amount, scope, trigger,
     coupon_code, show_in_pos, usage_limit, starts_at, ends_at,
     days_of_week, time_start, time_end, created_by
 )
 VALUES (
-    $1, $2, $3, $4, $5,
-    $6, $7, $8, $9,
-    $10, $11, $12, $13, $14,
-    $15, $16, $17, $18
+    $1, $2, $3, $4, $5, $6,
+    $7, $8, $9, $10,
+    $11, $12, $13, $14, $15,
+    $16, $17, $18, $19
 )
-RETURNING id, name, description, is_active, type, value, max_discount_amount, min_purchase_amount, scope, trigger, coupon_code, usage_limit, used_count, starts_at, ends_at, days_of_week, time_start, time_end, created_by, created_at, updated_at, deleted_at, show_in_pos
+RETURNING id, name, description, is_active, type, value, max_discount_amount, min_purchase_amount, scope, trigger, coupon_code, usage_limit, used_count, starts_at, ends_at, days_of_week, time_start, time_end, created_by, created_at, updated_at, deleted_at, show_in_pos, store_id
 `
 
 type CreateDiscountParams struct {
+	StoreID           int32
 	Name              string
 	Description       string
 	IsActive          bool
@@ -101,6 +114,7 @@ type CreateDiscountParams struct {
 
 func (q *Queries) CreateDiscount(ctx context.Context, arg CreateDiscountParams) (Discount, error) {
 	row := q.db.QueryRow(ctx, createDiscount,
+		arg.StoreID,
 		arg.Name,
 		arg.Description,
 		arg.IsActive,
@@ -145,6 +159,7 @@ func (q *Queries) CreateDiscount(ctx context.Context, arg CreateDiscountParams) 
 		&i.UpdatedAt,
 		&i.DeletedAt,
 		&i.ShowInPos,
+		&i.StoreID,
 	)
 	return i, err
 }
@@ -154,12 +169,18 @@ UPDATE discounts
 SET used_count = GREATEST(0, used_count - 1),
     updated_at = now()
 WHERE id = $1
+  AND store_id = $2
   AND deleted_at IS NULL
-RETURNING id, name, description, is_active, type, value, max_discount_amount, min_purchase_amount, scope, trigger, coupon_code, usage_limit, used_count, starts_at, ends_at, days_of_week, time_start, time_end, created_by, created_at, updated_at, deleted_at, show_in_pos
+RETURNING id, name, description, is_active, type, value, max_discount_amount, min_purchase_amount, scope, trigger, coupon_code, usage_limit, used_count, starts_at, ends_at, days_of_week, time_start, time_end, created_by, created_at, updated_at, deleted_at, show_in_pos, store_id
 `
 
-func (q *Queries) DecrementDiscountUsage(ctx context.Context, id uuid.UUID) (Discount, error) {
-	row := q.db.QueryRow(ctx, decrementDiscountUsage, id)
+type DecrementDiscountUsageParams struct {
+	ID      uuid.UUID
+	StoreID int32
+}
+
+func (q *Queries) DecrementDiscountUsage(ctx context.Context, arg DecrementDiscountUsageParams) (Discount, error) {
+	row := q.db.QueryRow(ctx, decrementDiscountUsage, arg.ID, arg.StoreID)
 	var i Discount
 	err := row.Scan(
 		&i.ID,
@@ -185,17 +206,23 @@ func (q *Queries) DecrementDiscountUsage(ctx context.Context, id uuid.UUID) (Dis
 		&i.UpdatedAt,
 		&i.DeletedAt,
 		&i.ShowInPos,
+		&i.StoreID,
 	)
 	return i, err
 }
 
 const getDiscount = `-- name: GetDiscount :one
-SELECT id, name, description, is_active, type, value, max_discount_amount, min_purchase_amount, scope, trigger, coupon_code, usage_limit, used_count, starts_at, ends_at, days_of_week, time_start, time_end, created_by, created_at, updated_at, deleted_at, show_in_pos FROM discounts
-WHERE id = $1 AND deleted_at IS NULL
+SELECT id, name, description, is_active, type, value, max_discount_amount, min_purchase_amount, scope, trigger, coupon_code, usage_limit, used_count, starts_at, ends_at, days_of_week, time_start, time_end, created_by, created_at, updated_at, deleted_at, show_in_pos, store_id FROM discounts
+WHERE id = $1 AND store_id = $2 AND deleted_at IS NULL
 `
 
-func (q *Queries) GetDiscount(ctx context.Context, id uuid.UUID) (Discount, error) {
-	row := q.db.QueryRow(ctx, getDiscount, id)
+type GetDiscountParams struct {
+	ID      uuid.UUID
+	StoreID int32
+}
+
+func (q *Queries) GetDiscount(ctx context.Context, arg GetDiscountParams) (Discount, error) {
+	row := q.db.QueryRow(ctx, getDiscount, arg.ID, arg.StoreID)
 	var i Discount
 	err := row.Scan(
 		&i.ID,
@@ -221,17 +248,23 @@ func (q *Queries) GetDiscount(ctx context.Context, id uuid.UUID) (Discount, erro
 		&i.UpdatedAt,
 		&i.DeletedAt,
 		&i.ShowInPos,
+		&i.StoreID,
 	)
 	return i, err
 }
 
 const getDiscountByCoupon = `-- name: GetDiscountByCoupon :one
-SELECT id, name, description, is_active, type, value, max_discount_amount, min_purchase_amount, scope, trigger, coupon_code, usage_limit, used_count, starts_at, ends_at, days_of_week, time_start, time_end, created_by, created_at, updated_at, deleted_at, show_in_pos FROM discounts
-WHERE upper(coupon_code) = upper($1) AND deleted_at IS NULL
+SELECT id, name, description, is_active, type, value, max_discount_amount, min_purchase_amount, scope, trigger, coupon_code, usage_limit, used_count, starts_at, ends_at, days_of_week, time_start, time_end, created_by, created_at, updated_at, deleted_at, show_in_pos, store_id FROM discounts
+WHERE store_id = $1 AND upper(coupon_code) = upper($2) AND deleted_at IS NULL
 `
 
-func (q *Queries) GetDiscountByCoupon(ctx context.Context, upper interface{}) (Discount, error) {
-	row := q.db.QueryRow(ctx, getDiscountByCoupon, upper)
+type GetDiscountByCouponParams struct {
+	StoreID int32
+	Upper   interface{}
+}
+
+func (q *Queries) GetDiscountByCoupon(ctx context.Context, arg GetDiscountByCouponParams) (Discount, error) {
+	row := q.db.QueryRow(ctx, getDiscountByCoupon, arg.StoreID, arg.Upper)
 	var i Discount
 	err := row.Scan(
 		&i.ID,
@@ -257,6 +290,7 @@ func (q *Queries) GetDiscountByCoupon(ctx context.Context, upper interface{}) (D
 		&i.UpdatedAt,
 		&i.DeletedAt,
 		&i.ShowInPos,
+		&i.StoreID,
 	)
 	return i, err
 }
@@ -266,13 +300,19 @@ UPDATE discounts
 SET used_count = used_count + 1,
     updated_at = now()
 WHERE id = $1
+  AND store_id = $2
   AND deleted_at IS NULL
   AND (usage_limit IS NULL OR used_count < usage_limit)
-RETURNING id, name, description, is_active, type, value, max_discount_amount, min_purchase_amount, scope, trigger, coupon_code, usage_limit, used_count, starts_at, ends_at, days_of_week, time_start, time_end, created_by, created_at, updated_at, deleted_at, show_in_pos
+RETURNING id, name, description, is_active, type, value, max_discount_amount, min_purchase_amount, scope, trigger, coupon_code, usage_limit, used_count, starts_at, ends_at, days_of_week, time_start, time_end, created_by, created_at, updated_at, deleted_at, show_in_pos, store_id
 `
 
-func (q *Queries) IncrementDiscountUsage(ctx context.Context, id uuid.UUID) (Discount, error) {
-	row := q.db.QueryRow(ctx, incrementDiscountUsage, id)
+type IncrementDiscountUsageParams struct {
+	ID      uuid.UUID
+	StoreID int32
+}
+
+func (q *Queries) IncrementDiscountUsage(ctx context.Context, arg IncrementDiscountUsageParams) (Discount, error) {
+	row := q.db.QueryRow(ctx, incrementDiscountUsage, arg.ID, arg.StoreID)
 	var i Discount
 	err := row.Scan(
 		&i.ID,
@@ -298,18 +338,19 @@ func (q *Queries) IncrementDiscountUsage(ctx context.Context, id uuid.UUID) (Dis
 		&i.UpdatedAt,
 		&i.DeletedAt,
 		&i.ShowInPos,
+		&i.StoreID,
 	)
 	return i, err
 }
 
 const listActiveDiscounts = `-- name: ListActiveDiscounts :many
-SELECT id, name, description, is_active, type, value, max_discount_amount, min_purchase_amount, scope, trigger, coupon_code, usage_limit, used_count, starts_at, ends_at, days_of_week, time_start, time_end, created_by, created_at, updated_at, deleted_at, show_in_pos FROM discounts
-WHERE deleted_at IS NULL AND is_active = true
+SELECT id, name, description, is_active, type, value, max_discount_amount, min_purchase_amount, scope, trigger, coupon_code, usage_limit, used_count, starts_at, ends_at, days_of_week, time_start, time_end, created_by, created_at, updated_at, deleted_at, show_in_pos, store_id FROM discounts
+WHERE store_id = $1 AND deleted_at IS NULL AND is_active = true
 ORDER BY created_at DESC
 `
 
-func (q *Queries) ListActiveDiscounts(ctx context.Context) ([]Discount, error) {
-	rows, err := q.db.Query(ctx, listActiveDiscounts)
+func (q *Queries) ListActiveDiscounts(ctx context.Context, storeID int32) ([]Discount, error) {
+	rows, err := q.db.Query(ctx, listActiveDiscounts, storeID)
 	if err != nil {
 		return nil, err
 	}
@@ -341,6 +382,7 @@ func (q *Queries) ListActiveDiscounts(ctx context.Context) ([]Discount, error) {
 			&i.UpdatedAt,
 			&i.DeletedAt,
 			&i.ShowInPos,
+			&i.StoreID,
 		); err != nil {
 			return nil, err
 		}
@@ -353,14 +395,14 @@ func (q *Queries) ListActiveDiscounts(ctx context.Context) ([]Discount, error) {
 }
 
 const listAllDiscountCategories = `-- name: ListAllDiscountCategories :many
-SELECT dc.discount_id, dc.category_id
+SELECT dc.discount_id, dc.category_id, dc.store_id
 FROM discount_categories dc
 JOIN discounts d ON d.id = dc.discount_id
-WHERE d.deleted_at IS NULL
+WHERE dc.store_id = $1 AND d.store_id = $1 AND d.deleted_at IS NULL
 `
 
-func (q *Queries) ListAllDiscountCategories(ctx context.Context) ([]DiscountCategory, error) {
-	rows, err := q.db.Query(ctx, listAllDiscountCategories)
+func (q *Queries) ListAllDiscountCategories(ctx context.Context, storeID int32) ([]DiscountCategory, error) {
+	rows, err := q.db.Query(ctx, listAllDiscountCategories, storeID)
 	if err != nil {
 		return nil, err
 	}
@@ -368,7 +410,7 @@ func (q *Queries) ListAllDiscountCategories(ctx context.Context) ([]DiscountCate
 	var items []DiscountCategory
 	for rows.Next() {
 		var i DiscountCategory
-		if err := rows.Scan(&i.DiscountID, &i.CategoryID); err != nil {
+		if err := rows.Scan(&i.DiscountID, &i.CategoryID, &i.StoreID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -380,14 +422,14 @@ func (q *Queries) ListAllDiscountCategories(ctx context.Context) ([]DiscountCate
 }
 
 const listAllDiscountProducts = `-- name: ListAllDiscountProducts :many
-SELECT dp.discount_id, dp.product_id
+SELECT dp.discount_id, dp.product_id, dp.store_id
 FROM discount_products dp
 JOIN discounts d ON d.id = dp.discount_id
-WHERE d.deleted_at IS NULL
+WHERE dp.store_id = $1 AND d.store_id = $1 AND d.deleted_at IS NULL
 `
 
-func (q *Queries) ListAllDiscountProducts(ctx context.Context) ([]DiscountProduct, error) {
-	rows, err := q.db.Query(ctx, listAllDiscountProducts)
+func (q *Queries) ListAllDiscountProducts(ctx context.Context, storeID int32) ([]DiscountProduct, error) {
+	rows, err := q.db.Query(ctx, listAllDiscountProducts, storeID)
 	if err != nil {
 		return nil, err
 	}
@@ -395,7 +437,7 @@ func (q *Queries) ListAllDiscountProducts(ctx context.Context) ([]DiscountProduc
 	var items []DiscountProduct
 	for rows.Next() {
 		var i DiscountProduct
-		if err := rows.Scan(&i.DiscountID, &i.ProductID); err != nil {
+		if err := rows.Scan(&i.DiscountID, &i.ProductID, &i.StoreID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -407,11 +449,16 @@ func (q *Queries) ListAllDiscountProducts(ctx context.Context) ([]DiscountProduc
 }
 
 const listDiscountCategoryIDs = `-- name: ListDiscountCategoryIDs :many
-SELECT category_id FROM discount_categories WHERE discount_id = $1
+SELECT category_id FROM discount_categories WHERE discount_id = $1 AND store_id = $2
 `
 
-func (q *Queries) ListDiscountCategoryIDs(ctx context.Context, discountID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, listDiscountCategoryIDs, discountID)
+type ListDiscountCategoryIDsParams struct {
+	DiscountID uuid.UUID
+	StoreID    int32
+}
+
+func (q *Queries) ListDiscountCategoryIDs(ctx context.Context, arg ListDiscountCategoryIDsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listDiscountCategoryIDs, arg.DiscountID, arg.StoreID)
 	if err != nil {
 		return nil, err
 	}
@@ -431,11 +478,16 @@ func (q *Queries) ListDiscountCategoryIDs(ctx context.Context, discountID uuid.U
 }
 
 const listDiscountProductIDs = `-- name: ListDiscountProductIDs :many
-SELECT product_id FROM discount_products WHERE discount_id = $1
+SELECT product_id FROM discount_products WHERE discount_id = $1 AND store_id = $2
 `
 
-func (q *Queries) ListDiscountProductIDs(ctx context.Context, discountID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, listDiscountProductIDs, discountID)
+type ListDiscountProductIDsParams struct {
+	DiscountID uuid.UUID
+	StoreID    int32
+}
+
+func (q *Queries) ListDiscountProductIDs(ctx context.Context, arg ListDiscountProductIDsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listDiscountProductIDs, arg.DiscountID, arg.StoreID)
 	if err != nil {
 		return nil, err
 	}
@@ -464,7 +516,8 @@ SELECT
     COALESCE(SUM(s.discount_amount), 0)::bigint AS total_discount_amount
 FROM sales s
 LEFT JOIN employees e ON e.id = s.cashier_id
-WHERE s.status = 'paid'
+WHERE s.store_id = $1
+  AND s.status = 'paid'
   AND s.discount_id IS NOT NULL
 GROUP BY s.discount_id, s.discount_name, s.cashier_id, e.name, e.email
 ORDER BY usage_count DESC, total_discount_amount DESC
@@ -479,8 +532,8 @@ type ListDiscountUsageAuditRow struct {
 	TotalDiscountAmount int64
 }
 
-func (q *Queries) ListDiscountUsageAudit(ctx context.Context) ([]ListDiscountUsageAuditRow, error) {
-	rows, err := q.db.Query(ctx, listDiscountUsageAudit)
+func (q *Queries) ListDiscountUsageAudit(ctx context.Context, storeID int32) ([]ListDiscountUsageAuditRow, error) {
+	rows, err := q.db.Query(ctx, listDiscountUsageAudit, storeID)
 	if err != nil {
 		return nil, err
 	}
@@ -507,13 +560,13 @@ func (q *Queries) ListDiscountUsageAudit(ctx context.Context) ([]ListDiscountUsa
 }
 
 const listDiscounts = `-- name: ListDiscounts :many
-SELECT id, name, description, is_active, type, value, max_discount_amount, min_purchase_amount, scope, trigger, coupon_code, usage_limit, used_count, starts_at, ends_at, days_of_week, time_start, time_end, created_by, created_at, updated_at, deleted_at, show_in_pos FROM discounts
-WHERE deleted_at IS NULL
+SELECT id, name, description, is_active, type, value, max_discount_amount, min_purchase_amount, scope, trigger, coupon_code, usage_limit, used_count, starts_at, ends_at, days_of_week, time_start, time_end, created_by, created_at, updated_at, deleted_at, show_in_pos, store_id FROM discounts
+WHERE store_id = $1 AND deleted_at IS NULL
 ORDER BY created_at DESC
 `
 
-func (q *Queries) ListDiscounts(ctx context.Context) ([]Discount, error) {
-	rows, err := q.db.Query(ctx, listDiscounts)
+func (q *Queries) ListDiscounts(ctx context.Context, storeID int32) ([]Discount, error) {
+	rows, err := q.db.Query(ctx, listDiscounts, storeID)
 	if err != nil {
 		return nil, err
 	}
@@ -545,6 +598,7 @@ func (q *Queries) ListDiscounts(ctx context.Context) ([]Discount, error) {
 			&i.UpdatedAt,
 			&i.DeletedAt,
 			&i.ShowInPos,
+			&i.StoreID,
 		); err != nil {
 			return nil, err
 		}
@@ -560,17 +614,18 @@ const setDiscountActive = `-- name: SetDiscountActive :one
 UPDATE discounts
 SET is_active = $2,
     updated_at = now()
-WHERE id = $1 AND deleted_at IS NULL
-RETURNING id, name, description, is_active, type, value, max_discount_amount, min_purchase_amount, scope, trigger, coupon_code, usage_limit, used_count, starts_at, ends_at, days_of_week, time_start, time_end, created_by, created_at, updated_at, deleted_at, show_in_pos
+WHERE id = $1 AND store_id = $3 AND deleted_at IS NULL
+RETURNING id, name, description, is_active, type, value, max_discount_amount, min_purchase_amount, scope, trigger, coupon_code, usage_limit, used_count, starts_at, ends_at, days_of_week, time_start, time_end, created_by, created_at, updated_at, deleted_at, show_in_pos, store_id
 `
 
 type SetDiscountActiveParams struct {
 	ID       uuid.UUID
 	IsActive bool
+	StoreID  int32
 }
 
 func (q *Queries) SetDiscountActive(ctx context.Context, arg SetDiscountActiveParams) (Discount, error) {
-	row := q.db.QueryRow(ctx, setDiscountActive, arg.ID, arg.IsActive)
+	row := q.db.QueryRow(ctx, setDiscountActive, arg.ID, arg.IsActive, arg.StoreID)
 	var i Discount
 	err := row.Scan(
 		&i.ID,
@@ -596,6 +651,7 @@ func (q *Queries) SetDiscountActive(ctx context.Context, arg SetDiscountActivePa
 		&i.UpdatedAt,
 		&i.DeletedAt,
 		&i.ShowInPos,
+		&i.StoreID,
 	)
 	return i, err
 }
@@ -605,12 +661,17 @@ UPDATE discounts
 SET deleted_at = now(),
     is_active = false,
     updated_at = now()
-WHERE id = $1 AND deleted_at IS NULL
-RETURNING id, name, description, is_active, type, value, max_discount_amount, min_purchase_amount, scope, trigger, coupon_code, usage_limit, used_count, starts_at, ends_at, days_of_week, time_start, time_end, created_by, created_at, updated_at, deleted_at, show_in_pos
+WHERE id = $1 AND store_id = $2 AND deleted_at IS NULL
+RETURNING id, name, description, is_active, type, value, max_discount_amount, min_purchase_amount, scope, trigger, coupon_code, usage_limit, used_count, starts_at, ends_at, days_of_week, time_start, time_end, created_by, created_at, updated_at, deleted_at, show_in_pos, store_id
 `
 
-func (q *Queries) SoftDeleteDiscount(ctx context.Context, id uuid.UUID) (Discount, error) {
-	row := q.db.QueryRow(ctx, softDeleteDiscount, id)
+type SoftDeleteDiscountParams struct {
+	ID      uuid.UUID
+	StoreID int32
+}
+
+func (q *Queries) SoftDeleteDiscount(ctx context.Context, arg SoftDeleteDiscountParams) (Discount, error) {
+	row := q.db.QueryRow(ctx, softDeleteDiscount, arg.ID, arg.StoreID)
 	var i Discount
 	err := row.Scan(
 		&i.ID,
@@ -636,6 +697,7 @@ func (q *Queries) SoftDeleteDiscount(ctx context.Context, id uuid.UUID) (Discoun
 		&i.UpdatedAt,
 		&i.DeletedAt,
 		&i.ShowInPos,
+		&i.StoreID,
 	)
 	return i, err
 }
@@ -660,8 +722,8 @@ SET name = $2,
     time_start = $17,
     time_end = $18,
     updated_at = now()
-WHERE id = $1 AND deleted_at IS NULL
-RETURNING id, name, description, is_active, type, value, max_discount_amount, min_purchase_amount, scope, trigger, coupon_code, usage_limit, used_count, starts_at, ends_at, days_of_week, time_start, time_end, created_by, created_at, updated_at, deleted_at, show_in_pos
+WHERE id = $1 AND store_id = $19 AND deleted_at IS NULL
+RETURNING id, name, description, is_active, type, value, max_discount_amount, min_purchase_amount, scope, trigger, coupon_code, usage_limit, used_count, starts_at, ends_at, days_of_week, time_start, time_end, created_by, created_at, updated_at, deleted_at, show_in_pos, store_id
 `
 
 type UpdateDiscountParams struct {
@@ -683,6 +745,7 @@ type UpdateDiscountParams struct {
 	DaysOfWeek        int16
 	TimeStart         string
 	TimeEnd           string
+	StoreID           int32
 }
 
 func (q *Queries) UpdateDiscount(ctx context.Context, arg UpdateDiscountParams) (Discount, error) {
@@ -705,6 +768,7 @@ func (q *Queries) UpdateDiscount(ctx context.Context, arg UpdateDiscountParams) 
 		arg.DaysOfWeek,
 		arg.TimeStart,
 		arg.TimeEnd,
+		arg.StoreID,
 	)
 	var i Discount
 	err := row.Scan(
@@ -731,6 +795,7 @@ func (q *Queries) UpdateDiscount(ctx context.Context, arg UpdateDiscountParams) 
 		&i.UpdatedAt,
 		&i.DeletedAt,
 		&i.ShowInPos,
+		&i.StoreID,
 	)
 	return i, err
 }

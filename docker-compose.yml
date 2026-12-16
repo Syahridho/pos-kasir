@@ -1,27 +1,91 @@
+# Konfigurasi Docker Compose untuk pengembangan / jalankan lokal penuh.
+# Membaca satu file .env di root proyek (cp .env.example .env).
+# Untuk staging/produksi:
+#   docker compose -f deploy/staging/docker-compose.staging.yml --env-file .env.staging up -d
+
 services:
   db:
     image: postgres:17
     container_name: pos-db
     environment:
-      POSTGRES_USER: pos
-      POSTGRES_PASSWORD: pos123
-      POSTGRES_DB: pos
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER wajib diisi di .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD wajib diisi di .env}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB wajib diisi di .env}
     ports:
       - "5433:5432"
     volumes:
       - pos-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   redis:
     image: redis:7-alpine
     container_name: pos-redis
+    command:
+      - sh
+      - -c
+      - |
+        if [ -n "$$REDIS_PASSWORD" ]; then
+          exec redis-server --requirepass "$$REDIS_PASSWORD" --appendonly yes
+        else
+          exec redis-server --appendonly yes
+        fi
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
     ports:
       - "6379:6379"
     volumes:
       - pos-redisdata:/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "if [ -n \"$$REDIS_PASSWORD\" ]; then redis-cli -a \"$$REDIS_PASSWORD\" ping; else redis-cli ping; fi | grep -q PONG",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: pos-backend
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      # Penimpaan khusus jaringan internal Docker (di lokal host-nya localhost:5433 / localhost:6379).
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?sslmode=disable
+      REDIS_ADDR: redis:6379
+      PROOF_STORAGE_DIR: /app/uploads/proofs
+    ports:
+      - "${PORT:-8080}:8080"
+    volumes:
+      - pos-uploads:/app/uploads
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      args:
+        # Nilai VITE_ ditanam ke JavaScript statis saat npm run build (hanya non-rahasia).
+        # VITE_API_URL sengaja dikosongkan agar browser memakai URL relatif (/auth, /pos.v1.) lewat proxy.
+        VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-${GOOGLE_CLIENT_ID}}
+    container_name: pos-web
+    depends_on:
+      - backend
+    ports:
+      - "8081:80"
 
 volumes:
   pos-pgdata:
   pos-redisdata:
-  # Mount volume ini ke PROOF_STORAGE_DIR (mis. /data/proofs) pada container backend
-  # agar file bukti transfer QRIS persisten saat container di-recreate:
-  # pos-proofs:
+  pos-uploads:

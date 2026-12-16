@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Code, ConnectError } from "@connectrpc/connect";
 
 import { saleClient } from "@/api";
 import { PaymentMethod } from "@/gen/pos/v1/sale_pb";
 import { canPay, cashChange, type CartItem } from "@/lib/cart";
-import { errorText, nextReceiptNo } from "@/lib/pos";
+import { errorText } from "@/lib/pos";
 
 export type SelectedPaymentMethod = "cash" | "qris";
 
@@ -56,6 +56,24 @@ function isUncertainNetworkError(err: unknown): boolean {
   return err instanceof TypeError;
 }
 
+function isAlreadyExistsError(err: unknown): boolean {
+  return err instanceof ConnectError && err.code === Code.AlreadyExists;
+}
+
+export const ALREADY_EXISTS_FRIENDLY_MESSAGE =
+  "Transaksi ini sudah tercatat atau nomor struk bentrok. Periksa riwayat transaksi atau coba bayar sekali lagi.";
+
+function cartSignature(
+  cart: CartItem[],
+  couponCode: string,
+  selectedDiscountId: string,
+): string {
+  return (
+    cart.map((it) => `${it.product.id}:${it.qty}`).join("|") +
+    `#${couponCode}#${selectedDiscountId}`
+  );
+}
+
 export function useCheckout({
   cart,
   total,
@@ -72,6 +90,21 @@ export function useCheckout({
   const [cash, setCash] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // UUID transaksi dibuat sekali per percobaan bayar dan dipakai ulang saat retry
+  // agar idempotensi server bekerja; di-reset bila keranjang berubah atau pembayaran selesai.
+  const cashAttemptIdRef = useRef<string | null>(null);
+  const qrisAttemptIdRef = useRef<string | null>(null);
+  const sig = cartSignature(cart, couponCode, selectedDiscountId);
+  const lastSigRef = useRef(sig);
+
+  useEffect(() => {
+    if (lastSigRef.current !== sig) {
+      lastSigRef.current = sig;
+      cashAttemptIdRef.current = null;
+      qrisAttemptIdRef.current = null;
+    }
+  }, [sig]);
+
   const change = cashChange(cash, total);
   const isPayable = canPay(cart.length, cash, change);
 
@@ -87,6 +120,11 @@ export function useCheckout({
     setCash("");
   }
 
+  function resetAttemptIds() {
+    cashAttemptIdRef.current = null;
+    qrisAttemptIdRef.current = null;
+  }
+
   async function saveOffline(clientSaleId: string, cashNum: number) {
     if (!onEnqueueOffline) throw new Error("Penyimpanan offline tidak siap.");
     const itemsSnapshot = [...cart];
@@ -98,6 +136,7 @@ export function useCheckout({
       cashReceived: cashNum,
       change,
     });
+    resetAttemptIds();
     clearCart();
     setCash("");
     onOfflineSaved?.(
@@ -112,7 +151,10 @@ export function useCheckout({
   async function payCash() {
     if (isSubmitting || cart.length === 0) return;
     setIsSubmitting(true);
-    const clientSaleId = crypto.randomUUID();
+    if (!cashAttemptIdRef.current) {
+      cashAttemptIdRef.current = crypto.randomUUID();
+    }
+    const clientSaleId = cashAttemptIdRef.current;
     const cashNum = Number(cash || 0);
 
     if (isOffline) {
@@ -129,7 +171,8 @@ export function useCheckout({
     try {
       const res = await saleClient.createSale({
         id: clientSaleId,
-        receiptNo: nextReceiptNo(),
+        // Kosongkan agar server menghasilkan nomor struk atomik per toko.
+        receiptNo: "",
         items: cart.map((item) => ({
           productId: item.product.id,
           qty: BigInt(item.qty),
@@ -139,6 +182,7 @@ export function useCheckout({
         couponCode,
         selectedDiscountId,
       });
+      resetAttemptIds();
       clearCart();
       setCash("");
       onPaid(
@@ -158,6 +202,12 @@ export function useCheckout({
           return;
         }
       }
+      if (isAlreadyExistsError(e)) {
+        // Reset UUID agar percobaan ulang berikutnya memakai ID baru yang aman.
+        cashAttemptIdRef.current = null;
+        onError(ALREADY_EXISTS_FRIENDLY_MESSAGE);
+        return;
+      }
       onError(errorText(e));
     } finally {
       setIsSubmitting(false);
@@ -165,26 +215,38 @@ export function useCheckout({
   }
 
   async function createQris(signal?: AbortSignal): Promise<DynamicQrisSession> {
-    const res = await saleClient.createQrisPayment(
-      {
-        id: crypto.randomUUID(),
-        receiptNo: nextReceiptNo(),
-        items: cart.map((item) => ({
-          productId: item.product.id,
-          qty: BigInt(item.qty),
-        })),
-        couponCode,
-        selectedDiscountId,
-      },
-      { signal },
-    );
-    return {
-      transactionId: res.transactionId,
-      receiptNo: res.receiptNo,
-      total: Number(res.total),
-      dynamicPayload: res.dynamicPayload,
-      merchantName: res.merchantName,
-    };
+    if (!qrisAttemptIdRef.current) {
+      qrisAttemptIdRef.current = crypto.randomUUID();
+    }
+    try {
+      const res = await saleClient.createQrisPayment(
+        {
+          id: qrisAttemptIdRef.current,
+          // Kosongkan agar server menghasilkan nomor struk atomik per toko.
+          receiptNo: "",
+          items: cart.map((item) => ({
+            productId: item.product.id,
+            qty: BigInt(item.qty),
+          })),
+          couponCode,
+          selectedDiscountId,
+        },
+        { signal },
+      );
+      return {
+        transactionId: res.transactionId,
+        receiptNo: res.receiptNo,
+        total: Number(res.total),
+        dynamicPayload: res.dynamicPayload,
+        merchantName: res.merchantName,
+      };
+    } catch (e) {
+      if (isAlreadyExistsError(e)) {
+        qrisAttemptIdRef.current = null;
+        throw new Error(ALREADY_EXISTS_FRIENDLY_MESSAGE, { cause: e });
+      }
+      throw e;
+    }
   }
 
   async function confirmQris(transactionId: string, proofId?: string) {
@@ -195,6 +257,7 @@ export function useCheckout({
         transactionId,
         proofId: proofId ?? "",
       });
+      resetAttemptIds();
       clearCart();
       onPaid(
         res.id,
@@ -204,6 +267,11 @@ export function useCheckout({
         Number(res.discountAmount || 0),
       );
     } catch (e) {
+      if (isAlreadyExistsError(e)) {
+        qrisAttemptIdRef.current = null;
+        onError(ALREADY_EXISTS_FRIENDLY_MESSAGE);
+        return;
+      }
       onError(errorText(e));
     } finally {
       setIsSubmitting(false);
@@ -218,6 +286,7 @@ export function useCheckout({
     changeCash,
     fillCash,
     resetCash,
+    resetAttemptIds,
     payCash,
     createQris,
     confirmQris,

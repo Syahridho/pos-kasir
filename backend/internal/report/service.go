@@ -30,9 +30,9 @@ var wibZone = time.FixedZone("WIB", 7*3600)
 
 type Store interface {
 	ListSalesCursor(ctx context.Context, arg db.ListSalesCursorParams) ([]db.ListSalesCursorRow, error)
-	GetReceiptSale(ctx context.Context, id uuid.UUID) (db.GetReceiptSaleRow, error)
-	ListSaleItemsBySaleIDs(ctx context.Context, saleIds []uuid.UUID) ([]db.ListSaleItemsBySaleIDsRow, error)
-	GetStoreReceiptSettings(ctx context.Context) (db.GetStoreReceiptSettingsRow, error)
+	GetReceiptSale(ctx context.Context, arg db.GetReceiptSaleParams) (db.GetReceiptSaleRow, error)
+	ListSaleItemsBySaleIDs(ctx context.Context, arg db.ListSaleItemsBySaleIDsParams) ([]db.ListSaleItemsBySaleIDsRow, error)
+	GetStoreReceiptSettings(ctx context.Context, storeID int32) (db.GetStoreReceiptSettingsRow, error)
 	GetReportSummary(ctx context.Context, arg db.GetReportSummaryParams) (db.GetReportSummaryRow, error)
 	GetReportTrendByDay(ctx context.Context, arg db.GetReportTrendByDayParams) ([]db.GetReportTrendByDayRow, error)
 	GetReportTrendByHour(ctx context.Context, arg db.GetReportTrendByHourParams) ([]db.GetReportTrendByHourRow, error)
@@ -135,6 +135,10 @@ func (s *Service) ListSales(
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sesi tidak valid, silakan login kembali"))
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 
 	m := req.Msg
 	now := s.now()
@@ -207,6 +211,7 @@ func (s *Service) ListSales(
 	}
 
 	rows, err := s.q.ListSalesCursor(ctx, db.ListSalesCursorParams{
+		StoreID:       storeID,
 		FromTs:        pgtype.Timestamptz{Time: fromUTC, Valid: true},
 		ToTs:          pgtype.Timestamptz{Time: toUTC, Valid: true},
 		CashierID:     cashierParam,
@@ -275,12 +280,19 @@ func (s *Service) GetSalesDetail(
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sesi tidak valid, silakan login kembali"))
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	saleID, err := uuid.Parse(strings.TrimSpace(req.Msg.SaleId))
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("sale_id bukan UUID valid"))
 	}
 
-	row, err := s.q.GetReceiptSale(ctx, saleID)
+	row, err := s.q.GetReceiptSale(ctx, db.GetReceiptSaleParams{
+		ID:      saleID,
+		StoreID: storeID,
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("transaksi tidak ditemukan"))
 	}
@@ -291,11 +303,14 @@ func (s *Service) GetSalesDetail(
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("Anda tidak memiliki akses ke transaksi ini"))
 	}
 
-	itemRows, err := s.q.ListSaleItemsBySaleIDs(ctx, []uuid.UUID{saleID})
+	itemRows, err := s.q.ListSaleItemsBySaleIDs(ctx, db.ListSaleItemsBySaleIDsParams{
+		StoreID: storeID,
+		SaleIds: []uuid.UUID{saleID},
+	})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	settings, err := s.q.GetStoreReceiptSettings(ctx)
+	settings, err := s.q.GetStoreReceiptSettings(ctx, storeID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		settings = db.GetStoreReceiptSettingsRow{
 			StoreName:  "Toko POS",
@@ -368,6 +383,10 @@ func (s *Service) GetSalesReport(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	fromUTC, toUTC, _, _, err := parseWIBDateRange(req.Msg.From, req.Msg.To, s.now())
 	if err != nil {
 		return nil, err
@@ -375,14 +394,14 @@ func (s *Service) GetSalesReport(
 	pgFrom := pgtype.Timestamptz{Time: fromUTC, Valid: true}
 	pgTo := pgtype.Timestamptz{Time: toUTC, Valid: true}
 
-	sumRow, err := s.q.GetReportSummary(ctx, db.GetReportSummaryParams{FromTs: pgFrom, ToTs: pgTo})
+	sumRow, err := s.q.GetReportSummary(ctx, db.GetReportSummaryParams{StoreID: storeID, FromTs: pgFrom, ToTs: pgTo})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
 	var trend []*posv1.ReportTrendPoint
 	if req.Msg.GroupBy == posv1.ReportGroupBy_HOUR {
-		hRows, hErr := s.q.GetReportTrendByHour(ctx, db.GetReportTrendByHourParams{FromTs: pgFrom, ToTs: pgTo})
+		hRows, hErr := s.q.GetReportTrendByHour(ctx, db.GetReportTrendByHourParams{StoreID: storeID, FromTs: pgFrom, ToTs: pgTo})
 		if hErr != nil {
 			return nil, connect.NewError(connect.CodeInternal, hErr)
 		}
@@ -395,7 +414,7 @@ func (s *Service) GetSalesReport(
 			})
 		}
 	} else {
-		dRows, dErr := s.q.GetReportTrendByDay(ctx, db.GetReportTrendByDayParams{FromTs: pgFrom, ToTs: pgTo})
+		dRows, dErr := s.q.GetReportTrendByDay(ctx, db.GetReportTrendByDayParams{StoreID: storeID, FromTs: pgFrom, ToTs: pgTo})
 		if dErr != nil {
 			return nil, connect.NewError(connect.CodeInternal, dErr)
 		}
@@ -409,7 +428,7 @@ func (s *Service) GetSalesReport(
 		}
 	}
 
-	pmRows, err := s.q.GetReportByPaymentMethod(ctx, db.GetReportByPaymentMethodParams{FromTs: pgFrom, ToTs: pgTo})
+	pmRows, err := s.q.GetReportByPaymentMethod(ctx, db.GetReportByPaymentMethodParams{StoreID: storeID, FromTs: pgFrom, ToTs: pgTo})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -422,7 +441,7 @@ func (s *Service) GetSalesReport(
 		})
 	}
 
-	cashierRows, err := s.q.GetReportByCashier(ctx, db.GetReportByCashierParams{FromTs: pgFrom, ToTs: pgTo})
+	cashierRows, err := s.q.GetReportByCashier(ctx, db.GetReportByCashierParams{StoreID: storeID, FromTs: pgFrom, ToTs: pgTo})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -437,7 +456,7 @@ func (s *Service) GetSalesReport(
 		})
 	}
 
-	prodRows, err := s.q.GetReportTopProducts(ctx, db.GetReportTopProductsParams{FromTs: pgFrom, ToTs: pgTo, MaxRows: topProductLimit})
+	prodRows, err := s.q.GetReportTopProducts(ctx, db.GetReportTopProductsParams{StoreID: storeID, FromTs: pgFrom, ToTs: pgTo, MaxRows: topProductLimit})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -451,7 +470,7 @@ func (s *Service) GetSalesReport(
 		})
 	}
 
-	catRows, err := s.q.GetReportByCategory(ctx, db.GetReportByCategoryParams{FromTs: pgFrom, ToTs: pgTo})
+	catRows, err := s.q.GetReportByCategory(ctx, db.GetReportByCategoryParams{StoreID: storeID, FromTs: pgFrom, ToTs: pgTo})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -489,6 +508,10 @@ func (s *Service) ExportSalesReport(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	format := strings.ToLower(strings.TrimSpace(req.Msg.Format))
 	if format != "" && format != "xlsx" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("format ekspor hanya mendukung xlsx"))
@@ -501,7 +524,7 @@ func (s *Service) ExportSalesReport(
 	pgFrom := pgtype.Timestamptz{Time: fromUTC, Valid: true}
 	pgTo := pgtype.Timestamptz{Time: toUTC, Valid: true}
 
-	sales, err := s.q.ExportSalesRows(ctx, db.ExportSalesRowsParams{FromTs: pgFrom, ToTs: pgTo, MaxRows: maxExportRows + 1})
+	sales, err := s.q.ExportSalesRows(ctx, db.ExportSalesRowsParams{StoreID: storeID, FromTs: pgFrom, ToTs: pgTo, MaxRows: maxExportRows + 1})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -509,7 +532,7 @@ func (s *Service) ExportSalesReport(
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("Persempit rentang tanggal"))
 	}
 
-	items, err := s.q.ExportSaleItemRows(ctx, db.ExportSaleItemRowsParams{FromTs: pgFrom, ToTs: pgTo, MaxRows: maxExportRows + 1})
+	items, err := s.q.ExportSaleItemRows(ctx, db.ExportSaleItemRowsParams{StoreID: storeID, FromTs: pgFrom, ToTs: pgTo, MaxRows: maxExportRows + 1})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -517,19 +540,19 @@ func (s *Service) ExportSalesReport(
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("Persempit rentang tanggal"))
 	}
 
-	summary, err := s.q.GetReportSummary(ctx, db.GetReportSummaryParams{FromTs: pgFrom, ToTs: pgTo})
+	summary, err := s.q.GetReportSummary(ctx, db.GetReportSummaryParams{StoreID: storeID, FromTs: pgFrom, ToTs: pgTo})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	prods, err := s.q.GetReportTopProducts(ctx, db.GetReportTopProductsParams{FromTs: pgFrom, ToTs: pgTo, MaxRows: 100})
+	prods, err := s.q.GetReportTopProducts(ctx, db.GetReportTopProductsParams{StoreID: storeID, FromTs: pgFrom, ToTs: pgTo, MaxRows: 100})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	cats, err := s.q.GetReportByCategory(ctx, db.GetReportByCategoryParams{FromTs: pgFrom, ToTs: pgTo})
+	cats, err := s.q.GetReportByCategory(ctx, db.GetReportByCategoryParams{StoreID: storeID, FromTs: pgFrom, ToTs: pgTo})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	cashiers, err := s.q.GetReportByCashier(ctx, db.GetReportByCashierParams{FromTs: pgFrom, ToTs: pgTo})
+	cashiers, err := s.q.GetReportByCashier(ctx, db.GetReportByCashierParams{StoreID: storeID, FromTs: pgFrom, ToTs: pgTo})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}

@@ -13,11 +13,16 @@ import (
 )
 
 const getProductAnyStatusForUpdate = `-- name: GetProductAnyStatusForUpdate :one
-SELECT id, name, price, is_active, created_at, updated_at, image_url, category_id, track_stock, stock_quantity, low_stock_threshold, archived_at, archived_by, updated_by FROM products WHERE id = $1 FOR UPDATE
+SELECT id, name, price, is_active, created_at, updated_at, image_url, category_id, track_stock, stock_quantity, low_stock_threshold, archived_at, archived_by, updated_by, store_id FROM products WHERE id = $1 AND store_id = $2 FOR UPDATE
 `
 
-func (q *Queries) GetProductAnyStatusForUpdate(ctx context.Context, id uuid.UUID) (Product, error) {
-	row := q.db.QueryRow(ctx, getProductAnyStatusForUpdate, id)
+type GetProductAnyStatusForUpdateParams struct {
+	ID      uuid.UUID
+	StoreID int32
+}
+
+func (q *Queries) GetProductAnyStatusForUpdate(ctx context.Context, arg GetProductAnyStatusForUpdateParams) (Product, error) {
+	row := q.db.QueryRow(ctx, getProductAnyStatusForUpdate, arg.ID, arg.StoreID)
 	var i Product
 	err := row.Scan(
 		&i.ID,
@@ -34,6 +39,7 @@ func (q *Queries) GetProductAnyStatusForUpdate(ctx context.Context, id uuid.UUID
 		&i.ArchivedAt,
 		&i.ArchivedBy,
 		&i.UpdatedBy,
+		&i.StoreID,
 	)
 	return i, err
 }
@@ -41,8 +47,13 @@ func (q *Queries) GetProductAnyStatusForUpdate(ctx context.Context, id uuid.UUID
 const getSaleByClientSaleID = `-- name: GetSaleByClientSaleID :one
 SELECT id, receipt_no, total, needs_review, review_reason
 FROM sales
-WHERE client_sale_id = $1
+WHERE store_id = $1 AND client_sale_id = $2
 `
+
+type GetSaleByClientSaleIDParams struct {
+	StoreID      int32
+	ClientSaleID pgtype.UUID
+}
 
 type GetSaleByClientSaleIDRow struct {
 	ID           uuid.UUID
@@ -52,8 +63,8 @@ type GetSaleByClientSaleIDRow struct {
 	ReviewReason string
 }
 
-func (q *Queries) GetSaleByClientSaleID(ctx context.Context, clientSaleID pgtype.UUID) (GetSaleByClientSaleIDRow, error) {
-	row := q.db.QueryRow(ctx, getSaleByClientSaleID, clientSaleID)
+func (q *Queries) GetSaleByClientSaleID(ctx context.Context, arg GetSaleByClientSaleIDParams) (GetSaleByClientSaleIDRow, error) {
+	row := q.db.QueryRow(ctx, getSaleByClientSaleID, arg.StoreID, arg.ClientSaleID)
 	var i GetSaleByClientSaleIDRow
 	err := row.Scan(
 		&i.ID,
@@ -67,20 +78,21 @@ func (q *Queries) GetSaleByClientSaleID(ctx context.Context, clientSaleID pgtype
 
 const insertOfflineSale = `-- name: InsertOfflineSale :exec
 INSERT INTO sales (
-    id, receipt_no, total, cashier_id, payment_method, status,
+    store_id, id, receipt_no, total, cashier_id, payment_method, status,
     subtotal_amount, discount_amount, discount_id, discount_name, coupon_code,
     client_sale_id, device_id, client_receipt_no, occurred_at, source,
     needs_review, review_reason, shift_id
 )
 VALUES (
-    $1, $2, $3, $4, $5, 'paid',
-    $6, 0, NULL, '', '',
-    $7, $8, $9, $10, 'offline',
-    $11, $12, $13
+    $1, $2, $3, $4, $5, $6, 'paid',
+    $7, 0, NULL, '', '',
+    $8, $9, $10, $11, 'offline',
+    $12, $13, $14
 )
 `
 
 type InsertOfflineSaleParams struct {
+	StoreID         int32
 	ID              uuid.UUID
 	ReceiptNo       string
 	Total           int64
@@ -98,6 +110,7 @@ type InsertOfflineSaleParams struct {
 
 func (q *Queries) InsertOfflineSale(ctx context.Context, arg InsertOfflineSaleParams) error {
 	_, err := q.db.Exec(ctx, insertOfflineSale,
+		arg.StoreID,
 		arg.ID,
 		arg.ReceiptNo,
 		arg.Total,
@@ -120,13 +133,14 @@ UPDATE sales
 SET needs_review = false,
     reviewed_by = $2,
     reviewed_at = now()
-WHERE id = $1
+WHERE id = $1 AND store_id = $3
 RETURNING id, needs_review, reviewed_at
 `
 
 type MarkSaleReviewedParams struct {
 	ID         uuid.UUID
 	ReviewedBy pgtype.UUID
+	StoreID    int32
 }
 
 type MarkSaleReviewedRow struct {
@@ -136,7 +150,7 @@ type MarkSaleReviewedRow struct {
 }
 
 func (q *Queries) MarkSaleReviewed(ctx context.Context, arg MarkSaleReviewedParams) (MarkSaleReviewedRow, error) {
-	row := q.db.QueryRow(ctx, markSaleReviewed, arg.ID, arg.ReviewedBy)
+	row := q.db.QueryRow(ctx, markSaleReviewed, arg.ID, arg.ReviewedBy, arg.StoreID)
 	var i MarkSaleReviewedRow
 	err := row.Scan(&i.ID, &i.NeedsReview, &i.ReviewedAt)
 	return i, err
@@ -146,12 +160,17 @@ const setProductStockZero = `-- name: SetProductStockZero :one
 UPDATE products
 SET stock_quantity = 0,
     updated_at = now()
-WHERE id = $1
-RETURNING id, name, price, is_active, created_at, updated_at, image_url, category_id, track_stock, stock_quantity, low_stock_threshold, archived_at, archived_by, updated_by
+WHERE id = $1 AND store_id = $2
+RETURNING id, name, price, is_active, created_at, updated_at, image_url, category_id, track_stock, stock_quantity, low_stock_threshold, archived_at, archived_by, updated_by, store_id
 `
 
-func (q *Queries) SetProductStockZero(ctx context.Context, id uuid.UUID) (Product, error) {
-	row := q.db.QueryRow(ctx, setProductStockZero, id)
+type SetProductStockZeroParams struct {
+	ID      uuid.UUID
+	StoreID int32
+}
+
+func (q *Queries) SetProductStockZero(ctx context.Context, arg SetProductStockZeroParams) (Product, error) {
+	row := q.db.QueryRow(ctx, setProductStockZero, arg.ID, arg.StoreID)
 	var i Product
 	err := row.Scan(
 		&i.ID,
@@ -168,6 +187,7 @@ func (q *Queries) SetProductStockZero(ctx context.Context, id uuid.UUID) (Produc
 		&i.ArchivedAt,
 		&i.ArchivedBy,
 		&i.UpdatedBy,
+		&i.StoreID,
 	)
 	return i, err
 }

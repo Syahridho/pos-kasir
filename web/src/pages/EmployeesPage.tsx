@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { resendEmployeeInvite } from "@/api";
 import { useAppShell } from "@/hooks/useAppShell";
 import { useAuth } from "@/hooks/useAuth";
 import { useEmployees } from "@/hooks/useEmployees";
@@ -15,6 +16,7 @@ export function EmployeesPage() {
   const { isOffline } = useAppShell();
   const isOwner = employee?.role === "owner";
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [resendingId, setResendingId] = useState<string | null>(null);
 
   const empState = useEmployees();
   const {
@@ -46,6 +48,18 @@ export function EmployeesPage() {
     }
   };
 
+  const handleResendInvite = async (target: Employee) => {
+    setResendingId(target.id);
+    try {
+      const res = await resendEmployeeInvite(target.id);
+      toast.success(res.message);
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setResendingId(null);
+    }
+  };
+
   return (
     <EmployeesView
       isOwner={isOwner}
@@ -57,10 +71,14 @@ export function EmployeesPage() {
       dialogOpen={dialogOpen}
       isSubmitting={empState.isSubmitting}
       removingId={empState.removingId}
+      resendingId={resendingId}
       onDialogOpenChange={setDialogOpen}
       onAddEmployee={handleAddEmployee}
       onRemoveEmployee={(target) => {
         void handleRemoveEmployee(target);
+      }}
+      onResendInvite={(target) => {
+        void handleResendInvite(target);
       }}
       onRetryLoad={() => {
         void empState.retryLoad();

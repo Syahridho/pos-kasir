@@ -2,10 +2,14 @@ import { useCallback, useEffect, useState } from "react";
 
 import { productClient, uploadImage } from "@/api";
 import type { Product, ProductCategory } from "@/gen/pos/v1/product_pb";
+import { useAuth } from "@/hooks/useAuth";
+import { updateProductsMemoryCache } from "@/hooks/useProducts";
 import { saveProductsCache } from "@/lib/offlineDb";
 import { errorText } from "@/lib/pos";
 
 export function useManageProducts() {
+  const { employee } = useAuth();
+  const storeId = employee?.storeId ?? null;
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<ProductCategory[]>([]);
   const [uncategorizedCount, setUncategorizedCount] = useState(0);
@@ -14,8 +18,12 @@ export function useManageProducts() {
 
   const syncOfflineCache = useCallback(
     (list: Product[], cats: ProductCategory[]) => {
+      if (!storeId) return;
       const activeOnly = list.filter((p) => !p.archivedAt && p.isActive);
+      // Segarkan cache memori useProducts agar kembali ke / (Kasir) langsung menampilkan perubahan.
+      updateProductsMemoryCache(storeId, activeOnly, cats);
       void saveProductsCache(
+        storeId,
         activeOnly.map((p) => ({
           id: p.id,
           name: p.name,
@@ -33,7 +41,7 @@ export function useManageProducts() {
         })),
       ).catch(() => {});
     },
-    [],
+    [storeId],
   );
 
   const loadAll = useCallback(async () => {

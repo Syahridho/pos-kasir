@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { AlertTriangle, Loader2, RefreshCw } from "lucide-react";
 
 import { imageSrc } from "@/api";
+import { CurrencyInput } from "@/components/atoms/CurrencyInput";
 import { FormField } from "@/components/molecules/FormField";
 import { ImagePicker } from "@/components/molecules/ImagePicker";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -36,7 +37,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { Product, ProductCategory } from "@/gen/pos/v1/product_pb";
-import { formatRupiah } from "@/lib/format";
 import { validateImageFile } from "@/lib/image";
 import { errorText } from "@/lib/pos";
 
@@ -77,7 +77,8 @@ export function ProductFormDialog({
   const isEdit = editing !== null;
 
   const [name, setName] = useState("");
-  const [price, setPrice] = useState("");
+  const [price, setPrice] = useState(0);
+  const [hasPriceInput, setHasPriceInput] = useState(false);
   const [categoryId, setCategoryId] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
@@ -102,12 +103,14 @@ export function ProductFormDialog({
     setClearImage(false);
     if (target) {
       setName(target.name);
-      setPrice(String(target.price));
+      setPrice(Number(target.price));
+      setHasPriceInput(true);
       setCategoryId(target.categoryId || "");
       setImagePreview(target.imageUrl ? imageSrc(target.imageUrl) : null);
     } else {
       setName("");
-      setPrice("");
+      setPrice(0);
+      setHasPriceInput(false);
       setCategoryId("");
       setImagePreview(null);
     }
@@ -119,7 +122,7 @@ export function ProductFormDialog({
     setAddMore(false);
   }, [open, editing]);
 
-  const numericPrice = Number.parseInt(price || "0", 10);
+  const numericPrice = price;
   const nameErr =
     !name.trim()
       ? "Nama produk wajib diisi."
@@ -127,7 +130,7 @@ export function ProductFormDialog({
         ? "Nama maksimal 100 karakter."
         : null;
   const priceErr =
-    price === ""
+    !hasPriceInput && price === 0
       ? "Harga wajib diisi."
       : Number.isNaN(numericPrice) || numericPrice < 0 || numericPrice > 100_000_000
         ? "Harga tidak valid (0 s/d Rp100.000.000)."
@@ -135,13 +138,13 @@ export function ProductFormDialog({
 
   const isDirty = isEdit
     ? name.trim() !== editing.name ||
-      price !== String(editing.price) ||
+      price !== Number(editing.price) ||
       categoryId !== (editing.categoryId || "") ||
       imageFile !== null ||
       clearImage
-    : Boolean(name.trim() || price || categoryId || imageFile);
+    : Boolean(name.trim() || price > 0 || categoryId || imageFile);
 
-  const priceChanged = isEdit && price !== "" && price !== String(editing.price);
+  const priceChanged = isEdit && price !== Number(editing.price);
 
   const handleClose = (next: boolean) => {
     if (!next && !saving) {
@@ -254,23 +257,23 @@ export function ProductFormDialog({
                 }}
               />
 
-              <div className="space-y-1">
-                <FormField
+              <div className="space-y-1.5">
+                <Label htmlFor="prod-price">Harga</Label>
+                <CurrencyInput
                   id="prod-price"
-                  label="Harga (Rp)"
-                  inputMode="numeric"
                   value={price}
-                  placeholder="15000"
-                  error={submitted || touched.price ? priceErr : null}
+                  placeholder="15.000"
                   disabled={saving}
+                  aria-invalid={Boolean((submitted || touched.price) && priceErr)}
                   onChange={(v) => {
                     setTouched((t) => ({ ...t, price: true }));
-                    setPrice(v.replace(/\D/g, ""));
+                    setHasPriceInput(true);
+                    setPrice(v);
                   }}
                 />
-                {price !== "" && !priceErr && (
-                  <p className="text-xs text-muted-foreground tabular-nums">
-                    Tampilan kasir: {formatRupiah(numericPrice)}
+                {(submitted || touched.price) && priceErr && (
+                  <p role="alert" className="text-xs text-destructive">
+                    {priceErr}
                   </p>
                 )}
               </div>
@@ -294,7 +297,12 @@ export function ProductFormDialog({
                   disabled={saving}
                 >
                   <SelectTrigger id="prod-category" className="w-full">
-                    <SelectValue placeholder="Pilih kategori" />
+                    <SelectValue placeholder="Pilih kategori">
+                      {categoryId
+                        ? (categories.find((c) => c.id === categoryId)?.name ??
+                          "Tanpa kategori")
+                        : "Tanpa kategori"}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>

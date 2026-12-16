@@ -43,27 +43,30 @@ func (f *fakeStore) GetTodayHourlySales(_ context.Context, _ db.GetTodayHourlySa
 func (f *fakeStore) ListRecentSales(_ context.Context, _ db.ListRecentSalesParams) ([]db.ListRecentSalesRow, error) {
 	return f.recent, nil
 }
-func (f *fakeStore) ListSaleItemsBySaleIDs(_ context.Context, _ []uuid.UUID) ([]db.ListSaleItemsBySaleIDsRow, error) {
+func (f *fakeStore) ListSaleItemsBySaleIDs(_ context.Context, _ db.ListSaleItemsBySaleIDsParams) ([]db.ListSaleItemsBySaleIDsRow, error) {
 	return f.recentItems, nil
 }
-func (f *fakeStore) GetStoreOpenShiftsTotals(_ context.Context) (db.GetStoreOpenShiftsTotalsRow, error) {
+func (f *fakeStore) GetStoreOpenShiftsTotals(_ context.Context, _ int32) (db.GetStoreOpenShiftsTotalsRow, error) {
 	return db.GetStoreOpenShiftsTotalsRow{}, nil
 }
 
 type fakeBroker struct {
 	mu    sync.Mutex
-	subs  []chan *posv1.SaleEvent
+	subs  map[int32][]chan *posv1.SaleEvent
 	cache map[string]*posv1.GetTodaySummaryResponse
 }
 
 func newFakeBroker() *fakeBroker {
-	return &fakeBroker{cache: map[string]*posv1.GetTodaySummaryResponse{}}
+	return &fakeBroker{
+		subs:  map[int32][]chan *posv1.SaleEvent{},
+		cache: map[string]*posv1.GetTodaySummaryResponse{},
+	}
 }
 
-func (b *fakeBroker) PublishSale(_ context.Context, ev *posv1.SaleEvent) error {
+func (b *fakeBroker) PublishSale(_ context.Context, storeID int32, ev *posv1.SaleEvent) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	for _, ch := range b.subs {
+	for _, ch := range b.subs[storeID] {
 		select {
 		case ch <- ev:
 		default:
@@ -72,19 +75,20 @@ func (b *fakeBroker) PublishSale(_ context.Context, ev *posv1.SaleEvent) error {
 	return nil
 }
 
-func (b *fakeBroker) SubscribeSales(ctx context.Context) (<-chan *posv1.SaleEvent, func(), error) {
+func (b *fakeBroker) SubscribeSales(ctx context.Context, storeID int32) (<-chan *posv1.SaleEvent, func(), error) {
 	ch := make(chan *posv1.SaleEvent, 8)
 	b.mu.Lock()
-	b.subs = append(b.subs, ch)
+	b.subs[storeID] = append(b.subs[storeID], ch)
 	b.mu.Unlock()
 
 	var once sync.Once
 	cleanup := func() {
 		once.Do(func() {
 			b.mu.Lock()
-			for i, s := range b.subs {
+			list := b.subs[storeID]
+			for i, s := range list {
 				if s == ch {
-					b.subs = append(b.subs[:i], b.subs[i+1:]...)
+					b.subs[storeID] = append(list[:i], list[i+1:]...)
 					break
 				}
 			}
@@ -99,25 +103,25 @@ func (b *fakeBroker) SubscribeSales(ctx context.Context) (<-chan *posv1.SaleEven
 	return ch, cleanup, nil
 }
 
-func (b *fakeBroker) GetSummaryCache(_ context.Context, key string) (*posv1.GetTodaySummaryResponse, bool) {
+func (b *fakeBroker) GetSummaryCache(_ context.Context, storeID int32, key string) (*posv1.GetTodaySummaryResponse, bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	v, ok := b.cache[key]
+	v, ok := b.cache[summaryKey(storeID, key)]
 	return v, ok
 }
 
-func (b *fakeBroker) SetSummaryCache(_ context.Context, key string, res *posv1.GetTodaySummaryResponse) {
+func (b *fakeBroker) SetSummaryCache(_ context.Context, storeID int32, key string, res *posv1.GetTodaySummaryResponse) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	b.cache[key] = res
+	b.cache[summaryKey(storeID, key)] = res
 }
 
 func ownerCtx() context.Context {
-	return auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), Role: "owner", IsActive: true})
+	return auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), StoreID: 1, Role: "owner", IsActive: true})
 }
 
 func cashierCtx() context.Context {
-	return auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), Role: "cashier", IsActive: true})
+	return auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), StoreID: 1, Role: "cashier", IsActive: true})
 }
 
 func TestGetTodaySummary(t *testing.T) {
@@ -241,7 +245,7 @@ func TestStreamSalesIntegrationAndMaxStreams(t *testing.T) {
 		t.Fatalf("gagal menerima heartbeat awal, err=%v", stream.Err())
 	}
 
-	_ = broker.PublishSale(context.Background(), &posv1.SaleEvent{
+	_ = broker.PublishSale(context.Background(), 1, &posv1.SaleEvent{
 		Id:          uuid.NewString(),
 		ReceiptNo:   "KSR1-20261209-0999",
 		Total:       25000,
@@ -269,7 +273,7 @@ func TestStreamSalesIntegrationAndMaxStreams(t *testing.T) {
 
 func authInjectMiddleware(ownerID uuid.UUID, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := auth.WithEmployee(r.Context(), db.Employee{ID: ownerID, Role: "owner", IsActive: true})
+		ctx := auth.WithEmployee(r.Context(), db.Employee{ID: ownerID, StoreID: 1, Role: "owner", IsActive: true})
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }

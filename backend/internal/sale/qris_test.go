@@ -112,19 +112,19 @@ type fakeQrisStore struct {
 	payload string
 }
 
-func (f *fakeQrisStore) GetStoreQrisPayload(_ context.Context) (string, error) {
+func (f *fakeQrisStore) GetStoreQrisPayload(_ context.Context, _ int32) (string, error) {
 	return f.payload, nil
 }
 
-func (f *fakeQrisStore) UpdateStoreQrisPayload(_ context.Context, p string) (string, error) {
-	f.payload = p
-	return p, nil
+func (f *fakeQrisStore) UpdateStoreQrisPayload(_ context.Context, arg db.UpdateStoreQrisPayloadParams) (string, error) {
+	f.payload = arg.QrisStaticPayload
+	return arg.QrisStaticPayload, nil
 }
 
 func TestQrisSettingsRBAC(t *testing.T) {
 	svc := &Service{qq: &fakeQrisStore{payload: makeSampleQris(false)}}
-	cashierCtx := auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), Role: "cashier"})
-	ownerCtx := auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), Role: "owner"})
+	cashierCtx := auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), StoreID: 1, Role: "cashier"})
+	ownerCtx := auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), StoreID: 1, Role: "owner"})
 
 	_, err := svc.GetQrisSettings(cashierCtx, connect.NewRequest(&posv1.GetQrisSettingsRequest{}))
 	var cerr *connect.Error

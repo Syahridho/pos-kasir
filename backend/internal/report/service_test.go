@@ -28,13 +28,13 @@ func (f *fakeReportStore) ListSalesCursor(_ context.Context, arg db.ListSalesCur
 	f.lastListArg = arg
 	return f.salesRows, nil
 }
-func (f *fakeReportStore) GetReceiptSale(_ context.Context, _ uuid.UUID) (db.GetReceiptSaleRow, error) {
+func (f *fakeReportStore) GetReceiptSale(_ context.Context, _ db.GetReceiptSaleParams) (db.GetReceiptSaleRow, error) {
 	return db.GetReceiptSaleRow{}, nil
 }
-func (f *fakeReportStore) ListSaleItemsBySaleIDs(_ context.Context, _ []uuid.UUID) ([]db.ListSaleItemsBySaleIDsRow, error) {
+func (f *fakeReportStore) ListSaleItemsBySaleIDs(_ context.Context, _ db.ListSaleItemsBySaleIDsParams) ([]db.ListSaleItemsBySaleIDsRow, error) {
 	return nil, nil
 }
-func (f *fakeReportStore) GetStoreReceiptSettings(_ context.Context) (db.GetStoreReceiptSettingsRow, error) {
+func (f *fakeReportStore) GetStoreReceiptSettings(_ context.Context, _ int32) (db.GetStoreReceiptSettingsRow, error) {
 	return db.GetStoreReceiptSettingsRow{StoreName: "Toko"}, nil
 }
 func (f *fakeReportStore) GetReportSummary(_ context.Context, _ db.GetReportSummaryParams) (db.GetReportSummaryRow, error) {
@@ -113,8 +113,8 @@ func TestListSalesCashierScopeAndExportExcel(t *testing.T) {
 	}
 	svc := &Service{q: st, now: func() time.Time { return now }}
 
-	cashierCtx := auth.WithEmployee(context.Background(), db.Employee{ID: cashierID, Role: "cashier"})
-	ownerCtx := auth.WithEmployee(context.Background(), db.Employee{ID: ownerID, Role: "owner"})
+	cashierCtx := auth.WithEmployee(context.Background(), db.Employee{ID: cashierID, StoreID: 1, Role: "cashier"})
+	ownerCtx := auth.WithEmployee(context.Background(), db.Employee{ID: ownerID, StoreID: 1, Role: "owner"})
 
 	// Karyawan mengirim filter cashier_id orang lain dan rentang 30 hari -> harus dipaksa ke dirinya & 7 hari
 	_, err := svc.ListSales(cashierCtx, connect.NewRequest(&posv1.ListSalesRequest{

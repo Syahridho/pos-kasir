@@ -25,23 +25,23 @@ const maxFixedDiscount = int64(100_000_000)
 var couponRegex = regexp.MustCompile(`^[A-Z0-9-]{3,20}$`)
 
 type Store interface {
-	ListDiscounts(ctx context.Context) ([]db.Discount, error)
-	ListActiveDiscounts(ctx context.Context) ([]db.Discount, error)
-	GetDiscount(ctx context.Context, id uuid.UUID) (db.Discount, error)
+	ListDiscounts(ctx context.Context, storeID int32) ([]db.Discount, error)
+	ListActiveDiscounts(ctx context.Context, storeID int32) ([]db.Discount, error)
+	GetDiscount(ctx context.Context, arg db.GetDiscountParams) (db.Discount, error)
 	CreateDiscount(ctx context.Context, arg db.CreateDiscountParams) (db.Discount, error)
 	UpdateDiscount(ctx context.Context, arg db.UpdateDiscountParams) (db.Discount, error)
 	SetDiscountActive(ctx context.Context, arg db.SetDiscountActiveParams) (db.Discount, error)
-	SoftDeleteDiscount(ctx context.Context, id uuid.UUID) (db.Discount, error)
-	ListDiscountCategoryIDs(ctx context.Context, discountID uuid.UUID) ([]uuid.UUID, error)
-	ListAllDiscountCategories(ctx context.Context) ([]db.DiscountCategory, error)
-	ClearDiscountCategories(ctx context.Context, discountID uuid.UUID) error
+	SoftDeleteDiscount(ctx context.Context, arg db.SoftDeleteDiscountParams) (db.Discount, error)
+	ListDiscountCategoryIDs(ctx context.Context, arg db.ListDiscountCategoryIDsParams) ([]uuid.UUID, error)
+	ListAllDiscountCategories(ctx context.Context, storeID int32) ([]db.DiscountCategory, error)
+	ClearDiscountCategories(ctx context.Context, arg db.ClearDiscountCategoriesParams) error
 	AddDiscountCategory(ctx context.Context, arg db.AddDiscountCategoryParams) error
-	ListDiscountProductIDs(ctx context.Context, discountID uuid.UUID) ([]uuid.UUID, error)
-	ListAllDiscountProducts(ctx context.Context) ([]db.DiscountProduct, error)
-	ClearDiscountProducts(ctx context.Context, discountID uuid.UUID) error
+	ListDiscountProductIDs(ctx context.Context, arg db.ListDiscountProductIDsParams) ([]uuid.UUID, error)
+	ListAllDiscountProducts(ctx context.Context, storeID int32) ([]db.DiscountProduct, error)
+	ClearDiscountProducts(ctx context.Context, arg db.ClearDiscountProductsParams) error
 	AddDiscountProduct(ctx context.Context, arg db.AddDiscountProductParams) error
-	GetProduct(ctx context.Context, id uuid.UUID) (db.Product, error)
-	GetProductCategory(ctx context.Context, id uuid.UUID) (db.ProductCategory, error)
+	GetProductAnyStatus(ctx context.Context, arg db.GetProductAnyStatusParams) (db.Product, error)
+	GetProductCategory(ctx context.Context, arg db.GetProductCategoryParams) (db.ProductCategory, error)
 }
 
 type Service struct {
@@ -83,16 +83,20 @@ func (s *Service) ListDiscounts(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 
-	rows, err := s.q.ListDiscounts(ctx)
+	rows, err := s.q.ListDiscounts(ctx, storeID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	catRows, err := s.q.ListAllDiscountCategories(ctx)
+	catRows, err := s.q.ListAllDiscountCategories(ctx, storeID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	prodRows, err := s.q.ListAllDiscountProducts(ctx)
+	prodRows, err := s.q.ListAllDiscountProducts(ctx, storeID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -138,6 +142,7 @@ type validatedInput struct {
 func validateDiscountInput(
 	ctx context.Context,
 	q Store,
+	storeID int32,
 	name, description string,
 	isActive bool,
 	dtypeEnum posv1.DiscountType,
@@ -196,7 +201,7 @@ func validateDiscountInput(
 			if err != nil {
 				return v, connect.NewError(connect.CodeInvalidArgument, errors.New("category_id tidak valid"))
 			}
-			if _, err := q.GetProductCategory(ctx, id); errors.Is(err, pgx.ErrNoRows) {
+			if _, err := q.GetProductCategory(ctx, db.GetProductCategoryParams{ID: id, StoreID: storeID}); errors.Is(err, pgx.ErrNoRows) {
 				return v, connect.NewError(connect.CodeNotFound, errors.New("kategori tidak ditemukan"))
 			} else if err != nil {
 				return v, connect.NewError(connect.CodeInternal, err)
@@ -213,7 +218,7 @@ func validateDiscountInput(
 			if err != nil {
 				return v, connect.NewError(connect.CodeInvalidArgument, errors.New("product_id tidak valid"))
 			}
-			if _, err := q.GetProduct(ctx, id); errors.Is(err, pgx.ErrNoRows) {
+			if _, err := q.GetProductAnyStatus(ctx, db.GetProductAnyStatusParams{ID: id, StoreID: storeID}); errors.Is(err, pgx.ErrNoRows) {
 				return v, connect.NewError(connect.CodeNotFound, errors.New("produk tidak ditemukan"))
 			} else if err != nil {
 				return v, connect.NewError(connect.CodeInternal, err)
@@ -302,11 +307,15 @@ func (s *Service) CreateDiscount(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	caller, _ := auth.FromContext(ctx)
 	m := req.Msg
 
 	v, err := validateDiscountInput(
-		ctx, s.q,
+		ctx, s.q, storeID,
 		m.Name, m.Description, m.IsActive,
 		m.Type, m.Value, m.MaxDiscountAmount, m.MinPurchaseAmount,
 		m.Scope, m.Trigger, m.CouponCode, m.ShowInPos, m.UsageLimit,
@@ -321,6 +330,7 @@ func (s *Service) CreateDiscount(
 	err = s.withTx(ctx, func(q Store) error {
 		var createErr error
 		created, createErr = q.CreateDiscount(ctx, db.CreateDiscountParams{
+			StoreID:           storeID,
 			Name:              v.name,
 			Description:       v.description,
 			IsActive:          v.isActive,
@@ -347,12 +357,12 @@ func (s *Service) CreateDiscount(
 			return connect.NewError(connect.CodeInternal, createErr)
 		}
 		for _, cid := range v.catIDs {
-			if err := q.AddDiscountCategory(ctx, db.AddDiscountCategoryParams{DiscountID: created.ID, CategoryID: cid}); err != nil {
+			if err := q.AddDiscountCategory(ctx, db.AddDiscountCategoryParams{StoreID: storeID, DiscountID: created.ID, CategoryID: cid}); err != nil {
 				return connect.NewError(connect.CodeInternal, err)
 			}
 		}
 		for _, pid := range v.prodIDs {
-			if err := q.AddDiscountProduct(ctx, db.AddDiscountProductParams{DiscountID: created.ID, ProductID: pid}); err != nil {
+			if err := q.AddDiscountProduct(ctx, db.AddDiscountProductParams{StoreID: storeID, DiscountID: created.ID, ProductID: pid}); err != nil {
 				return connect.NewError(connect.CodeInternal, err)
 			}
 		}
@@ -374,6 +384,10 @@ func (s *Service) UpdateDiscount(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	m := req.Msg
 	id, err := uuid.Parse(strings.TrimSpace(m.Id))
 	if err != nil {
@@ -381,7 +395,7 @@ func (s *Service) UpdateDiscount(
 	}
 
 	v, err := validateDiscountInput(
-		ctx, s.q,
+		ctx, s.q, storeID,
 		m.Name, m.Description, m.IsActive,
 		m.Type, m.Value, m.MaxDiscountAmount, m.MinPurchaseAmount,
 		m.Scope, m.Trigger, m.CouponCode, m.ShowInPos, m.UsageLimit,
@@ -414,6 +428,7 @@ func (s *Service) UpdateDiscount(
 			DaysOfWeek:        v.daysOfWeek,
 			TimeStart:         v.timeStart,
 			TimeEnd:           v.timeEnd,
+			StoreID:           storeID,
 		})
 		if errors.Is(upErr, pgx.ErrNoRows) {
 			return connect.NewError(connect.CodeNotFound, errors.New("diskon tidak ditemukan"))
@@ -425,19 +440,19 @@ func (s *Service) UpdateDiscount(
 			return connect.NewError(connect.CodeInternal, upErr)
 		}
 
-		if err := q.ClearDiscountCategories(ctx, id); err != nil {
+		if err := q.ClearDiscountCategories(ctx, db.ClearDiscountCategoriesParams{DiscountID: id, StoreID: storeID}); err != nil {
 			return connect.NewError(connect.CodeInternal, err)
 		}
-		if err := q.ClearDiscountProducts(ctx, id); err != nil {
+		if err := q.ClearDiscountProducts(ctx, db.ClearDiscountProductsParams{DiscountID: id, StoreID: storeID}); err != nil {
 			return connect.NewError(connect.CodeInternal, err)
 		}
 		for _, cid := range v.catIDs {
-			if err := q.AddDiscountCategory(ctx, db.AddDiscountCategoryParams{DiscountID: id, CategoryID: cid}); err != nil {
+			if err := q.AddDiscountCategory(ctx, db.AddDiscountCategoryParams{StoreID: storeID, DiscountID: id, CategoryID: cid}); err != nil {
 				return connect.NewError(connect.CodeInternal, err)
 			}
 		}
 		for _, pid := range v.prodIDs {
-			if err := q.AddDiscountProduct(ctx, db.AddDiscountProductParams{DiscountID: id, ProductID: pid}); err != nil {
+			if err := q.AddDiscountProduct(ctx, db.AddDiscountProductParams{StoreID: storeID, DiscountID: id, ProductID: pid}); err != nil {
 				return connect.NewError(connect.CodeInternal, err)
 			}
 		}
@@ -459,6 +474,10 @@ func (s *Service) SetDiscountActive(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	id, err := uuid.Parse(strings.TrimSpace(req.Msg.Id))
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("id diskon bukan UUID valid"))
@@ -466,6 +485,7 @@ func (s *Service) SetDiscountActive(
 	row, err := s.q.SetDiscountActive(ctx, db.SetDiscountActiveParams{
 		ID:       id,
 		IsActive: req.Msg.IsActive,
+		StoreID:  storeID,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("diskon tidak ditemukan"))
@@ -485,11 +505,15 @@ func (s *Service) DeleteDiscount(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	id, err := uuid.Parse(strings.TrimSpace(req.Msg.Id))
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("id diskon bukan UUID valid"))
 	}
-	_, err = s.q.SoftDeleteDiscount(ctx, id)
+	_, err = s.q.SoftDeleteDiscount(ctx, db.SoftDeleteDiscountParams{ID: id, StoreID: storeID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("diskon tidak ditemukan"))
 	}
@@ -499,13 +523,8 @@ func (s *Service) DeleteDiscount(
 	return connect.NewResponse(&posv1.DeleteDiscountResponse{}), nil
 }
 
-type productAnyStatusGetter interface {
-	GetProductAnyStatus(ctx context.Context, id uuid.UUID) (db.Product, error)
-}
-
-func (s *Service) buildCartLines(ctx context.Context, items []*posv1.SaleItemInput) ([]CartLine, error) {
+func (s *Service) buildCartLines(ctx context.Context, storeID int32, items []*posv1.SaleItemInput) ([]CartLine, error) {
 	var cart []CartLine
-	pg, hasAny := s.q.(productAnyStatusGetter)
 	for _, it := range items {
 		if it.Qty <= 0 {
 			continue
@@ -514,12 +533,7 @@ func (s *Service) buildCartLines(ctx context.Context, items []*posv1.SaleItemInp
 		if err != nil {
 			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("product_id tidak valid"))
 		}
-		var p db.Product
-		if hasAny {
-			p, err = pg.GetProductAnyStatus(ctx, pid)
-		} else {
-			p, err = s.q.GetProduct(ctx, pid)
-		}
+		p, err := s.q.GetProductAnyStatus(ctx, db.GetProductAnyStatusParams{ID: pid, StoreID: storeID})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, connect.NewError(connect.CodeNotFound, errors.New("produk tidak ditemukan"))
 		}
@@ -547,8 +561,9 @@ func (s *Service) PreviewCart(
 	ctx context.Context,
 	req *connect.Request[posv1.PreviewCartRequest],
 ) (*connect.Response[posv1.PreviewCartResponse], error) {
-	if _, ok := auth.FromContext(ctx); !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sesi tidak valid, silakan login kembali"))
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
 	}
 	if strings.TrimSpace(req.Msg.SelectedDiscountId) != "" && strings.TrimSpace(req.Msg.CouponCode) != "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("hanya boleh memilih salah satu: promo atau kode kupon"))
@@ -565,12 +580,12 @@ func (s *Service) PreviewCart(
 		return connect.NewResponse(&posv1.PreviewCartResponse{}), nil
 	}
 
-	cart, err := s.buildCartLines(ctx, req.Msg.Items)
+	cart, err := s.buildCartLines(ctx, storeID, req.Msg.Items)
 	if err != nil {
 		return nil, err
 	}
 
-	rules, err := LoadRules(ctx, s.q)
+	rules, err := LoadRules(ctx, s.q, storeID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -596,36 +611,37 @@ func (s *Service) PreviewCart(
 }
 
 type categoryLister interface {
-	ListProductCategories(ctx context.Context) ([]db.ProductCategory, error)
+	ListProductCategories(ctx context.Context, storeID int32) ([]db.ProductCategory, error)
 }
 
 type auditLister interface {
-	ListDiscountUsageAudit(ctx context.Context) ([]db.ListDiscountUsageAuditRow, error)
+	ListDiscountUsageAudit(ctx context.Context, storeID int32) ([]db.ListDiscountUsageAuditRow, error)
 }
 
 func (s *Service) ListAvailableDiscounts(
 	ctx context.Context,
 	req *connect.Request[posv1.ListAvailableDiscountsRequest],
 ) (*connect.Response[posv1.ListAvailableDiscountsResponse], error) {
-	if _, ok := auth.FromContext(ctx); !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sesi tidak valid, silakan login kembali"))
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
 	}
 	if len(req.Msg.Items) == 0 {
 		return connect.NewResponse(&posv1.ListAvailableDiscountsResponse{}), nil
 	}
 
-	cart, err := s.buildCartLines(ctx, req.Msg.Items)
+	cart, err := s.buildCartLines(ctx, storeID, req.Msg.Items)
 	if err != nil {
 		return nil, err
 	}
-	rules, err := LoadRules(ctx, s.q)
+	rules, err := LoadRules(ctx, s.q, storeID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
 	catNames := map[uuid.UUID]string{}
 	if cl, ok := s.q.(categoryLister); ok {
-		if cats, cErr := cl.ListProductCategories(ctx); cErr == nil {
+		if cats, cErr := cl.ListProductCategories(ctx, storeID); cErr == nil {
 			for _, c := range cats {
 				catNames[c.ID] = c.Name
 			}
@@ -706,11 +722,15 @@ func (s *Service) GetDiscountUsageAudit(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	al, ok := s.q.(auditLister)
 	if !ok {
 		return connect.NewResponse(&posv1.GetDiscountUsageAuditResponse{}), nil
 	}
-	rows, err := al.ListDiscountUsageAudit(ctx)
+	rows, err := al.ListDiscountUsageAudit(ctx, storeID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -732,21 +752,21 @@ func (s *Service) GetDiscountUsageAudit(
 	return connect.NewResponse(&posv1.GetDiscountUsageAuditResponse{Items: items}), nil
 }
 
-// LoadRules memuat seluruh diskon non-deleted beserta cakupan kategori/produk.
+// LoadRules memuat seluruh diskon non-deleted milik storeID beserta cakupan kategori/produk.
 func LoadRules(ctx context.Context, q interface {
-	ListDiscounts(ctx context.Context) ([]db.Discount, error)
-	ListAllDiscountCategories(ctx context.Context) ([]db.DiscountCategory, error)
-	ListAllDiscountProducts(ctx context.Context) ([]db.DiscountProduct, error)
-}) ([]Rule, error) {
-	rows, err := q.ListDiscounts(ctx)
+	ListDiscounts(ctx context.Context, storeID int32) ([]db.Discount, error)
+	ListAllDiscountCategories(ctx context.Context, storeID int32) ([]db.DiscountCategory, error)
+	ListAllDiscountProducts(ctx context.Context, storeID int32) ([]db.DiscountProduct, error)
+}, storeID int32) ([]Rule, error) {
+	rows, err := q.ListDiscounts(ctx, storeID)
 	if err != nil {
 		return nil, err
 	}
-	catRows, err := q.ListAllDiscountCategories(ctx)
+	catRows, err := q.ListAllDiscountCategories(ctx, storeID)
 	if err != nil {
 		return nil, err
 	}
-	prodRows, err := q.ListAllDiscountProducts(ctx)
+	prodRows, err := q.ListAllDiscountProducts(ctx, storeID)
 	if err != nil {
 		return nil, err
 	}

@@ -33,9 +33,9 @@ func newFakeShiftStore() *fakeShiftStore {
 	}
 }
 
-func (f *fakeShiftStore) GetOpenShiftByCashier(_ context.Context, cashierID uuid.UUID) (db.GetOpenShiftByCashierRow, error) {
+func (f *fakeShiftStore) GetOpenShiftByCashier(_ context.Context, arg db.GetOpenShiftByCashierParams) (db.GetOpenShiftByCashierRow, error) {
 	for _, s := range f.shifts {
-		if s.CashierID == cashierID && s.Status == "open" {
+		if s.StoreID == arg.StoreID && s.CashierID == arg.CashierID && s.Status == "open" {
 			return db.GetOpenShiftByCashierRow{
 				ID: s.ID, StoreID: s.StoreID, CashierID: s.CashierID,
 				OpenedAt: s.OpenedAt, ClosedAt: s.ClosedAt,
@@ -49,9 +49,9 @@ func (f *fakeShiftStore) GetOpenShiftByCashier(_ context.Context, cashierID uuid
 	return db.GetOpenShiftByCashierRow{}, pgx.ErrNoRows
 }
 
-func (f *fakeShiftStore) GetShiftByID(_ context.Context, id uuid.UUID) (db.GetShiftByIDRow, error) {
-	s, ok := f.shifts[id]
-	if !ok {
+func (f *fakeShiftStore) GetShiftByID(_ context.Context, arg db.GetShiftByIDParams) (db.GetShiftByIDRow, error) {
+	s, ok := f.shifts[arg.ID]
+	if !ok || s.StoreID != arg.StoreID {
 		return db.GetShiftByIDRow{}, pgx.ErrNoRows
 	}
 	return db.GetShiftByIDRow{
@@ -64,8 +64,8 @@ func (f *fakeShiftStore) GetShiftByID(_ context.Context, id uuid.UUID) (db.GetSh
 	}, nil
 }
 
-func (f *fakeShiftStore) GetShiftByIDForUpdate(ctx context.Context, id uuid.UUID) (db.GetShiftByIDForUpdateRow, error) {
-	r, err := f.GetShiftByID(ctx, id)
+func (f *fakeShiftStore) GetShiftByIDForUpdate(ctx context.Context, arg db.GetShiftByIDForUpdateParams) (db.GetShiftByIDForUpdateRow, error) {
+	r, err := f.GetShiftByID(ctx, db.GetShiftByIDParams{ID: arg.ID, StoreID: arg.StoreID})
 	if err != nil {
 		return db.GetShiftByIDForUpdateRow{}, err
 	}
@@ -77,7 +77,7 @@ func (f *fakeShiftStore) InsertShift(_ context.Context, arg db.InsertShiftParams
 	now := time.Now().UTC()
 	sh := db.Shift{
 		ID:          id,
-		StoreID:     1,
+		StoreID:     arg.StoreID,
 		CashierID:   arg.CashierID,
 		OpenedAt:    pgtype.Timestamptz{Time: now, Valid: true},
 		OpeningCash: arg.OpeningCash,
@@ -90,7 +90,7 @@ func (f *fakeShiftStore) InsertShift(_ context.Context, arg db.InsertShiftParams
 
 func (f *fakeShiftStore) CloseShift(_ context.Context, arg db.CloseShiftParams) (db.Shift, error) {
 	sh, ok := f.shifts[arg.ID]
-	if !ok || sh.Status != "open" {
+	if !ok || sh.StoreID != arg.StoreID || sh.Status != "open" {
 		return db.Shift{}, pgx.ErrNoRows
 	}
 	sh.Status = "closed"
@@ -106,6 +106,7 @@ func (f *fakeShiftStore) CloseShift(_ context.Context, arg db.CloseShiftParams) 
 func (f *fakeShiftStore) InsertCashMovement(_ context.Context, arg db.InsertCashMovementParams) (db.CashMovement, error) {
 	mv := db.CashMovement{
 		ID:        uuid.New(),
+		StoreID:   arg.StoreID,
 		ShiftID:   arg.ShiftID,
 		Type:      arg.Type,
 		Amount:    arg.Amount,
@@ -124,11 +125,14 @@ func (f *fakeShiftStore) InsertCashMovement(_ context.Context, arg db.InsertCash
 	return mv, nil
 }
 
-func (f *fakeShiftStore) ListCashMovementsByShift(_ context.Context, shiftID uuid.UUID) ([]db.ListCashMovementsByShiftRow, error) {
+func (f *fakeShiftStore) ListCashMovementsByShift(_ context.Context, arg db.ListCashMovementsByShiftParams) ([]db.ListCashMovementsByShiftRow, error) {
 	var out []db.ListCashMovementsByShiftRow
-	for _, m := range f.movements[shiftID] {
+	for _, m := range f.movements[arg.ShiftID] {
+		if m.StoreID != arg.StoreID {
+			continue
+		}
 		out = append(out, db.ListCashMovementsByShiftRow{
-			ID: m.ID, ShiftID: m.ShiftID, Type: m.Type, Amount: m.Amount,
+			ID: m.ID, StoreID: m.StoreID, ShiftID: m.ShiftID, Type: m.Type, Amount: m.Amount,
 			Reason: m.Reason, CreatedBy: m.CreatedBy, CreatedAt: m.CreatedAt,
 			CreatedByName: f.cashierNames[m.CreatedBy],
 		})
@@ -136,13 +140,20 @@ func (f *fakeShiftStore) ListCashMovementsByShift(_ context.Context, shiftID uui
 	return out, nil
 }
 
-func (f *fakeShiftStore) GetShiftFinancialTotals(_ context.Context, shiftID pgtype.UUID) (db.GetShiftFinancialTotalsRow, error) {
-	return f.totalsByShift[uuid.UUID(shiftID.Bytes)], nil
+func (f *fakeShiftStore) GetShiftFinancialTotals(_ context.Context, arg db.GetShiftFinancialTotalsParams) (db.GetShiftFinancialTotalsRow, error) {
+	sh, ok := f.shifts[uuid.UUID(arg.ShiftID.Bytes)]
+	if !ok || sh.StoreID != arg.StoreID {
+		return db.GetShiftFinancialTotalsRow{}, nil
+	}
+	return f.totalsByShift[uuid.UUID(arg.ShiftID.Bytes)], nil
 }
 
 func (f *fakeShiftStore) ListShifts(_ context.Context, arg db.ListShiftsParams) ([]db.ListShiftsRow, error) {
 	var out []db.ListShiftsRow
 	for _, s := range f.shifts {
+		if s.StoreID != arg.StoreID {
+			continue
+		}
 		if arg.CashierID.Valid && uuid.UUID(arg.CashierID.Bytes) != s.CashierID {
 			continue
 		}
@@ -161,8 +172,12 @@ func (f *fakeShiftStore) ListShifts(_ context.Context, arg db.ListShiftsParams) 
 	return out, nil
 }
 
-func (f *fakeShiftStore) ListShiftSales(_ context.Context, shiftID pgtype.UUID) ([]db.ListShiftSalesRow, error) {
-	return f.salesByShift[uuid.UUID(shiftID.Bytes)], nil
+func (f *fakeShiftStore) ListShiftSales(_ context.Context, arg db.ListShiftSalesParams) ([]db.ListShiftSalesRow, error) {
+	sh, ok := f.shifts[uuid.UUID(arg.ShiftID.Bytes)]
+	if !ok || sh.StoreID != arg.StoreID {
+		return nil, nil
+	}
+	return f.salesByShift[uuid.UUID(arg.ShiftID.Bytes)], nil
 }
 
 func TestComputeExpectedCashAndDifference(t *testing.T) {
@@ -184,7 +199,7 @@ func TestComputeExpectedCashAndDifference(t *testing.T) {
 
 func TestOneOpenShiftPerCashierAndValidation(t *testing.T) {
 	store := newFakeShiftStore()
-	cashier := db.Employee{ID: uuid.New(), Name: "Siti", Email: "siti@toko.id", Role: "cashier"}
+	cashier := db.Employee{ID: uuid.New(), StoreID: 1, Name: "Siti", Email: "siti@toko.id", Role: "cashier"}
 	store.cashierNames[cashier.ID] = "Siti"
 	svc := NewService(nil, store)
 	ctx := auth.WithEmployee(context.Background(), cashier)
@@ -213,7 +228,7 @@ func TestOneOpenShiftPerCashierAndValidation(t *testing.T) {
 
 func TestCloseShiftReconciliationAndClosedImmutability(t *testing.T) {
 	store := newFakeShiftStore()
-	cashier := db.Employee{ID: uuid.New(), Name: "Budi", Email: "budi@toko.id", Role: "cashier"}
+	cashier := db.Employee{ID: uuid.New(), StoreID: 1, Name: "Budi", Email: "budi@toko.id", Role: "cashier"}
 	store.cashierNames[cashier.ID] = "Budi"
 	svc := NewService(nil, store)
 	ctx := auth.WithEmployee(context.Background(), cashier)
@@ -271,9 +286,9 @@ func TestCloseShiftReconciliationAndClosedImmutability(t *testing.T) {
 
 func TestShiftRBACListAndDetail(t *testing.T) {
 	store := newFakeShiftStore()
-	owner := db.Employee{ID: uuid.New(), Name: "Owner", Email: "owner@toko.id", Role: "owner"}
-	kasirA := db.Employee{ID: uuid.New(), Name: "Kasir A", Email: "a@toko.id", Role: "cashier"}
-	kasirB := db.Employee{ID: uuid.New(), Name: "Kasir B", Email: "b@toko.id", Role: "cashier"}
+	owner := db.Employee{ID: uuid.New(), StoreID: 1, Name: "Owner", Email: "owner@toko.id", Role: "owner"}
+	kasirA := db.Employee{ID: uuid.New(), StoreID: 1, Name: "Kasir A", Email: "a@toko.id", Role: "cashier"}
+	kasirB := db.Employee{ID: uuid.New(), StoreID: 1, Name: "Kasir B", Email: "b@toko.id", Role: "cashier"}
 	store.cashierNames[kasirA.ID] = "Kasir A"
 	store.cashierNames[kasirB.ID] = "Kasir B"
 

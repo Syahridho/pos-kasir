@@ -31,9 +31,10 @@ import type { ReceiptData } from "@/lib/receiptEscPos";
 import { PosView } from "@/views/PosView";
 
 export function PosPage() {
-  const { employee } = useAuth();
+  const { employee, showOnboarding, dismissOnboarding } = useAuth();
   const navigate = useNavigate();
-  const { isOffline, storeSettings, enqueueSale } = useAppShell();
+  const { isOffline, storeSettings, enqueueSale, setReceiptSettingsOpen } =
+    useAppShell();
 
   const [notice, setNotice] = useState<Notice | null>(null);
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
@@ -48,7 +49,11 @@ export function PosPage() {
     null,
   );
 
-  const shift = useShift(employee?.id ?? null, isOffline);
+  const shift = useShift(
+    employee?.storeId ?? null,
+    employee?.id ?? null,
+    isOffline,
+  );
   const printer = useReceiptPrinter();
   const paymentProof = usePaymentProof();
   const [qrisProofEnabled, setQrisProofEnabled] = useState(false);
@@ -84,6 +89,7 @@ export function PosPage() {
   );
   const { cart, addToCart, changeQty, clearCart } = useCart(
     stockFeatureEnabled,
+    employee?.storeId ?? null,
     employee?.id ?? null,
   );
   const [couponCode, setCouponCode] = useState("");
@@ -281,6 +287,10 @@ export function PosPage() {
       onOpenProducts={
         employee.role === "owner" ? () => navigate("/produk") : undefined
       }
+      showOnboarding={showOnboarding && employee.role === "owner"}
+      onDismissOnboarding={dismissOnboarding}
+      onOpenStoreSettings={() => setReceiptSettingsOpen(true)}
+      onOpenEmployees={() => navigate("/karyawan")}
       stockFeatureEnabled={stockFeatureEnabled}
       canManageProducts={employee.role === "owner" && !isOffline}
       shift={shift.shift}

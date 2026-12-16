@@ -28,18 +28,17 @@ import (
 )
 
 const (
-	defaultStoreID      int32 = 1
-	uploadRateLimit           = 20
-	uploadRateWindow          = time.Minute
-	orphanRetention           = 24 * time.Hour
-	deletedFileGrace          = 7 * 24 * time.Hour
-	cleanupBatchSize    int32 = 100
+	uploadRateLimit        = 20
+	uploadRateWindow       = time.Minute
+	orphanRetention        = 24 * time.Hour
+	deletedFileGrace       = 7 * 24 * time.Hour
+	cleanupBatchSize int32 = 100
 )
 
-// TokenStore mengelola token URL sementara di Redis.
+// TokenStore mengelola token URL sementara di Redis yang terikat ke (store_id, proof_id).
 type TokenStore interface {
-	SaveToken(ctx context.Context, token string, proofID uuid.UUID, ttl time.Duration) error
-	ResolveToken(ctx context.Context, token string) (uuid.UUID, error)
+	SaveToken(ctx context.Context, token string, storeID int32, proofID uuid.UUID, ttl time.Duration) error
+	ResolveToken(ctx context.Context, token string) (int32, uuid.UUID, error)
 }
 
 type RedisTokenStore struct {
@@ -54,21 +53,34 @@ func proofTokenKey(token string) string {
 	return "proof:token:" + token
 }
 
-func (r *RedisTokenStore) SaveToken(ctx context.Context, token string, proofID uuid.UUID, ttl time.Duration) error {
-	return r.client.Set(ctx, proofTokenKey(token), proofID.String(), ttl).Err()
+func (r *RedisTokenStore) SaveToken(ctx context.Context, token string, storeID int32, proofID uuid.UUID, ttl time.Duration) error {
+	val := fmt.Sprintf("%d:%s", storeID, proofID.String())
+	return r.client.Set(ctx, proofTokenKey(token), val, ttl).Err()
 }
 
-func (r *RedisTokenStore) ResolveToken(ctx context.Context, token string) (uuid.UUID, error) {
+func (r *RedisTokenStore) ResolveToken(ctx context.Context, token string) (int32, uuid.UUID, error) {
 	raw, err := r.client.Get(ctx, proofTokenKey(token)).Result()
 	if err != nil {
-		return uuid.Nil, err
+		return 0, uuid.Nil, err
 	}
-	return uuid.Parse(raw)
+	parts := strings.SplitN(raw, ":", 2)
+	if len(parts) != 2 {
+		return 0, uuid.Nil, errors.New("token bukti tidak valid")
+	}
+	var storeID int32
+	if _, err := fmt.Sscanf(parts[0], "%d", &storeID); err != nil || storeID <= 0 {
+		return 0, uuid.Nil, errors.New("store_id token bukti tidak valid")
+	}
+	id, err := uuid.Parse(parts[1])
+	if err != nil {
+		return 0, uuid.Nil, err
+	}
+	return storeID, id, nil
 }
 
 // EventPublisher menyiarkan perubahan status bukti transaksi ke live sales monitor.
 type EventPublisher interface {
-	PublishSale(ctx context.Context, ev *posv1.SaleEvent) error
+	PublishSale(ctx context.Context, storeID int32, ev *posv1.SaleEvent) error
 }
 
 type Config struct {
@@ -123,6 +135,10 @@ func (s *Service) UploadPaymentProof(
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sesi tidak valid, silakan login kembali"))
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 
 	if s.rl != nil {
 		allowed, rlErr := s.rl.Allow(ctx, "proof_upload:"+emp.ID.String(), uploadRateLimit, uploadRateWindow)
@@ -151,7 +167,7 @@ func (s *Service) UploadPaymentProof(
 
 	// Idempotency berdasarkan (store_id, client_ref).
 	existingByRef, err := s.q.GetPaymentProofByClientRef(ctx, db.GetPaymentProofByClientRefParams{
-		StoreID:   defaultStoreID,
+		StoreID:   storeID,
 		ClientRef: clientRef,
 	})
 	if err == nil {
@@ -175,7 +191,10 @@ func (s *Service) UploadPaymentProof(
 
 	var replacedOld bool
 	if txID.Valid {
-		saleRow, sErr := s.q.GetSaleWithShiftForProof(ctx, txUUID)
+		saleRow, sErr := s.q.GetSaleWithShiftForProof(ctx, db.GetSaleWithShiftForProofParams{
+			ID:      txUUID,
+			StoreID: storeID,
+		})
 		if errors.Is(sErr, pgx.ErrNoRows) {
 			return nil, connect.NewError(connect.CodeNotFound, errors.New("transaksi tidak ditemukan"))
 		}
@@ -196,7 +215,7 @@ func (s *Service) UploadPaymentProof(
 
 		// Idempotency SHA-256 pada transaksi yang sama.
 		dupSha, shaErr := s.q.GetPaymentProofBySha256OnTx(ctx, db.GetPaymentProofBySha256OnTxParams{
-			StoreID:       defaultStoreID,
+			StoreID:       storeID,
 			TransactionID: txID,
 			Sha256:        shaHex,
 		})
@@ -215,7 +234,7 @@ func (s *Service) UploadPaymentProof(
 	proofID := uuid.New()
 	now := s.now().UTC()
 	relPath := filepath.ToSlash(filepath.Join(
-		fmt.Sprintf("%d", defaultStoreID),
+		fmt.Sprintf("%d", storeID),
 		now.Format("2006"),
 		now.Format("01"),
 		proofID.String()+ext,
@@ -237,12 +256,13 @@ func (s *Service) UploadPaymentProof(
 
 	if txID.Valid {
 		activeOld, oldErr := qtx.GetActivePaymentProofByTx(ctx, db.GetActivePaymentProofByTxParams{
-			StoreID:       defaultStoreID,
+			StoreID:       storeID,
 			TransactionID: txID,
 		})
 		if oldErr == nil {
 			if _, softErr := qtx.SoftDeletePaymentProof(ctx, db.SoftDeletePaymentProofParams{
 				ID:        activeOld.ID,
+				StoreID:   storeID,
 				DeletedBy: pgtype.UUID{Bytes: emp.ID, Valid: true},
 			}); softErr != nil {
 				return nil, connect.NewError(connect.CodeInternal, softErr)
@@ -255,7 +275,7 @@ func (s *Service) UploadPaymentProof(
 
 	inserted, err := qtx.InsertPaymentProof(ctx, db.InsertPaymentProofParams{
 		ID:            proofID,
-		StoreID:       defaultStoreID,
+		StoreID:       storeID,
 		TransactionID: txID,
 		ClientRef:     clientRef,
 		StoragePath:   relPath,
@@ -281,7 +301,7 @@ func (s *Service) UploadPaymentProof(
 		"size_bytes":     inserted.SizeBytes,
 	})
 	_, _ = qtx.InsertAuditLog(ctx, db.InsertAuditLogParams{
-		StoreID:    defaultStoreID,
+		StoreID:    storeID,
 		ActorID:    emp.ID,
 		ActorRole:  emp.Role,
 		Action:     action,
@@ -300,7 +320,7 @@ func (s *Service) UploadPaymentProof(
 	log.Printf("payment proof uploaded proof_id=%s user_id=%s replaced=%v", inserted.ID, emp.ID, replacedOld)
 
 	if txID.Valid && s.pub != nil {
-		_ = s.pub.PublishSale(ctx, &posv1.SaleEvent{
+		_ = s.pub.PublishSale(ctx, storeID, &posv1.SaleEvent{
 			Id:        txUUID.String(),
 			EventType: "proof_updated",
 			HasProof:  true,
@@ -323,21 +343,25 @@ func (s *Service) GetPaymentProofURL(
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sesi tidak valid, silakan login kembali"))
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 
 	proofID, err := uuid.Parse(strings.TrimSpace(req.Msg.ProofId))
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("proof_id bukan UUID valid"))
 	}
 
-	proof, err := s.q.GetPaymentProofByID(ctx, proofID)
+	proof, err := s.q.GetPaymentProofByID(ctx, db.GetPaymentProofByIDParams{
+		ID:      proofID,
+		StoreID: storeID,
+	})
 	if errors.Is(err, pgx.ErrNoRows) || proof.DeletedAt.Valid {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("bukti pembayaran tidak ditemukan"))
 	}
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
-	}
-	if proof.StoreID != defaultStoreID {
-		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("akses ditolak untuk toko lain"))
 	}
 
 	buf := make([]byte, 32)
@@ -345,7 +369,7 @@ func (s *Service) GetPaymentProofURL(
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	token := base64.RawURLEncoding.EncodeToString(buf)
-	if err := s.tokens.SaveToken(ctx, token, proof.ID, s.cfg.URLTTL); err != nil {
+	if err := s.tokens.SaveToken(ctx, token, storeID, proof.ID, s.cfg.URLTTL); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
@@ -369,21 +393,25 @@ func (s *Service) DeletePaymentProof(
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sesi tidak valid, silakan login kembali"))
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 
 	proofID, err := uuid.Parse(strings.TrimSpace(req.Msg.ProofId))
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("proof_id bukan UUID valid"))
 	}
 
-	proof, err := s.q.GetPaymentProofByID(ctx, proofID)
+	proof, err := s.q.GetPaymentProofByID(ctx, db.GetPaymentProofByIDParams{
+		ID:      proofID,
+		StoreID: storeID,
+	})
 	if errors.Is(err, pgx.ErrNoRows) || proof.DeletedAt.Valid {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("bukti pembayaran tidak ditemukan"))
 	}
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
-	}
-	if proof.StoreID != defaultStoreID {
-		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("akses ditolak untuk toko lain"))
 	}
 
 	if emp.Role != "owner" {
@@ -391,7 +419,10 @@ func (s *Service) DeletePaymentProof(
 			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("hanya pemilik yang dapat menghapus bukti milik orang lain"))
 		}
 		if proof.TransactionID.Valid {
-			saleRow, sErr := s.q.GetSaleWithShiftForProof(ctx, uuid.UUID(proof.TransactionID.Bytes))
+			saleRow, sErr := s.q.GetSaleWithShiftForProof(ctx, db.GetSaleWithShiftForProofParams{
+				ID:      uuid.UUID(proof.TransactionID.Bytes),
+				StoreID: storeID,
+			})
 			if sErr != nil {
 				return nil, connect.NewError(connect.CodeInternal, sErr)
 			}
@@ -410,6 +441,7 @@ func (s *Service) DeletePaymentProof(
 
 	if _, err := qtx.SoftDeletePaymentProof(ctx, db.SoftDeletePaymentProofParams{
 		ID:        proof.ID,
+		StoreID:   storeID,
 		DeletedBy: pgtype.UUID{Bytes: emp.ID, Valid: true},
 	}); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
@@ -420,7 +452,7 @@ func (s *Service) DeletePaymentProof(
 		"size_bytes": proof.SizeBytes,
 	})
 	_, _ = qtx.InsertAuditLog(ctx, db.InsertAuditLogParams{
-		StoreID:    defaultStoreID,
+		StoreID:    storeID,
 		ActorID:    emp.ID,
 		ActorRole:  emp.Role,
 		Action:     "payment_proof_delete",
@@ -436,7 +468,7 @@ func (s *Service) DeletePaymentProof(
 	log.Printf("payment proof deleted proof_id=%s user_id=%s", proof.ID, emp.ID)
 
 	if proof.TransactionID.Valid && s.pub != nil {
-		_ = s.pub.PublishSale(ctx, &posv1.SaleEvent{
+		_ = s.pub.PublishSale(ctx, storeID, &posv1.SaleEvent{
 			Id:        uuid.UUID(proof.TransactionID.Bytes).String(),
 			EventType: "proof_updated",
 			HasProof:  false,
@@ -464,35 +496,52 @@ func (s *Service) StartCleanupWorker(ctx context.Context) {
 	}()
 }
 
-// CleanupOnce membersihkan bukti pending >24 jam dan file soft-deleted >7 hari.
+// CleanupOnce membersihkan bukti pending >24 jam dan file soft-deleted >7 hari per toko aktif.
 func (s *Service) CleanupOnce(ctx context.Context) {
-	orphanCutoff := pgtype.Timestamptz{Time: s.now().Add(-orphanRetention), Valid: true}
-	orphans, err := s.q.ListOrphanPendingProofs(ctx, db.ListOrphanPendingProofsParams{
-		UploadedAt: orphanCutoff,
-		Limit:      cleanupBatchSize,
-	})
-	if err == nil {
-		for _, p := range orphans {
-			if err := s.storage.Delete(ctx, p.StoragePath); err != nil {
-				log.Printf("cleanup orphan file gagal proof_id=%s: %v", p.ID, err)
-				continue
-			}
-			_ = s.q.DeleteOrphanPaymentProofRow(ctx, p.ID)
-		}
+	storeIDs, err := s.q.ListActiveStoreIDs(ctx)
+	if err != nil {
+		log.Printf("cleanup payment proof gagal mengambil daftar toko: %v", err)
+		return
 	}
 
+	orphanCutoff := pgtype.Timestamptz{Time: s.now().Add(-orphanRetention), Valid: true}
 	purgeCutoff := pgtype.Timestamptz{Time: s.now().Add(-deletedFileGrace), Valid: true}
-	deleted, err := s.q.ListPurgeableDeletedProofs(ctx, db.ListPurgeableDeletedProofsParams{
-		DeletedAt: purgeCutoff,
-		Limit:     cleanupBatchSize,
-	})
-	if err == nil {
-		for _, p := range deleted {
-			if err := s.storage.Delete(ctx, p.StoragePath); err != nil {
-				log.Printf("cleanup deleted file gagal proof_id=%s: %v", p.ID, err)
-				continue
+
+	for _, storeID := range storeIDs {
+		orphans, err := s.q.ListOrphanPendingProofs(ctx, db.ListOrphanPendingProofsParams{
+			StoreID:    storeID,
+			UploadedAt: orphanCutoff,
+			Limit:      cleanupBatchSize,
+		})
+		if err == nil {
+			for _, p := range orphans {
+				if err := s.storage.Delete(ctx, p.StoragePath); err != nil {
+					log.Printf("cleanup orphan file gagal store_id=%d proof_id=%s: %v", storeID, p.ID, err)
+					continue
+				}
+				_ = s.q.DeleteOrphanPaymentProofRow(ctx, db.DeleteOrphanPaymentProofRowParams{
+					ID:      p.ID,
+					StoreID: storeID,
+				})
 			}
-			_ = s.q.MarkPaymentProofStoragePurged(ctx, p.ID)
+		}
+
+		deleted, err := s.q.ListPurgeableDeletedProofs(ctx, db.ListPurgeableDeletedProofsParams{
+			StoreID:   storeID,
+			DeletedAt: purgeCutoff,
+			Limit:     cleanupBatchSize,
+		})
+		if err == nil {
+			for _, p := range deleted {
+				if err := s.storage.Delete(ctx, p.StoragePath); err != nil {
+					log.Printf("cleanup deleted file gagal store_id=%d proof_id=%s: %v", storeID, p.ID, err)
+					continue
+				}
+				_ = s.q.MarkPaymentProofStoragePurged(ctx, db.MarkPaymentProofStoragePurgedParams{
+					ID:      p.ID,
+					StoreID: storeID,
+				})
+			}
 		}
 	}
 }

@@ -1,0 +1,22 @@
+-- Kembalikan DEFAULT 1 (hanya aman sebelum ada toko lain yang aktif).
+ALTER TABLE work_shift_templates   ALTER COLUMN store_id SET DEFAULT 1;
+ALTER TABLE work_schedules         ALTER COLUMN store_id SET DEFAULT 1;
+ALTER TABLE work_schedule_settings ALTER COLUMN store_id SET DEFAULT 1;
+ALTER TABLE work_holidays          ALTER COLUMN store_id SET DEFAULT 1;
+ALTER TABLE work_audit_logs        ALTER COLUMN store_id SET DEFAULT 1;
+ALTER TABLE stock_movements        ALTER COLUMN store_id SET DEFAULT 1;
+ALTER TABLE shifts                 ALTER COLUMN store_id SET DEFAULT 1;
+ALTER TABLE shift_swap_requests    ALTER COLUMN store_id SET DEFAULT 1;
+ALTER TABLE sales                  ALTER COLUMN store_id SET DEFAULT 1;
+ALTER TABLE sale_items             ALTER COLUMN store_id SET DEFAULT 1;
+ALTER TABLE products               ALTER COLUMN store_id SET DEFAULT 1;
+ALTER TABLE product_categories     ALTER COLUMN store_id SET DEFAULT 1;
+ALTER TABLE payments               ALTER COLUMN store_id SET DEFAULT 1;
+ALTER TABLE payment_proofs         ALTER COLUMN store_id SET DEFAULT 1;
+ALTER TABLE leave_requests         ALTER COLUMN store_id SET DEFAULT 1;
+ALTER TABLE employees              ALTER COLUMN store_id SET DEFAULT 1;
+ALTER TABLE discounts              ALTER COLUMN store_id SET DEFAULT 1;
+ALTER TABLE discount_products      ALTER COLUMN store_id SET DEFAULT 1;
+ALTER TABLE discount_categories    ALTER COLUMN store_id SET DEFAULT 1;
+ALTER TABLE cash_movements         ALTER COLUMN store_id SET DEFAULT 1;
+ALTER TABLE audit_logs             ALTER COLUMN store_id SET DEFAULT 1;

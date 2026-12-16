@@ -57,18 +57,23 @@ func (q *Queries) DeleteSessionsByEmployee(ctx context.Context, employeeID uuid.
 
 const getSessionEmployee = `-- name: GetSessionEmployee :one
 SELECT s.id AS session_id, s.last_seen_at,
-       e.id, e.name, e.email, e.phone, e.role, e.is_active, e.created_at
+       e.id, e.store_id, e.name, e.email, e.phone, e.role, e.is_active, e.created_at
 FROM sessions s
 JOIN employees e ON e.id = s.employee_id
+JOIN stores st ON st.id = e.store_id
 WHERE s.token_hash = $1
   AND s.expires_at > now()
   AND e.is_active
+  AND e.deleted_at IS NULL
+  AND st.status = 'active'
+  AND st.deleted_at IS NULL
 `
 
 type GetSessionEmployeeRow struct {
 	SessionID  uuid.UUID
 	LastSeenAt pgtype.Timestamptz
 	ID         uuid.UUID
+	StoreID    int32
 	Name       string
 	Email      string
 	Phone      string
@@ -84,6 +89,7 @@ func (q *Queries) GetSessionEmployee(ctx context.Context, tokenHash string) (Get
 		&i.SessionID,
 		&i.LastSeenAt,
 		&i.ID,
+		&i.StoreID,
 		&i.Name,
 		&i.Email,
 		&i.Phone,

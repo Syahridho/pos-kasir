@@ -24,9 +24,9 @@ func (s *Service) GetWorkScheduleSettings(
 		return nil, err
 	}
 
-	st, err := s.q.GetWorkScheduleSettings(ctx)
+	st, err := s.q.GetWorkScheduleSettings(ctx, caller.StoreID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		st = db.WorkScheduleSetting{StoreID: 1}
+		st = db.WorkScheduleSetting{StoreID: caller.StoreID}
 	} else if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -38,6 +38,7 @@ func (s *Service) GetWorkScheduleSettings(
 			empFilter = pgtype.UUID{Bytes: caller.ID, Valid: true}
 		}
 		if rows, lErr := s.q.ListLeaveRequests(ctx, db.ListLeaveRequestsParams{
+			StoreID:      caller.StoreID,
 			EmployeeID:   empFilter,
 			StatusFilter: pgtype.Text{String: "menunggu", Valid: true},
 		}); lErr == nil {
@@ -49,7 +50,10 @@ func (s *Service) GetWorkScheduleSettings(
 		if caller.Role != "owner" {
 			invFilter = pgtype.UUID{Bytes: caller.ID, Valid: true}
 		}
-		if rows, swErr := s.q.ListShiftSwapRequests(ctx, invFilter); swErr == nil {
+		if rows, swErr := s.q.ListShiftSwapRequests(ctx, db.ListShiftSwapRequestsParams{
+			StoreID:            caller.StoreID,
+			InvolvesEmployeeID: invFilter,
+		}); swErr == nil {
 			for _, r := range rows {
 				if caller.Role == "owner" && r.Status == "menunggu_owner" {
 					pendingSwap++
@@ -95,6 +99,7 @@ func (s *Service) UpdateWorkScheduleSettings(
 	leave := sched && in.LeaveEnabled
 
 	updated, err := s.q.UpsertWorkScheduleSettings(ctx, db.UpsertWorkScheduleSettingsParams{
+		StoreID:         caller.StoreID,
 		ScheduleEnabled: sched,
 		HolidayEnabled:  hol,
 		SwapEnabled:     swap,
@@ -104,7 +109,7 @@ func (s *Service) UpdateWorkScheduleSettings(
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
-	writeAudit(ctx, s.q, caller.ID, "update_settings", "work_schedule_settings", caller.ID, nil, updated)
+	writeAudit(ctx, s.q, caller.StoreID, caller.ID, "update_settings", "work_schedule_settings", caller.ID, nil, updated)
 
 	return connect.NewResponse(&posv1.UpdateWorkScheduleSettingsResponse{
 		Settings: &posv1.WorkScheduleSettings{
@@ -120,14 +125,18 @@ func (s *Service) ListWorkShiftTemplates(
 	ctx context.Context,
 	req *connect.Request[posv1.ListWorkShiftTemplatesRequest],
 ) (*connect.Response[posv1.ListWorkShiftTemplatesResponse], error) {
-	if _, err := requireCaller(ctx); err != nil {
+	caller, err := requireCaller(ctx)
+	if err != nil {
 		return nil, err
 	}
-	if err := requireFeature(ctx, s.q, FeatureSchedule); err != nil {
+	if err := requireFeature(ctx, s.q, caller.StoreID, FeatureSchedule); err != nil {
 		return nil, err
 	}
 
-	rows, err := s.q.ListWorkShiftTemplates(ctx, req.Msg.OnlyActive)
+	rows, err := s.q.ListWorkShiftTemplates(ctx, db.ListWorkShiftTemplatesParams{
+		StoreID:    caller.StoreID,
+		OnlyActive: req.Msg.OnlyActive,
+	})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -149,7 +158,7 @@ func (s *Service) CreateWorkShiftTemplate(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
-	if err := requireFeature(ctx, s.q, FeatureSchedule); err != nil {
+	if err := requireFeature(ctx, s.q, caller.StoreID, FeatureSchedule); err != nil {
 		return nil, err
 	}
 
@@ -171,6 +180,7 @@ func (s *Service) CreateWorkShiftTemplate(
 	}
 
 	created, err := s.q.InsertWorkShiftTemplate(ctx, db.InsertWorkShiftTemplateParams{
+		StoreID:   caller.StoreID,
 		Name:      name,
 		StartTime: startT,
 		EndTime:   endT,
@@ -180,7 +190,7 @@ func (s *Service) CreateWorkShiftTemplate(
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
-	writeAudit(ctx, s.q, caller.ID, "create_template", "work_shift_templates", created.ID, nil, created)
+	writeAudit(ctx, s.q, caller.StoreID, caller.ID, "create_template", "work_shift_templates", created.ID, nil, created)
 	return connect.NewResponse(&posv1.CreateWorkShiftTemplateResponse{Template: templateToProto(created)}), nil
 }
 
@@ -195,7 +205,7 @@ func (s *Service) UpdateWorkShiftTemplate(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
-	if err := requireFeature(ctx, s.q, FeatureSchedule); err != nil {
+	if err := requireFeature(ctx, s.q, caller.StoreID, FeatureSchedule); err != nil {
 		return nil, err
 	}
 
@@ -203,7 +213,10 @@ func (s *Service) UpdateWorkShiftTemplate(
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("id template tidak valid"))
 	}
-	old, err := s.q.GetWorkShiftTemplate(ctx, id)
+	old, err := s.q.GetWorkShiftTemplate(ctx, db.GetWorkShiftTemplateParams{
+		ID:      id,
+		StoreID: caller.StoreID,
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("template shift tidak ditemukan"))
 	}
@@ -235,12 +248,13 @@ func (s *Service) UpdateWorkShiftTemplate(
 		EndTime:   endT,
 		Color:     color,
 		IsActive:  req.Msg.IsActive,
+		StoreID:   caller.StoreID,
 	})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
-	writeAudit(ctx, s.q, caller.ID, "update_template", "work_shift_templates", updated.ID, old, updated)
+	writeAudit(ctx, s.q, caller.StoreID, caller.ID, "update_template", "work_shift_templates", updated.ID, old, updated)
 	return connect.NewResponse(&posv1.UpdateWorkShiftTemplateResponse{Template: templateToProto(updated)}), nil
 }
 

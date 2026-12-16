@@ -1,5 +1,5 @@
 -- name: GetSaleForUpdate :one
-SELECT * FROM sales WHERE id = $1 FOR UPDATE;
+SELECT * FROM sales WHERE id = $1 AND store_id = $2 FOR UPDATE;
 
 -- name: MarkSaleVoided :one
 UPDATE sales
@@ -11,13 +11,14 @@ SET status = 'voided',
     void_note = $6,
     refund_amount = $7,
     refund_method = $8
-WHERE id = $1
+WHERE id = $1 AND store_id = $9
 RETURNING *;
 
 -- name: ListSaleStockMovements :many
 SELECT product_id, quantity_delta
 FROM stock_movements
 WHERE reference_id = $1
+  AND store_id = $2
   AND type = 'sale';
 
 -- name: InsertAuditLog :one
@@ -33,24 +34,29 @@ SELECT
     COALESCE(void_pin_hash, '')::text AS void_pin_hash,
     employee_void_window_minutes
 FROM store_settings
-WHERE id = 1;
+WHERE store_id = $1;
 
 -- name: UpdateVoidPinHash :exec
-UPDATE store_settings
-SET void_pin_hash = $1,
-    updated_at = now()
-WHERE id = 1;
+INSERT INTO store_settings (store_id, void_pin_hash, updated_at)
+VALUES ($1, $2, now())
+ON CONFLICT (store_id) DO UPDATE
+SET void_pin_hash = EXCLUDED.void_pin_hash,
+    updated_at = now();
 
 -- name: UpdateVoidWindowMinutes :one
-UPDATE store_settings
-SET employee_void_window_minutes = $1,
+INSERT INTO store_settings (store_id, employee_void_window_minutes, updated_at)
+VALUES ($1, $2, now())
+ON CONFLICT (store_id) DO UPDATE
+SET employee_void_window_minutes = EXCLUDED.employee_void_window_minutes,
     updated_at = now()
-WHERE id = 1
 RETURNING employee_void_window_minutes;
 
 -- name: GetStoreOwnerID :one
 SELECT id
 FROM employees
-WHERE role = 'owner' AND status = 'active'
+WHERE store_id = $1
+  AND role = 'owner'
+  AND status = 'active'
+  AND deleted_at IS NULL
 ORDER BY created_at ASC
 LIMIT 1;

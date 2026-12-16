@@ -6,18 +6,22 @@ import { cartTotal, type CartItem } from "@/lib/cart";
 import { loadCartCache, saveCartCache } from "@/lib/offlineDb";
 import { canAddToCart } from "@/lib/stock";
 
-export function useCart(stockFeatureEnabled = false, userId: string | null = null) {
+export function useCart(
+  stockFeatureEnabled = false,
+  storeId: number | null = null,
+  userId: string | null = null,
+) {
   const [cart, setCart] = useState<CartItem[]>([]);
   const hydratedRef = useRef(false);
 
   useEffect(() => {
     hydratedRef.current = false;
-    if (!userId) {
+    if (!storeId || !userId) {
       setCart([]);
       return;
     }
     let active = true;
-    loadCartCache(userId)
+    loadCartCache(storeId, userId)
       .then((saved) => {
         if (!active) return;
         setCart(saved);
@@ -29,12 +33,12 @@ export function useCart(stockFeatureEnabled = false, userId: string | null = nul
     return () => {
       active = false;
     };
-  }, [userId]);
+  }, [storeId, userId]);
 
   useEffect(() => {
-    if (!userId || !hydratedRef.current) return;
-    void saveCartCache(userId, cart).catch(() => {});
-  }, [userId, cart]);
+    if (!storeId || !userId || !hydratedRef.current) return;
+    void saveCartCache(storeId, userId, cart).catch(() => {});
+  }, [storeId, userId, cart]);
 
   function addToCart(product: Product) {
     const existing = cart.find((item) => item.product.id === product.id);

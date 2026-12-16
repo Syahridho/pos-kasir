@@ -14,11 +14,16 @@ import (
 
 const deleteOrphanPaymentProofRow = `-- name: DeleteOrphanPaymentProofRow :exec
 DELETE FROM payment_proofs
-WHERE id = $1 AND transaction_id IS NULL
+WHERE id = $1 AND store_id = $2 AND transaction_id IS NULL
 `
 
-func (q *Queries) DeleteOrphanPaymentProofRow(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteOrphanPaymentProofRow, id)
+type DeleteOrphanPaymentProofRowParams struct {
+	ID      uuid.UUID
+	StoreID int32
+}
+
+func (q *Queries) DeleteOrphanPaymentProofRow(ctx context.Context, arg DeleteOrphanPaymentProofRowParams) error {
+	_, err := q.db.Exec(ctx, deleteOrphanPaymentProofRow, arg.ID, arg.StoreID)
 	return err
 }
 
@@ -84,11 +89,16 @@ func (q *Queries) GetPaymentProofByClientRef(ctx context.Context, arg GetPayment
 
 const getPaymentProofByID = `-- name: GetPaymentProofByID :one
 SELECT id, store_id, transaction_id, client_ref, storage_path, mime_type, size_bytes, sha256, uploaded_by, uploaded_at, deleted_at, deleted_by FROM payment_proofs
-WHERE id = $1
+WHERE id = $1 AND store_id = $2
 `
 
-func (q *Queries) GetPaymentProofByID(ctx context.Context, id uuid.UUID) (PaymentProof, error) {
-	row := q.db.QueryRow(ctx, getPaymentProofByID, id)
+type GetPaymentProofByIDParams struct {
+	ID      uuid.UUID
+	StoreID int32
+}
+
+func (q *Queries) GetPaymentProofByID(ctx context.Context, arg GetPaymentProofByIDParams) (PaymentProof, error) {
+	row := q.db.QueryRow(ctx, getPaymentProofByID, arg.ID, arg.StoreID)
 	var i PaymentProof
 	err := row.Scan(
 		&i.ID,
@@ -141,11 +151,11 @@ func (q *Queries) GetPaymentProofBySha256OnTx(ctx context.Context, arg GetPaymen
 const getQrisProofPolicy = `-- name: GetQrisProofPolicy :one
 SELECT qris_proof_enabled
 FROM store_settings
-WHERE id = 1
+WHERE store_id = $1
 `
 
-func (q *Queries) GetQrisProofPolicy(ctx context.Context) (bool, error) {
-	row := q.db.QueryRow(ctx, getQrisProofPolicy)
+func (q *Queries) GetQrisProofPolicy(ctx context.Context, storeID int32) (bool, error) {
+	row := q.db.QueryRow(ctx, getQrisProofPolicy, storeID)
 	var qris_proof_enabled bool
 	err := row.Scan(&qris_proof_enabled)
 	return qris_proof_enabled, err
@@ -161,9 +171,14 @@ SELECT
     s.shift_id,
     COALESCE(sh.status, '') AS shift_status
 FROM sales s
-LEFT JOIN shifts sh ON sh.id = s.shift_id
-WHERE s.id = $1
+LEFT JOIN shifts sh ON sh.id = s.shift_id AND sh.store_id = s.store_id
+WHERE s.id = $1 AND s.store_id = $2
 `
+
+type GetSaleWithShiftForProofParams struct {
+	ID      uuid.UUID
+	StoreID int32
+}
 
 type GetSaleWithShiftForProofRow struct {
 	ID            uuid.UUID
@@ -175,8 +190,8 @@ type GetSaleWithShiftForProofRow struct {
 	ShiftStatus   string
 }
 
-func (q *Queries) GetSaleWithShiftForProof(ctx context.Context, id uuid.UUID) (GetSaleWithShiftForProofRow, error) {
-	row := q.db.QueryRow(ctx, getSaleWithShiftForProof, id)
+func (q *Queries) GetSaleWithShiftForProof(ctx context.Context, arg GetSaleWithShiftForProofParams) (GetSaleWithShiftForProofRow, error) {
+	row := q.db.QueryRow(ctx, getSaleWithShiftForProof, arg.ID, arg.StoreID)
 	var i GetSaleWithShiftForProofRow
 	err := row.Scan(
 		&i.ID,
@@ -286,20 +301,22 @@ func (q *Queries) LinkPendingProofToTransaction(ctx context.Context, arg LinkPen
 
 const listOrphanPendingProofs = `-- name: ListOrphanPendingProofs :many
 SELECT id, store_id, transaction_id, client_ref, storage_path, mime_type, size_bytes, sha256, uploaded_by, uploaded_at, deleted_at, deleted_by FROM payment_proofs
-WHERE transaction_id IS NULL
+WHERE store_id = $1
+  AND transaction_id IS NULL
   AND deleted_at IS NULL
-  AND uploaded_at < $1
+  AND uploaded_at < $2
 ORDER BY uploaded_at ASC
-LIMIT $2
+LIMIT $3
 `
 
 type ListOrphanPendingProofsParams struct {
+	StoreID    int32
 	UploadedAt pgtype.Timestamptz
 	Limit      int32
 }
 
 func (q *Queries) ListOrphanPendingProofs(ctx context.Context, arg ListOrphanPendingProofsParams) ([]PaymentProof, error) {
-	rows, err := q.db.Query(ctx, listOrphanPendingProofs, arg.UploadedAt, arg.Limit)
+	rows, err := q.db.Query(ctx, listOrphanPendingProofs, arg.StoreID, arg.UploadedAt, arg.Limit)
 	if err != nil {
 		return nil, err
 	}
@@ -333,20 +350,22 @@ func (q *Queries) ListOrphanPendingProofs(ctx context.Context, arg ListOrphanPen
 
 const listPurgeableDeletedProofs = `-- name: ListPurgeableDeletedProofs :many
 SELECT id, store_id, transaction_id, client_ref, storage_path, mime_type, size_bytes, sha256, uploaded_by, uploaded_at, deleted_at, deleted_by FROM payment_proofs
-WHERE deleted_at IS NOT NULL
-  AND deleted_at < $1
+WHERE store_id = $1
+  AND deleted_at IS NOT NULL
+  AND deleted_at < $2
   AND storage_path <> ''
 ORDER BY deleted_at ASC
-LIMIT $2
+LIMIT $3
 `
 
 type ListPurgeableDeletedProofsParams struct {
+	StoreID   int32
 	DeletedAt pgtype.Timestamptz
 	Limit     int32
 }
 
 func (q *Queries) ListPurgeableDeletedProofs(ctx context.Context, arg ListPurgeableDeletedProofsParams) ([]PaymentProof, error) {
-	rows, err := q.db.Query(ctx, listPurgeableDeletedProofs, arg.DeletedAt, arg.Limit)
+	rows, err := q.db.Query(ctx, listPurgeableDeletedProofs, arg.StoreID, arg.DeletedAt, arg.Limit)
 	if err != nil {
 		return nil, err
 	}
@@ -381,29 +400,35 @@ func (q *Queries) ListPurgeableDeletedProofs(ctx context.Context, arg ListPurgea
 const markPaymentProofStoragePurged = `-- name: MarkPaymentProofStoragePurged :exec
 UPDATE payment_proofs
 SET storage_path = ''
-WHERE id = $1
+WHERE id = $1 AND store_id = $2
 `
 
-func (q *Queries) MarkPaymentProofStoragePurged(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.Exec(ctx, markPaymentProofStoragePurged, id)
+type MarkPaymentProofStoragePurgedParams struct {
+	ID      uuid.UUID
+	StoreID int32
+}
+
+func (q *Queries) MarkPaymentProofStoragePurged(ctx context.Context, arg MarkPaymentProofStoragePurgedParams) error {
+	_, err := q.db.Exec(ctx, markPaymentProofStoragePurged, arg.ID, arg.StoreID)
 	return err
 }
 
 const softDeletePaymentProof = `-- name: SoftDeletePaymentProof :one
 UPDATE payment_proofs
 SET deleted_at = now(),
-    deleted_by = $2
-WHERE id = $1 AND deleted_at IS NULL
+    deleted_by = $3
+WHERE id = $1 AND store_id = $2 AND deleted_at IS NULL
 RETURNING id, store_id, transaction_id, client_ref, storage_path, mime_type, size_bytes, sha256, uploaded_by, uploaded_at, deleted_at, deleted_by
 `
 
 type SoftDeletePaymentProofParams struct {
 	ID        uuid.UUID
+	StoreID   int32
 	DeletedBy pgtype.UUID
 }
 
 func (q *Queries) SoftDeletePaymentProof(ctx context.Context, arg SoftDeletePaymentProofParams) (PaymentProof, error) {
-	row := q.db.QueryRow(ctx, softDeletePaymentProof, arg.ID, arg.DeletedBy)
+	row := q.db.QueryRow(ctx, softDeletePaymentProof, arg.ID, arg.StoreID, arg.DeletedBy)
 	var i PaymentProof
 	err := row.Scan(
 		&i.ID,
@@ -423,16 +448,21 @@ func (q *Queries) SoftDeletePaymentProof(ctx context.Context, arg SoftDeletePaym
 }
 
 const updateQrisProofPolicy = `-- name: UpdateQrisProofPolicy :one
-INSERT INTO store_settings (id, qris_proof_enabled, updated_at)
-VALUES (1, $1, now())
-ON CONFLICT (id) DO UPDATE
+INSERT INTO store_settings (store_id, qris_proof_enabled, updated_at)
+VALUES ($1, $2, now())
+ON CONFLICT (store_id) DO UPDATE
 SET qris_proof_enabled = EXCLUDED.qris_proof_enabled,
     updated_at = now()
 RETURNING qris_proof_enabled
 `
 
-func (q *Queries) UpdateQrisProofPolicy(ctx context.Context, qrisProofEnabled bool) (bool, error) {
-	row := q.db.QueryRow(ctx, updateQrisProofPolicy, qrisProofEnabled)
+type UpdateQrisProofPolicyParams struct {
+	StoreID          int32
+	QrisProofEnabled bool
+}
+
+func (q *Queries) UpdateQrisProofPolicy(ctx context.Context, arg UpdateQrisProofPolicyParams) (bool, error) {
+	row := q.db.QueryRow(ctx, updateQrisProofPolicy, arg.StoreID, arg.QrisProofEnabled)
 	var qris_proof_enabled bool
 	err := row.Scan(&qris_proof_enabled)
 	return qris_proof_enabled, err

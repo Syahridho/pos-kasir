@@ -1,6 +1,7 @@
 package paymentproof
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -12,8 +13,12 @@ import (
 	"github.com/syahridho/pos/internal/db"
 )
 
+type proofGetter interface {
+	GetPaymentProofByID(ctx context.Context, arg db.GetPaymentProofByIDParams) (db.PaymentProof, error)
+}
+
 // NewHTTPHandler melayani GET /proofs/{token} secara aman tanpa membocorkan detail.
-func NewHTTPHandler(q *db.Queries, storage ProofStorage, tokens TokenStore) http.Handler {
+func NewHTTPHandler(q proofGetter, storage ProofStorage, tokens TokenStore) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			http.NotFound(w, r)
@@ -27,13 +32,16 @@ func NewHTTPHandler(q *db.Queries, storage ProofStorage, tokens TokenStore) http
 			return
 		}
 
-		proofID, err := tokens.ResolveToken(r.Context(), token)
+		storeID, proofID, err := tokens.ResolveToken(r.Context(), token)
 		if err != nil {
 			http.NotFound(w, r)
 			return
 		}
 
-		proof, err := q.GetPaymentProofByID(r.Context(), proofID)
+		proof, err := q.GetPaymentProofByID(r.Context(), db.GetPaymentProofByIDParams{
+			ID:      proofID,
+			StoreID: storeID,
+		})
 		if err != nil || errors.Is(err, pgx.ErrNoRows) || proof.DeletedAt.Valid || proof.StoragePath == "" {
 			http.NotFound(w, r)
 			return

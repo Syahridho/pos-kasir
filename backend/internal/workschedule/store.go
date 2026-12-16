@@ -29,39 +29,39 @@ const (
 
 // Store mendefinisikan query yang dibutuhkan WorkScheduleService; *db.Queries memenuhinya.
 type Store interface {
-	GetWorkScheduleSettings(ctx context.Context) (db.WorkScheduleSetting, error)
+	GetWorkScheduleSettings(ctx context.Context, storeID int32) (db.WorkScheduleSetting, error)
 	UpsertWorkScheduleSettings(ctx context.Context, arg db.UpsertWorkScheduleSettingsParams) (db.WorkScheduleSetting, error)
 
-	ListWorkShiftTemplates(ctx context.Context, onlyActive bool) ([]db.WorkShiftTemplate, error)
-	GetWorkShiftTemplate(ctx context.Context, id uuid.UUID) (db.WorkShiftTemplate, error)
+	ListWorkShiftTemplates(ctx context.Context, arg db.ListWorkShiftTemplatesParams) ([]db.WorkShiftTemplate, error)
+	GetWorkShiftTemplate(ctx context.Context, arg db.GetWorkShiftTemplateParams) (db.WorkShiftTemplate, error)
 	InsertWorkShiftTemplate(ctx context.Context, arg db.InsertWorkShiftTemplateParams) (db.WorkShiftTemplate, error)
 	UpdateWorkShiftTemplate(ctx context.Context, arg db.UpdateWorkShiftTemplateParams) (db.WorkShiftTemplate, error)
 
-	ListWorkEmployees(ctx context.Context) ([]db.ListWorkEmployeesRow, error)
-	GetEmployeeRoleByID(ctx context.Context, id uuid.UUID) (db.GetEmployeeRoleByIDRow, error)
+	ListWorkEmployees(ctx context.Context, storeID int32) ([]db.ListWorkEmployeesRow, error)
+	GetEmployeeRoleByID(ctx context.Context, arg db.GetEmployeeRoleByIDParams) (db.GetEmployeeRoleByIDRow, error)
 	ListWorkSchedules(ctx context.Context, arg db.ListWorkSchedulesParams) ([]db.ListWorkSchedulesRow, error)
 	GetWorkScheduleByEmployeeDate(ctx context.Context, arg db.GetWorkScheduleByEmployeeDateParams) (db.WorkSchedule, error)
-	GetWorkScheduleByIDForUpdate(ctx context.Context, id uuid.UUID) (db.WorkSchedule, error)
+	GetWorkScheduleByIDForUpdate(ctx context.Context, arg db.GetWorkScheduleByIDForUpdateParams) (db.WorkSchedule, error)
 	UpsertWorkSchedule(ctx context.Context, arg db.UpsertWorkScheduleParams) (db.WorkSchedule, error)
 	DeleteWorkScheduleByEmployeeDate(ctx context.Context, arg db.DeleteWorkScheduleByEmployeeDateParams) error
 	UpdateWorkScheduleTemplate(ctx context.Context, arg db.UpdateWorkScheduleTemplateParams) (db.WorkSchedule, error)
 
-	ListWorkHolidays(ctx context.Context) ([]db.WorkHoliday, error)
+	ListWorkHolidays(ctx context.Context, storeID int32) ([]db.WorkHoliday, error)
 	InsertWorkHoliday(ctx context.Context, arg db.InsertWorkHolidayParams) (db.WorkHoliday, error)
 	UpdateWorkHoliday(ctx context.Context, arg db.UpdateWorkHolidayParams) (db.WorkHoliday, error)
-	DeleteWorkHoliday(ctx context.Context, id uuid.UUID) (int64, error)
+	DeleteWorkHoliday(ctx context.Context, arg db.DeleteWorkHolidayParams) (int64, error)
 
 	ListOverlappingLeaveRequests(ctx context.Context, arg db.ListOverlappingLeaveRequestsParams) ([]db.ListOverlappingLeaveRequestsRow, error)
 	InsertLeaveRequest(ctx context.Context, arg db.InsertLeaveRequestParams) (db.LeaveRequest, error)
-	GetLeaveRequestByIDForUpdate(ctx context.Context, id uuid.UUID) (db.GetLeaveRequestByIDForUpdateRow, error)
+	GetLeaveRequestByIDForUpdate(ctx context.Context, arg db.GetLeaveRequestByIDForUpdateParams) (db.GetLeaveRequestByIDForUpdateRow, error)
 	UpdateLeaveRequestStatus(ctx context.Context, arg db.UpdateLeaveRequestStatusParams) (db.LeaveRequest, error)
 	ListLeaveRequests(ctx context.Context, arg db.ListLeaveRequestsParams) ([]db.ListLeaveRequestsRow, error)
 	ListApprovedLeavesInYear(ctx context.Context, arg db.ListApprovedLeavesInYearParams) ([]db.ListApprovedLeavesInYearRow, error)
 
 	InsertShiftSwapRequest(ctx context.Context, arg db.InsertShiftSwapRequestParams) (db.ShiftSwapRequest, error)
-	GetShiftSwapRequestByIDForUpdate(ctx context.Context, id uuid.UUID) (db.ShiftSwapRequest, error)
+	GetShiftSwapRequestByIDForUpdate(ctx context.Context, arg db.GetShiftSwapRequestByIDForUpdateParams) (db.ShiftSwapRequest, error)
 	UpdateShiftSwapRequestStatus(ctx context.Context, arg db.UpdateShiftSwapRequestStatusParams) (db.ShiftSwapRequest, error)
-	ListShiftSwapRequests(ctx context.Context, involvesEmployeeID pgtype.UUID) ([]db.ListShiftSwapRequestsRow, error)
+	ListShiftSwapRequests(ctx context.Context, arg db.ListShiftSwapRequestsParams) ([]db.ListShiftSwapRequestsRow, error)
 
 	InsertWorkAuditLog(ctx context.Context, arg db.InsertWorkAuditLogParams) (uuid.UUID, error)
 }
@@ -98,9 +98,9 @@ func (s *Service) runTx(ctx context.Context, fn func(Store) error) error {
 	return nil
 }
 
-// requireFeature memeriksa apakah modul jadwal kerja dan sub-fitur terkait aktif.
-func requireFeature(ctx context.Context, q Store, feature string) error {
-	st, err := q.GetWorkScheduleSettings(ctx)
+// requireFeature memeriksa apakah modul jadwal kerja dan sub-fitur terkait aktif pada toko.
+func requireFeature(ctx context.Context, q Store, storeID int32, feature string) error {
+	st, err := q.GetWorkScheduleSettings(ctx, storeID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return connect.NewError(connect.CodePermissionDenied, errors.New("feature_disabled: fitur jadwal kerja belum diaktifkan"))
 	}
@@ -132,11 +132,19 @@ func requireCaller(ctx context.Context) (db.Employee, error) {
 	if !ok {
 		return db.Employee{}, connect.NewError(connect.CodeUnauthenticated, errors.New("sesi tidak valid, silakan login kembali"))
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return db.Employee{}, err
+	}
+	emp.StoreID = storeID
 	return emp, nil
 }
 
-func ensureAssignableCashier(ctx context.Context, q Store, empID uuid.UUID) error {
-	emp, err := q.GetEmployeeRoleByID(ctx, empID)
+func ensureAssignableCashier(ctx context.Context, q Store, storeID int32, empID uuid.UUID) error {
+	emp, err := q.GetEmployeeRoleByID(ctx, db.GetEmployeeRoleByIDParams{
+		ID:      empID,
+		StoreID: storeID,
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return connect.NewError(connect.CodeNotFound, errors.New("karyawan tidak ditemukan"))
 	}
@@ -149,7 +157,7 @@ func ensureAssignableCashier(ctx context.Context, q Store, empID uuid.UUID) erro
 	return nil
 }
 
-func writeAudit(ctx context.Context, q Store, actorID uuid.UUID, action, entity string, entityID uuid.UUID, beforeVal, afterVal any) {
+func writeAudit(ctx context.Context, q Store, storeID int32, actorID uuid.UUID, action, entity string, entityID uuid.UUID, beforeVal, afterVal any) {
 	var beforeJSON, afterJSON []byte
 	if beforeVal != nil {
 		beforeJSON, _ = json.Marshal(beforeVal)
@@ -158,6 +166,7 @@ func writeAudit(ctx context.Context, q Store, actorID uuid.UUID, action, entity 
 		afterJSON, _ = json.Marshal(afterVal)
 	}
 	_, _ = q.InsertWorkAuditLog(ctx, db.InsertWorkAuditLogParams{
+		StoreID:    storeID,
 		ActorID:    actorID,
 		Action:     action,
 		Entity:     entity,

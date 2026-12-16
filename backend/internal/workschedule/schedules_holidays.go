@@ -25,7 +25,7 @@ func (s *Service) ListWorkSchedules(
 	if err != nil {
 		return nil, err
 	}
-	if err := requireFeature(ctx, s.q, FeatureSchedule); err != nil {
+	if err := requireFeature(ctx, s.q, caller.StoreID, FeatureSchedule); err != nil {
 		return nil, err
 	}
 
@@ -41,7 +41,7 @@ func (s *Service) ListWorkSchedules(
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("to_date harus >= from_date"))
 	}
 
-	empRows, err := s.q.ListWorkEmployees(ctx)
+	empRows, err := s.q.ListWorkEmployees(ctx, caller.StoreID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -55,6 +55,7 @@ func (s *Service) ListWorkSchedules(
 	}
 
 	schedRows, err := s.q.ListWorkSchedules(ctx, db.ListWorkSchedulesParams{
+		StoreID:  caller.StoreID,
 		FromDate: pgDate(fromT),
 		ToDate:   pgDate(toT),
 	})
@@ -94,8 +95,8 @@ func (s *Service) ListWorkSchedules(
 	}
 
 	var holidays []*posv1.WorkHoliday
-	if st, sErr := s.q.GetWorkScheduleSettings(ctx); sErr == nil && st.HolidayEnabled {
-		if hRows, hErr := s.q.ListWorkHolidays(ctx); hErr == nil {
+	if st, sErr := s.q.GetWorkScheduleSettings(ctx, caller.StoreID); sErr == nil && st.HolidayEnabled {
+		if hRows, hErr := s.q.ListWorkHolidays(ctx, caller.StoreID); hErr == nil {
 			holidays = expandHolidaysInRange(hRows, fromT, toT)
 		}
 	}
@@ -118,7 +119,7 @@ func (s *Service) UpsertWorkSchedules(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
-	if err := requireFeature(ctx, s.q, FeatureSchedule); err != nil {
+	if err := requireFeature(ctx, s.q, caller.StoreID, FeatureSchedule); err != nil {
 		return nil, err
 	}
 	if len(req.Msg.Items) == 0 {
@@ -127,8 +128,8 @@ func (s *Service) UpsertWorkSchedules(
 
 	today := s.todayWIB()
 	var holidayDates map[string]string
-	if st, sErr := s.q.GetWorkScheduleSettings(ctx); sErr == nil && st.HolidayEnabled {
-		if hRows, hErr := s.q.ListWorkHolidays(ctx); hErr == nil {
+	if st, sErr := s.q.GetWorkScheduleSettings(ctx, caller.StoreID); sErr == nil && st.HolidayEnabled {
+		if hRows, hErr := s.q.ListWorkHolidays(ctx, caller.StoreID); hErr == nil {
 			holidayDates = make(map[string]string)
 			for _, h := range hRows {
 				holidayDates[formatPgDate(h.Date)] = h.Name
@@ -150,7 +151,7 @@ func (s *Service) UpsertWorkSchedules(
 			if pErr != nil {
 				return connect.NewError(connect.CodeInvalidArgument, errors.New("employee_id tidak valid"))
 			}
-			if eErr := ensureAssignableCashier(ctx, qtx, empID); eErr != nil {
+			if eErr := ensureAssignableCashier(ctx, qtx, caller.StoreID, empID); eErr != nil {
 				return eErr
 			}
 			dt, dErr := parseDateWIB(item.Date)
@@ -165,6 +166,7 @@ func (s *Service) UpsertWorkSchedules(
 			existing, gErr := qtx.GetWorkScheduleByEmployeeDate(ctx, db.GetWorkScheduleByEmployeeDateParams{
 				EmployeeID: empID,
 				Date:       pgDate(dt),
+				StoreID:    caller.StoreID,
 			})
 			hasExisting := gErr == nil
 			if gErr != nil && !errors.Is(gErr, pgx.ErrNoRows) {
@@ -179,11 +181,12 @@ func (s *Service) UpsertWorkSchedules(
 				if err := qtx.DeleteWorkScheduleByEmployeeDate(ctx, db.DeleteWorkScheduleByEmployeeDateParams{
 					EmployeeID: empID,
 					Date:       pgDate(dt),
+					StoreID:    caller.StoreID,
 				}); err != nil {
 					return connect.NewError(connect.CodeInternal, err)
 				}
 				if hasExisting {
-					writeAudit(ctx, qtx, caller.ID, "clear_schedule", "work_schedules", existing.ID, existing, nil)
+					writeAudit(ctx, qtx, caller.StoreID, caller.ID, "clear_schedule", "work_schedules", existing.ID, existing, nil)
 				}
 				continue
 			}
@@ -194,7 +197,10 @@ func (s *Service) UpsertWorkSchedules(
 				if tErr != nil {
 					return connect.NewError(connect.CodeInvalidArgument, errors.New("template_id wajib diisi untuk shift"))
 				}
-				if _, tGetErr := qtx.GetWorkShiftTemplate(ctx, tid); errors.Is(tGetErr, pgx.ErrNoRows) {
+				if _, tGetErr := qtx.GetWorkShiftTemplate(ctx, db.GetWorkShiftTemplateParams{
+					ID:      tid,
+					StoreID: caller.StoreID,
+				}); errors.Is(tGetErr, pgx.ErrNoRows) {
 					return connect.NewError(connect.CodeNotFound, errors.New("template shift tidak ditemukan"))
 				} else if tGetErr != nil {
 					return connect.NewError(connect.CodeInternal, tGetErr)
@@ -205,6 +211,7 @@ func (s *Service) UpsertWorkSchedules(
 			}
 
 			saved, uErr := qtx.UpsertWorkSchedule(ctx, db.UpsertWorkScheduleParams{
+				StoreID:        caller.StoreID,
 				EmployeeID:     empID,
 				Date:           pgDate(dt),
 				TemplateID:     tplID,
@@ -220,7 +227,7 @@ func (s *Service) UpsertWorkSchedules(
 			if hasExisting {
 				beforeVal = existing
 			}
-			writeAudit(ctx, qtx, caller.ID, "upsert_schedule", "work_schedules", saved.ID, beforeVal, saved)
+			writeAudit(ctx, qtx, caller.StoreID, caller.ID, "upsert_schedule", "work_schedules", saved.ID, beforeVal, saved)
 		}
 		return nil
 	})
@@ -244,7 +251,7 @@ func (s *Service) CopyLastWeekSchedules(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
-	if err := requireFeature(ctx, s.q, FeatureSchedule); err != nil {
+	if err := requireFeature(ctx, s.q, caller.StoreID, FeatureSchedule); err != nil {
 		return nil, err
 	}
 
@@ -256,6 +263,7 @@ func (s *Service) CopyLastWeekSchedules(
 	srcFrom := targetFrom.AddDate(0, 0, -7)
 	srcTo := targetFrom.AddDate(0, 0, -1)
 	srcRows, err := s.q.ListWorkSchedules(ctx, db.ListWorkSchedulesParams{
+		StoreID:  caller.StoreID,
 		FromDate: pgDate(srcFrom),
 		ToDate:   pgDate(srcTo),
 	})
@@ -274,12 +282,14 @@ func (s *Service) CopyLastWeekSchedules(
 			existing, gErr := qtx.GetWorkScheduleByEmployeeDate(ctx, db.GetWorkScheduleByEmployeeDateParams{
 				EmployeeID: r.EmployeeID,
 				Date:       pgDate(destDate),
+				StoreID:    caller.StoreID,
 			})
 			if gErr == nil && existing.Kind == "leave" {
 				skipped++
 				continue
 			}
 			if _, uErr := qtx.UpsertWorkSchedule(ctx, db.UpsertWorkScheduleParams{
+				StoreID:        caller.StoreID,
 				EmployeeID:     r.EmployeeID,
 				Date:           pgDate(destDate),
 				TemplateID:     r.TemplateID,
@@ -291,7 +301,7 @@ func (s *Service) CopyLastWeekSchedules(
 			}
 			copied++
 		}
-		writeAudit(ctx, qtx, caller.ID, "copy_last_week", "work_schedules", caller.ID, nil, map[string]any{
+		writeAudit(ctx, qtx, caller.StoreID, caller.ID, "copy_last_week", "work_schedules", caller.ID, nil, map[string]any{
 			"target_from": req.Msg.TargetFromDate,
 			"copied":      copied,
 			"skipped":     skipped,
@@ -312,14 +322,15 @@ func (s *Service) ListWorkHolidays(
 	ctx context.Context,
 	req *connect.Request[posv1.ListWorkHolidaysRequest],
 ) (*connect.Response[posv1.ListWorkHolidaysResponse], error) {
-	if _, err := requireCaller(ctx); err != nil {
+	caller, err := requireCaller(ctx)
+	if err != nil {
 		return nil, err
 	}
-	if err := requireFeature(ctx, s.q, FeatureHoliday); err != nil {
+	if err := requireFeature(ctx, s.q, caller.StoreID, FeatureHoliday); err != nil {
 		return nil, err
 	}
 
-	rows, err := s.q.ListWorkHolidays(ctx)
+	rows, err := s.q.ListWorkHolidays(ctx, caller.StoreID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -344,7 +355,7 @@ func (s *Service) CreateWorkHoliday(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
-	if err := requireFeature(ctx, s.q, FeatureHoliday); err != nil {
+	if err := requireFeature(ctx, s.q, caller.StoreID, FeatureHoliday); err != nil {
 		return nil, err
 	}
 
@@ -358,6 +369,7 @@ func (s *Service) CreateWorkHoliday(
 	}
 
 	created, err := s.q.InsertWorkHoliday(ctx, db.InsertWorkHolidayParams{
+		StoreID:      caller.StoreID,
 		Date:         pgDate(dt),
 		Name:         name,
 		Note:         strings.TrimSpace(req.Msg.Note),
@@ -366,7 +378,7 @@ func (s *Service) CreateWorkHoliday(
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	writeAudit(ctx, s.q, caller.ID, "create_holiday", "work_holidays", created.ID, nil, created)
+	writeAudit(ctx, s.q, caller.StoreID, caller.ID, "create_holiday", "work_holidays", created.ID, nil, created)
 	return connect.NewResponse(&posv1.CreateWorkHolidayResponse{Holiday: holidayToProto(created)}), nil
 }
 
@@ -381,7 +393,7 @@ func (s *Service) UpdateWorkHoliday(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
-	if err := requireFeature(ctx, s.q, FeatureHoliday); err != nil {
+	if err := requireFeature(ctx, s.q, caller.StoreID, FeatureHoliday); err != nil {
 		return nil, err
 	}
 
@@ -404,6 +416,7 @@ func (s *Service) UpdateWorkHoliday(
 		Name:         name,
 		Note:         strings.TrimSpace(req.Msg.Note),
 		RepeatYearly: req.Msg.RepeatYearly,
+		StoreID:      caller.StoreID,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("hari libur tidak ditemukan"))
@@ -411,7 +424,7 @@ func (s *Service) UpdateWorkHoliday(
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	writeAudit(ctx, s.q, caller.ID, "update_holiday", "work_holidays", updated.ID, nil, updated)
+	writeAudit(ctx, s.q, caller.StoreID, caller.ID, "update_holiday", "work_holidays", updated.ID, nil, updated)
 	return connect.NewResponse(&posv1.UpdateWorkHolidayResponse{Holiday: holidayToProto(updated)}), nil
 }
 
@@ -426,7 +439,7 @@ func (s *Service) DeleteWorkHoliday(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
-	if err := requireFeature(ctx, s.q, FeatureHoliday); err != nil {
+	if err := requireFeature(ctx, s.q, caller.StoreID, FeatureHoliday); err != nil {
 		return nil, err
 	}
 
@@ -434,14 +447,17 @@ func (s *Service) DeleteWorkHoliday(
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("id hari libur tidak valid"))
 	}
-	affected, err := s.q.DeleteWorkHoliday(ctx, id)
+	affected, err := s.q.DeleteWorkHoliday(ctx, db.DeleteWorkHolidayParams{
+		ID:      id,
+		StoreID: caller.StoreID,
+	})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	if affected == 0 {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("hari libur tidak ditemukan"))
 	}
-	writeAudit(ctx, s.q, caller.ID, "delete_holiday", "work_holidays", id, nil, nil)
+	writeAudit(ctx, s.q, caller.StoreID, caller.ID, "delete_holiday", "work_holidays", id, nil, nil)
 	return connect.NewResponse(&posv1.DeleteWorkHolidayResponse{}), nil
 }
 

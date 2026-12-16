@@ -1,0 +1,11 @@
+# Jangan pernah menyertakan skrip uji, file test, rahasia, atau data lokal ke image produksi.
+.env
+.env.*
+scripts/
+*_test.go
+uploads/
+bin/
+*.dump
+*.sql.gz
+*.log
+.git/

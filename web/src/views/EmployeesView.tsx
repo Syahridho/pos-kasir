@@ -35,9 +35,11 @@ type EmployeesViewProps = {
   dialogOpen: boolean;
   isSubmitting: boolean;
   removingId: string | null;
+  resendingId?: string | null;
   onDialogOpenChange: (open: boolean) => void;
   onAddEmployee: (email: string, name?: string) => Promise<void>;
   onRemoveEmployee: (target: Employee) => void;
+  onResendInvite?: (target: Employee) => void;
   onRetryLoad: () => void;
 
   workSettings: WorkScheduleSettingsState;
@@ -83,9 +85,11 @@ export function EmployeesView({
   dialogOpen,
   isSubmitting,
   removingId,
+  resendingId = null,
   onDialogOpenChange,
   onAddEmployee,
   onRemoveEmployee,
+  onResendInvite,
   onRetryLoad,
   workSettings,
   pendingRequestsCount,
@@ -149,7 +153,9 @@ export function EmployeesView({
       employees={employees}
       currentEmployeeId={currentEmployeeId}
       removingId={removingId}
+      resendingId={resendingId}
       onRemove={onRemoveEmployee}
+      onResendInvite={onResendInvite}
     />
   );
 

@@ -31,6 +31,8 @@ type OfflineQueueSheetProps = {
   connection: ConnectionState;
   isSyncing: boolean;
   queue: OfflineQueueItem[];
+  otherStoresHeldCount?: number;
+  otherStoresHasStale?: boolean;
   onOpenChange: (open: boolean) => void;
   onSyncNow: () => void;
   onClearSynced: () => void;
@@ -41,6 +43,8 @@ export function OfflineQueueSheet({
   connection,
   isSyncing,
   queue,
+  otherStoresHeldCount = 0,
+  otherStoresHasStale = false,
   onOpenChange,
   onSyncNow,
   onClearSynced,
@@ -62,6 +66,26 @@ export function OfflineQueueSheet({
         </SheetHeader>
 
         <div className="flex-1 space-y-2.5 overflow-y-auto px-4 py-2">
+          {otherStoresHeldCount > 0 && (
+            <div
+              role="status"
+              className={
+                otherStoresHasStale
+                  ? "space-y-1 rounded-lg border border-warning/40 bg-warning-soft px-3 py-2.5 text-xs text-warning-soft-foreground"
+                  : "space-y-1 rounded-lg border border-border bg-surface-muted px-3 py-2.5 text-xs text-muted-foreground"
+              }
+            >
+              <p className="font-medium text-foreground">
+                {otherStoresHeldCount} transaksi toko lain tertahan di perangkat ini
+              </p>
+              <p>
+                {otherStoresHasStale
+                  ? "Peringatan: ada antrean toko lain yang tertahan lebih dari 7 hari. Minta pemilik akun toko tersebut masuk kembali untuk menyinkronkan."
+                  : "Data terkunci dan tidak dapat dibaca atau dikirim dari sesi toko ini."}
+              </p>
+            </div>
+          )}
+
           {queue.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-2 py-12 text-center text-sm text-muted-foreground">
               <CheckCircle2 className="size-8 text-emerald-600/70" />
@@ -78,6 +102,11 @@ export function OfflineQueueSheet({
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-foreground">
                       {item.clientReceiptNo}
+                      {item.status !== "synced" && (
+                        <span className="ml-1.5 font-normal text-muted-foreground">
+                          (Sementara)
+                        </span>
+                      )}
                     </span>
                     <Badge variant={meta.variant}>{meta.label}</Badge>
                   </div>

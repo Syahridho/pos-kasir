@@ -22,16 +22,16 @@ var wibZone = time.FixedZone("WIB", 7*3600)
 
 // Store mendefinisikan query yang dibutuhkan ShiftService; *db.Queries memenuhinya.
 type Store interface {
-	GetOpenShiftByCashier(ctx context.Context, cashierID uuid.UUID) (db.GetOpenShiftByCashierRow, error)
-	GetShiftByID(ctx context.Context, id uuid.UUID) (db.GetShiftByIDRow, error)
-	GetShiftByIDForUpdate(ctx context.Context, id uuid.UUID) (db.GetShiftByIDForUpdateRow, error)
+	GetOpenShiftByCashier(ctx context.Context, arg db.GetOpenShiftByCashierParams) (db.GetOpenShiftByCashierRow, error)
+	GetShiftByID(ctx context.Context, arg db.GetShiftByIDParams) (db.GetShiftByIDRow, error)
+	GetShiftByIDForUpdate(ctx context.Context, arg db.GetShiftByIDForUpdateParams) (db.GetShiftByIDForUpdateRow, error)
 	InsertShift(ctx context.Context, arg db.InsertShiftParams) (db.Shift, error)
 	CloseShift(ctx context.Context, arg db.CloseShiftParams) (db.Shift, error)
 	InsertCashMovement(ctx context.Context, arg db.InsertCashMovementParams) (db.CashMovement, error)
-	ListCashMovementsByShift(ctx context.Context, shiftID uuid.UUID) ([]db.ListCashMovementsByShiftRow, error)
-	GetShiftFinancialTotals(ctx context.Context, shiftID pgtype.UUID) (db.GetShiftFinancialTotalsRow, error)
+	ListCashMovementsByShift(ctx context.Context, arg db.ListCashMovementsByShiftParams) ([]db.ListCashMovementsByShiftRow, error)
+	GetShiftFinancialTotals(ctx context.Context, arg db.GetShiftFinancialTotalsParams) (db.GetShiftFinancialTotalsRow, error)
 	ListShifts(ctx context.Context, arg db.ListShiftsParams) ([]db.ListShiftsRow, error)
-	ListShiftSales(ctx context.Context, shiftID pgtype.UUID) ([]db.ListShiftSalesRow, error)
+	ListShiftSales(ctx context.Context, arg db.ListShiftSalesParams) ([]db.ListShiftSalesRow, error)
 }
 
 type Service struct {
@@ -81,17 +81,25 @@ func (s *Service) OpenShift(
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sesi tidak valid, silakan login kembali"))
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	if req.Msg.OpeningCash < 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("modal awal tidak boleh negatif"))
 	}
 
-	if _, err := s.q.GetOpenShiftByCashier(ctx, caller.ID); err == nil {
+	if _, err := s.q.GetOpenShiftByCashier(ctx, db.GetOpenShiftByCashierParams{
+		StoreID:   storeID,
+		CashierID: caller.ID,
+	}); err == nil {
 		return nil, connect.NewError(connect.CodeAlreadyExists, errors.New("anda masih memiliki shift kasir yang sedang buka"))
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
 	created, err := s.q.InsertShift(ctx, db.InsertShiftParams{
+		StoreID:     storeID,
 		CashierID:   caller.ID,
 		OpeningCash: req.Msg.OpeningCash,
 		NoteOpen:    strings.TrimSpace(req.Msg.Note),
@@ -124,8 +132,15 @@ func (s *Service) GetCurrentShift(
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sesi tidak valid, silakan login kembali"))
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 
-	row, err := s.q.GetOpenShiftByCashier(ctx, caller.ID)
+	row, err := s.q.GetOpenShiftByCashier(ctx, db.GetOpenShiftByCashierParams{
+		StoreID:   storeID,
+		CashierID: caller.ID,
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return connect.NewResponse(&posv1.GetCurrentShiftResponse{HasOpenShift: false}), nil
 	}
@@ -133,7 +148,10 @@ func (s *Service) GetCurrentShift(
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
-	totals, err := s.q.GetShiftFinancialTotals(ctx, pgtype.UUID{Bytes: row.ID, Valid: true})
+	totals, err := s.q.GetShiftFinancialTotals(ctx, db.GetShiftFinancialTotalsParams{
+		ShiftID: pgtype.UUID{Bytes: row.ID, Valid: true},
+		StoreID: storeID,
+	})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -154,6 +172,10 @@ func (s *Service) CloseShift(
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sesi tidak valid, silakan login kembali"))
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	if req.Msg.ClosingCash < 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("uang fisik tidak boleh negatif"))
 	}
@@ -162,7 +184,7 @@ func (s *Service) CloseShift(
 	var cashierName string
 	var summary *posv1.ShiftSummary
 
-	err := s.runTx(ctx, func(qtx Store) error {
+	err = s.runTx(ctx, func(qtx Store) error {
 		var shiftID uuid.UUID
 		if raw := strings.TrimSpace(req.Msg.ShiftId); raw != "" {
 			parsed, pErr := uuid.Parse(raw)
@@ -171,7 +193,10 @@ func (s *Service) CloseShift(
 			}
 			shiftID = parsed
 		} else {
-			openRow, oErr := qtx.GetOpenShiftByCashier(ctx, caller.ID)
+			openRow, oErr := qtx.GetOpenShiftByCashier(ctx, db.GetOpenShiftByCashierParams{
+				StoreID:   storeID,
+				CashierID: caller.ID,
+			})
 			if errors.Is(oErr, pgx.ErrNoRows) {
 				return connect.NewError(connect.CodeFailedPrecondition, errors.New("tidak ada shift kasir yang sedang buka"))
 			}
@@ -181,7 +206,10 @@ func (s *Service) CloseShift(
 			shiftID = openRow.ID
 		}
 
-		locked, lErr := qtx.GetShiftByIDForUpdate(ctx, shiftID)
+		locked, lErr := qtx.GetShiftByIDForUpdate(ctx, db.GetShiftByIDForUpdateParams{
+			ID:      shiftID,
+			StoreID: storeID,
+		})
 		if errors.Is(lErr, pgx.ErrNoRows) {
 			return connect.NewError(connect.CodeNotFound, errors.New("shift tidak ditemukan"))
 		}
@@ -195,7 +223,10 @@ func (s *Service) CloseShift(
 			return connect.NewError(connect.CodeFailedPrecondition, errors.New("shift sudah ditutup"))
 		}
 
-		totals, tErr := qtx.GetShiftFinancialTotals(ctx, pgtype.UUID{Bytes: locked.ID, Valid: true})
+		totals, tErr := qtx.GetShiftFinancialTotals(ctx, db.GetShiftFinancialTotalsParams{
+			ShiftID: pgtype.UUID{Bytes: locked.ID, Valid: true},
+			StoreID: storeID,
+		})
 		if tErr != nil {
 			return connect.NewError(connect.CodeInternal, tErr)
 		}
@@ -209,6 +240,7 @@ func (s *Service) CloseShift(
 			ExpectedCash: pgtype.Int8{Int64: summary.ExpectedCash, Valid: true},
 			Difference:   pgtype.Int8{Int64: diff, Valid: true},
 			NoteClose:    strings.TrimSpace(req.Msg.Note),
+			StoreID:      storeID,
 		})
 		if errors.Is(cErr, pgx.ErrNoRows) {
 			return connect.NewError(connect.CodeFailedPrecondition, errors.New("shift sudah ditutup"))
@@ -238,6 +270,10 @@ func (s *Service) CreateCashMovement(
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sesi tidak valid, silakan login kembali"))
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 
 	m := req.Msg
 	movType := strings.TrimSpace(m.Type)
@@ -255,7 +291,7 @@ func (s *Service) CreateCashMovement(
 	var movement db.CashMovement
 	var summary *posv1.ShiftSummary
 
-	err := s.runTx(ctx, func(qtx Store) error {
+	err = s.runTx(ctx, func(qtx Store) error {
 		var shiftID uuid.UUID
 		if raw := strings.TrimSpace(m.ShiftId); raw != "" {
 			parsed, pErr := uuid.Parse(raw)
@@ -264,7 +300,10 @@ func (s *Service) CreateCashMovement(
 			}
 			shiftID = parsed
 		} else {
-			openRow, oErr := qtx.GetOpenShiftByCashier(ctx, caller.ID)
+			openRow, oErr := qtx.GetOpenShiftByCashier(ctx, db.GetOpenShiftByCashierParams{
+				StoreID:   storeID,
+				CashierID: caller.ID,
+			})
 			if errors.Is(oErr, pgx.ErrNoRows) {
 				return connect.NewError(connect.CodeFailedPrecondition, errors.New("tidak ada shift kasir yang sedang buka"))
 			}
@@ -274,7 +313,10 @@ func (s *Service) CreateCashMovement(
 			shiftID = openRow.ID
 		}
 
-		locked, lErr := qtx.GetShiftByIDForUpdate(ctx, shiftID)
+		locked, lErr := qtx.GetShiftByIDForUpdate(ctx, db.GetShiftByIDForUpdateParams{
+			ID:      shiftID,
+			StoreID: storeID,
+		})
 		if errors.Is(lErr, pgx.ErrNoRows) {
 			return connect.NewError(connect.CodeNotFound, errors.New("shift tidak ditemukan"))
 		}
@@ -289,6 +331,7 @@ func (s *Service) CreateCashMovement(
 		}
 
 		inserted, iErr := qtx.InsertCashMovement(ctx, db.InsertCashMovementParams{
+			StoreID:   storeID,
 			ShiftID:   locked.ID,
 			Type:      movType,
 			Amount:    m.Amount,
@@ -300,7 +343,10 @@ func (s *Service) CreateCashMovement(
 		}
 		movement = inserted
 
-		totals, tErr := qtx.GetShiftFinancialTotals(ctx, pgtype.UUID{Bytes: locked.ID, Valid: true})
+		totals, tErr := qtx.GetShiftFinancialTotals(ctx, db.GetShiftFinancialTotalsParams{
+			ShiftID: pgtype.UUID{Bytes: locked.ID, Valid: true},
+			StoreID: storeID,
+		})
 		if tErr != nil {
 			return connect.NewError(connect.CodeInternal, tErr)
 		}
@@ -333,6 +379,10 @@ func (s *Service) ListShifts(
 	caller, ok := auth.FromContext(ctx)
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sesi tidak valid, silakan login kembali"))
+	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
 	}
 
 	m := req.Msg
@@ -380,6 +430,7 @@ func (s *Service) ListShifts(
 	}
 
 	rows, err := s.q.ListShifts(ctx, db.ListShiftsParams{
+		StoreID:      storeID,
 		FromTime:     fromTime,
 		ToTime:       toTime,
 		CashierID:    cashierID,
@@ -405,13 +456,20 @@ func (s *Service) GetShiftDetail(
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sesi tidak valid, silakan login kembali"))
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 
 	shiftID, err := uuid.Parse(strings.TrimSpace(req.Msg.ShiftId))
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("shift_id tidak valid"))
 	}
 
-	row, err := s.q.GetShiftByID(ctx, shiftID)
+	row, err := s.q.GetShiftByID(ctx, db.GetShiftByIDParams{
+		ID:      shiftID,
+		StoreID: storeID,
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("shift tidak ditemukan"))
 	}
@@ -422,15 +480,24 @@ func (s *Service) GetShiftDetail(
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("anda tidak berhak melihat detail shift kasir lain"))
 	}
 
-	totals, err := s.q.GetShiftFinancialTotals(ctx, pgtype.UUID{Bytes: shiftID, Valid: true})
+	totals, err := s.q.GetShiftFinancialTotals(ctx, db.GetShiftFinancialTotalsParams{
+		ShiftID: pgtype.UUID{Bytes: shiftID, Valid: true},
+		StoreID: storeID,
+	})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	movements, err := s.q.ListCashMovementsByShift(ctx, shiftID)
+	movements, err := s.q.ListCashMovementsByShift(ctx, db.ListCashMovementsByShiftParams{
+		ShiftID: shiftID,
+		StoreID: storeID,
+	})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	sales, err := s.q.ListShiftSales(ctx, pgtype.UUID{Bytes: shiftID, Valid: true})
+	sales, err := s.q.ListShiftSales(ctx, db.ListShiftSalesParams{
+		ShiftID: pgtype.UUID{Bytes: shiftID, Valid: true},
+		StoreID: storeID,
+	})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}

@@ -26,6 +26,7 @@ type fakeStore struct {
 func (f *fakeStore) CreateProduct(_ context.Context, arg db.CreateProductParams) (db.Product, error) {
 	p := db.Product{
 		ID:         uuid.New(),
+		StoreID:    arg.StoreID,
 		Name:       arg.Name,
 		Price:      arg.Price,
 		ImageUrl:   arg.ImageUrl,
@@ -36,36 +37,48 @@ func (f *fakeStore) CreateProduct(_ context.Context, arg db.CreateProductParams)
 	return p, nil
 }
 
-func (f *fakeStore) ListProducts(_ context.Context) ([]db.Product, error) {
-	return f.products, nil
+func (f *fakeStore) ListProducts(_ context.Context, storeID int32) ([]db.Product, error) {
+	var out []db.Product
+	for _, p := range f.products {
+		if p.StoreID == 0 || p.StoreID == storeID {
+			out = append(out, p)
+		}
+	}
+	return out, nil
 }
 
-func (f *fakeStore) ListProductCategories(_ context.Context) ([]db.ProductCategory, error) {
-	return f.categories, nil
-}
-
-func (f *fakeStore) GetProductCategory(_ context.Context, id uuid.UUID) (db.ProductCategory, error) {
+func (f *fakeStore) ListProductCategories(_ context.Context, storeID int32) ([]db.ProductCategory, error) {
+	var out []db.ProductCategory
 	for _, c := range f.categories {
-		if c.ID == id {
+		if c.StoreID == 0 || c.StoreID == storeID {
+			out = append(out, c)
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeStore) GetProductCategory(_ context.Context, arg db.GetProductCategoryParams) (db.ProductCategory, error) {
+	for _, c := range f.categories {
+		if c.ID == arg.ID && (c.StoreID == 0 || c.StoreID == arg.StoreID) {
 			return c, nil
 		}
 	}
 	return db.ProductCategory{}, pgx.ErrNoRows
 }
 
-func (f *fakeStore) SeedDefaultProductCategories(_ context.Context) error {
+func (f *fakeStore) SeedDefaultProductCategories(_ context.Context, storeID int32) error {
 	f.seeded = true
-	f.categories = []db.ProductCategory{
-		{ID: uuid.New(), Name: "Makanan", SortOrder: 1},
-		{ID: uuid.New(), Name: "Minuman", SortOrder: 2},
-		{ID: uuid.New(), Name: "Camilan", SortOrder: 3},
-	}
+	f.categories = append(f.categories,
+		db.ProductCategory{ID: uuid.New(), StoreID: storeID, Name: "Makanan", SortOrder: 1},
+		db.ProductCategory{ID: uuid.New(), StoreID: storeID, Name: "Minuman", SortOrder: 2},
+		db.ProductCategory{ID: uuid.New(), StoreID: storeID, Name: "Camilan", SortOrder: 3},
+	)
 	return nil
 }
 
-func (f *fakeStore) GetProductForUpdate(_ context.Context, id uuid.UUID) (db.Product, error) {
+func (f *fakeStore) GetProductForUpdate(_ context.Context, arg db.GetProductForUpdateParams) (db.Product, error) {
 	for _, p := range f.products {
-		if p.ID == id {
+		if p.ID == arg.ID && (p.StoreID == 0 || p.StoreID == arg.StoreID) {
 			return p, nil
 		}
 	}
@@ -74,7 +87,7 @@ func (f *fakeStore) GetProductForUpdate(_ context.Context, id uuid.UUID) (db.Pro
 
 func (f *fakeStore) UpdateProductStockDelta(_ context.Context, arg db.UpdateProductStockDeltaParams) (db.Product, error) {
 	for i, p := range f.products {
-		if p.ID == arg.ID {
+		if p.ID == arg.ID && (p.StoreID == 0 || p.StoreID == arg.StoreID) {
 			if p.StockQuantity+arg.Delta < 0 {
 				return db.Product{}, pgx.ErrNoRows
 			}
@@ -87,7 +100,7 @@ func (f *fakeStore) UpdateProductStockDelta(_ context.Context, arg db.UpdateProd
 
 func (f *fakeStore) SetProductStockAbsolute(_ context.Context, arg db.SetProductStockAbsoluteParams) (db.Product, error) {
 	for i, p := range f.products {
-		if p.ID == arg.ID {
+		if p.ID == arg.ID && (p.StoreID == 0 || p.StoreID == arg.StoreID) {
 			f.products[i].StockQuantity = arg.StockQuantity
 			return f.products[i], nil
 		}
@@ -97,7 +110,7 @@ func (f *fakeStore) SetProductStockAbsolute(_ context.Context, arg db.SetProduct
 
 func (f *fakeStore) UpdateProductStockSettings(_ context.Context, arg db.UpdateProductStockSettingsParams) (db.Product, error) {
 	for i, p := range f.products {
-		if p.ID == arg.ID {
+		if p.ID == arg.ID && (p.StoreID == 0 || p.StoreID == arg.StoreID) {
 			f.products[i].TrackStock = arg.TrackStock
 			f.products[i].LowStockThreshold = arg.LowStockThreshold
 			return f.products[i], nil
@@ -109,6 +122,7 @@ func (f *fakeStore) UpdateProductStockSettings(_ context.Context, arg db.UpdateP
 func (f *fakeStore) InsertStockMovement(_ context.Context, arg db.InsertStockMovementParams) (db.StockMovement, error) {
 	m := db.StockMovement{
 		ID:            uuid.New(),
+		StoreID:       arg.StoreID,
 		ProductID:     arg.ProductID,
 		Type:          arg.Type,
 		QuantityDelta: arg.QuantityDelta,
@@ -126,7 +140,7 @@ func (f *fakeStore) ListStockMovements(_ context.Context, arg db.ListStockMoveme
 	var out []db.ListStockMovementsRow
 	for i := len(f.movements) - 1; i >= 0; i-- {
 		m := f.movements[i]
-		if m.ProductID == arg.ProductID {
+		if m.ProductID == arg.ProductID && (m.StoreID == 0 || m.StoreID == arg.StoreID) {
 			out = append(out, db.ListStockMovementsRow{
 				ID:            m.ID,
 				ProductID:     m.ProductID,
@@ -144,11 +158,11 @@ func (f *fakeStore) ListStockMovements(_ context.Context, arg db.ListStockMoveme
 }
 
 func ownerCtx() context.Context {
-	return auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), Role: "owner", IsActive: true})
+	return auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), StoreID: 1, Role: "owner", IsActive: true})
 }
 
 func cashierCtx() context.Context {
-	return auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), Role: "cashier", IsActive: true})
+	return auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), StoreID: 1, Role: "cashier", IsActive: true})
 }
 
 func TestCreateProductWithCategory(t *testing.T) {

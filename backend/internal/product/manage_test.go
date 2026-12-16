@@ -30,6 +30,7 @@ type fakeManageStore struct {
 func (f *fakeManageStore) CreateProduct(_ context.Context, arg db.CreateProductParams) (db.Product, error) {
 	p := db.Product{
 		ID:         uuid.New(),
+		StoreID:    arg.StoreID,
 		Name:       arg.Name,
 		Price:      arg.Price,
 		IsActive:   true,
@@ -40,10 +41,10 @@ func (f *fakeManageStore) CreateProduct(_ context.Context, arg db.CreateProductP
 	f.products[p.ID] = p
 	return p, nil
 }
-func (f *fakeManageStore) ListProducts(_ context.Context) ([]db.Product, error) {
+func (f *fakeManageStore) ListProducts(_ context.Context, storeID int32) ([]db.Product, error) {
 	var out []db.Product
 	for _, p := range f.products {
-		if p.IsActive && !p.ArchivedAt.Valid {
+		if (p.StoreID == 0 || p.StoreID == storeID) && p.IsActive && !p.ArchivedAt.Valid {
 			out = append(out, p)
 		}
 	}
@@ -52,6 +53,9 @@ func (f *fakeManageStore) ListProducts(_ context.Context) ([]db.Product, error) 
 func (f *fakeManageStore) ListProductsAdmin(_ context.Context, arg db.ListProductsAdminParams) ([]db.Product, error) {
 	var out []db.Product
 	for _, p := range f.products {
+		if p.StoreID != 0 && p.StoreID != arg.StoreID {
+			continue
+		}
 		if !arg.IncludeArchived && p.ArchivedAt.Valid {
 			continue
 		}
@@ -59,16 +63,16 @@ func (f *fakeManageStore) ListProductsAdmin(_ context.Context, arg db.ListProduc
 	}
 	return out, nil
 }
-func (f *fakeManageStore) GetProductAnyStatus(_ context.Context, id uuid.UUID) (db.Product, error) {
-	p, ok := f.products[id]
-	if !ok {
+func (f *fakeManageStore) GetProductAnyStatus(_ context.Context, arg db.GetProductAnyStatusParams) (db.Product, error) {
+	p, ok := f.products[arg.ID]
+	if !ok || (p.StoreID != 0 && p.StoreID != arg.StoreID) {
 		return db.Product{}, pgx.ErrNoRows
 	}
 	return p, nil
 }
 func (f *fakeManageStore) UpdateProductOptimistic(_ context.Context, arg db.UpdateProductOptimisticParams) (db.Product, error) {
 	p, ok := f.products[arg.ID]
-	if !ok || !p.UpdatedAt.Time.Equal(arg.UpdatedAt.Time) {
+	if !ok || (p.StoreID != 0 && p.StoreID != arg.StoreID) || !p.UpdatedAt.Time.Equal(arg.UpdatedAt.Time) {
 		return db.Product{}, pgx.ErrNoRows
 	}
 	p.Name = arg.Name
@@ -81,7 +85,7 @@ func (f *fakeManageStore) UpdateProductOptimistic(_ context.Context, arg db.Upda
 }
 func (f *fakeManageStore) ArchiveProduct(_ context.Context, arg db.ArchiveProductParams) (db.Product, error) {
 	p, ok := f.products[arg.ID]
-	if !ok || p.ArchivedAt.Valid {
+	if !ok || (p.StoreID != 0 && p.StoreID != arg.StoreID) || p.ArchivedAt.Valid {
 		return db.Product{}, pgx.ErrNoRows
 	}
 	p.IsActive = false
@@ -94,7 +98,7 @@ func (f *fakeManageStore) RestoreProduct(_ context.Context, arg db.RestoreProduc
 		return db.Product{}, f.restoreErr
 	}
 	p, ok := f.products[arg.ID]
-	if !ok || !p.ArchivedAt.Valid {
+	if !ok || (p.StoreID != 0 && p.StoreID != arg.StoreID) || !p.ArchivedAt.Valid {
 		return db.Product{}, pgx.ErrNoRows
 	}
 	p.IsActive = true
@@ -102,47 +106,64 @@ func (f *fakeManageStore) RestoreProduct(_ context.Context, arg db.RestoreProduc
 	f.products[p.ID] = p
 	return p, nil
 }
-func (f *fakeManageStore) ListProductCategories(_ context.Context) ([]db.ProductCategory, error) {
+func (f *fakeManageStore) ListProductCategories(_ context.Context, storeID int32) ([]db.ProductCategory, error) {
 	var out []db.ProductCategory
 	for _, c := range f.categories {
-		out = append(out, c)
+		if c.StoreID == 0 || c.StoreID == storeID {
+			out = append(out, c)
+		}
 	}
 	return out, nil
 }
-func (f *fakeManageStore) GetProductCategory(_ context.Context, id uuid.UUID) (db.ProductCategory, error) {
-	c, ok := f.categories[id]
-	if !ok {
+func (f *fakeManageStore) GetProductCategory(_ context.Context, arg db.GetProductCategoryParams) (db.ProductCategory, error) {
+	c, ok := f.categories[arg.ID]
+	if !ok || (c.StoreID != 0 && c.StoreID != arg.StoreID) {
 		return db.ProductCategory{}, pgx.ErrNoRows
 	}
 	return c, nil
 }
-func (f *fakeManageStore) SeedDefaultProductCategories(_ context.Context) error {
+func (f *fakeManageStore) SeedDefaultProductCategories(_ context.Context, _ int32) error {
 	f.seedCalled++
 	return nil
 }
-func (f *fakeManageStore) GetCategoriesSeeded(_ context.Context) (bool, error) {
+func (f *fakeManageStore) GetCategoriesSeeded(_ context.Context, _ int32) (bool, error) {
 	return f.categoriesSeeded, nil
 }
-func (f *fakeManageStore) MarkCategoriesSeeded(_ context.Context) error {
+func (f *fakeManageStore) MarkCategoriesSeeded(_ context.Context, _ int32) error {
 	f.categoriesSeeded = true
 	return nil
 }
-func (f *fakeManageStore) CountProductCategories(_ context.Context) (int32, error) {
-	return int32(len(f.categories)), nil
+func (f *fakeManageStore) CountProductCategories(_ context.Context, storeID int32) (int32, error) {
+	var n int32
+	for _, c := range f.categories {
+		if c.StoreID == 0 || c.StoreID == storeID {
+			n++
+		}
+	}
+	return n, nil
 }
-func (f *fakeManageStore) MaxCategorySortOrder(_ context.Context) (int32, error) {
-	return int32(len(f.categories)), nil
+func (f *fakeManageStore) MaxCategorySortOrder(_ context.Context, storeID int32) (int32, error) {
+	var maxOrder int32
+	for _, c := range f.categories {
+		if (c.StoreID == 0 || c.StoreID == storeID) && c.SortOrder > maxOrder {
+			maxOrder = c.SortOrder
+		}
+	}
+	return maxOrder, nil
 }
-func (f *fakeManageStore) CountActiveProductsByCategory(_ context.Context) ([]db.CountActiveProductsByCategoryRow, error) {
+func (f *fakeManageStore) CountActiveProductsByCategory(_ context.Context, _ int32) ([]db.CountActiveProductsByCategoryRow, error) {
 	return nil, nil
 }
 func (f *fakeManageStore) CreateProductCategory(_ context.Context, arg db.CreateProductCategoryParams) (db.ProductCategory, error) {
-	c := db.ProductCategory{ID: uuid.New(), Name: arg.Name, SortOrder: arg.SortOrder}
+	c := db.ProductCategory{ID: uuid.New(), StoreID: arg.StoreID, Name: arg.Name, SortOrder: arg.SortOrder}
 	f.categories[c.ID] = c
 	return c, nil
 }
 func (f *fakeManageStore) UpdateProductCategoryName(_ context.Context, arg db.UpdateProductCategoryNameParams) (db.ProductCategory, error) {
-	c := f.categories[arg.ID]
+	c, ok := f.categories[arg.ID]
+	if !ok || (c.StoreID != 0 && c.StoreID != arg.StoreID) {
+		return db.ProductCategory{}, pgx.ErrNoRows
+	}
 	c.Name = arg.Name
 	f.categories[arg.ID] = c
 	return c, nil
@@ -150,33 +171,33 @@ func (f *fakeManageStore) UpdateProductCategoryName(_ context.Context, arg db.Up
 func (f *fakeManageStore) UpdateProductCategorySortOrder(_ context.Context, _ db.UpdateProductCategorySortOrderParams) error {
 	return nil
 }
-func (f *fakeManageStore) CountProductsInCategory(_ context.Context, _ pgtype.UUID) (int32, error) {
+func (f *fakeManageStore) CountProductsInCategory(_ context.Context, _ db.CountProductsInCategoryParams) (int32, error) {
 	return 2, nil
 }
-func (f *fakeManageStore) ListDiscountsUsingCategory(_ context.Context, catID uuid.UUID) ([]uuid.UUID, error) {
-	return f.discountCats[catID], nil
+func (f *fakeManageStore) ListDiscountsUsingCategory(_ context.Context, arg db.ListDiscountsUsingCategoryParams) ([]uuid.UUID, error) {
+	return f.discountCats[arg.CategoryID], nil
 }
-func (f *fakeManageStore) DeleteDiscountCategoriesByCategory(_ context.Context, catID uuid.UUID) ([]uuid.UUID, error) {
-	ids := f.discountCats[catID]
-	delete(f.discountCats, catID)
+func (f *fakeManageStore) DeleteDiscountCategoriesByCategory(_ context.Context, arg db.DeleteDiscountCategoriesByCategoryParams) ([]uuid.UUID, error) {
+	ids := f.discountCats[arg.CategoryID]
+	delete(f.discountCats, arg.CategoryID)
 	return ids, nil
 }
-func (f *fakeManageStore) DeactivateEmptyCategoryDiscounts(_ context.Context, discountIds []uuid.UUID) ([]uuid.UUID, error) {
-	f.deactivated = append(f.deactivated, discountIds...)
-	return discountIds, nil
+func (f *fakeManageStore) DeactivateEmptyCategoryDiscounts(_ context.Context, arg db.DeactivateEmptyCategoryDiscountsParams) ([]uuid.UUID, error) {
+	f.deactivated = append(f.deactivated, arg.DiscountIds...)
+	return arg.DiscountIds, nil
 }
-func (f *fakeManageStore) DeleteProductCategory(_ context.Context, id uuid.UUID) (db.ProductCategory, error) {
-	c, ok := f.categories[id]
-	if !ok {
+func (f *fakeManageStore) DeleteProductCategory(_ context.Context, arg db.DeleteProductCategoryParams) (db.ProductCategory, error) {
+	c, ok := f.categories[arg.ID]
+	if !ok || (c.StoreID != 0 && c.StoreID != arg.StoreID) {
 		return db.ProductCategory{}, pgx.ErrNoRows
 	}
-	delete(f.categories, id)
+	delete(f.categories, arg.ID)
 	return c, nil
 }
 func (f *fakeManageStore) InsertAuditLog(_ context.Context, _ db.InsertAuditLogParams) (uuid.UUID, error) {
 	return uuid.New(), nil
 }
-func (f *fakeManageStore) GetProductForUpdate(_ context.Context, _ uuid.UUID) (db.Product, error) {
+func (f *fakeManageStore) GetProductForUpdate(_ context.Context, _ db.GetProductForUpdateParams) (db.Product, error) {
 	return db.Product{}, pgx.ErrNoRows
 }
 func (f *fakeManageStore) UpdateProductStockDelta(_ context.Context, _ db.UpdateProductStockDeltaParams) (db.Product, error) {
@@ -196,8 +217,8 @@ func (f *fakeManageStore) ListStockMovements(_ context.Context, _ db.ListStockMo
 }
 
 func TestProductAndCategoryManagement(t *testing.T) {
-	ownerCtx := auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), Role: "owner"})
-	cashierCtx := auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), Role: "cashier"})
+	ownerCtx := auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), StoreID: 1, Role: "owner"})
+	cashierCtx := auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), StoreID: 1, Role: "cashier"})
 
 	prodID := uuid.New()
 	archivedID := uuid.New()

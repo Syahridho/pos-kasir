@@ -13,11 +13,16 @@ import (
 )
 
 const getSaleForUpdate = `-- name: GetSaleForUpdate :one
-SELECT id, receipt_no, total, status, created_at, cashier_id, payment_method, subtotal_amount, discount_amount, discount_id, discount_name, coupon_code, voided_at, voided_by, authorized_by, void_reason_code, void_note, refund_amount, refund_method, client_sale_id, device_id, client_receipt_no, occurred_at, source, needs_review, review_reason, reviewed_by, reviewed_at, shift_id FROM sales WHERE id = $1 FOR UPDATE
+SELECT id, receipt_no, total, status, created_at, cashier_id, payment_method, subtotal_amount, discount_amount, discount_id, discount_name, coupon_code, voided_at, voided_by, authorized_by, void_reason_code, void_note, refund_amount, refund_method, client_sale_id, device_id, client_receipt_no, occurred_at, source, needs_review, review_reason, reviewed_by, reviewed_at, shift_id, store_id FROM sales WHERE id = $1 AND store_id = $2 FOR UPDATE
 `
 
-func (q *Queries) GetSaleForUpdate(ctx context.Context, id uuid.UUID) (Sale, error) {
-	row := q.db.QueryRow(ctx, getSaleForUpdate, id)
+type GetSaleForUpdateParams struct {
+	ID      uuid.UUID
+	StoreID int32
+}
+
+func (q *Queries) GetSaleForUpdate(ctx context.Context, arg GetSaleForUpdateParams) (Sale, error) {
+	row := q.db.QueryRow(ctx, getSaleForUpdate, arg.ID, arg.StoreID)
 	var i Sale
 	err := row.Scan(
 		&i.ID,
@@ -49,6 +54,7 @@ func (q *Queries) GetSaleForUpdate(ctx context.Context, id uuid.UUID) (Sale, err
 		&i.ReviewedBy,
 		&i.ReviewedAt,
 		&i.ShiftID,
+		&i.StoreID,
 	)
 	return i, err
 }
@@ -56,13 +62,16 @@ func (q *Queries) GetSaleForUpdate(ctx context.Context, id uuid.UUID) (Sale, err
 const getStoreOwnerID = `-- name: GetStoreOwnerID :one
 SELECT id
 FROM employees
-WHERE role = 'owner' AND status = 'active'
+WHERE store_id = $1
+  AND role = 'owner'
+  AND status = 'active'
+  AND deleted_at IS NULL
 ORDER BY created_at ASC
 LIMIT 1
 `
 
-func (q *Queries) GetStoreOwnerID(ctx context.Context) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, getStoreOwnerID)
+func (q *Queries) GetStoreOwnerID(ctx context.Context, storeID int32) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, getStoreOwnerID, storeID)
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
@@ -73,7 +82,7 @@ SELECT
     COALESCE(void_pin_hash, '')::text AS void_pin_hash,
     employee_void_window_minutes
 FROM store_settings
-WHERE id = 1
+WHERE store_id = $1
 `
 
 type GetVoidSettingsRow struct {
@@ -81,8 +90,8 @@ type GetVoidSettingsRow struct {
 	EmployeeVoidWindowMinutes int32
 }
 
-func (q *Queries) GetVoidSettings(ctx context.Context) (GetVoidSettingsRow, error) {
-	row := q.db.QueryRow(ctx, getVoidSettings)
+func (q *Queries) GetVoidSettings(ctx context.Context, storeID int32) (GetVoidSettingsRow, error) {
+	row := q.db.QueryRow(ctx, getVoidSettings, storeID)
 	var i GetVoidSettingsRow
 	err := row.Scan(&i.VoidPinHash, &i.EmployeeVoidWindowMinutes)
 	return i, err
@@ -132,16 +141,22 @@ const listSaleStockMovements = `-- name: ListSaleStockMovements :many
 SELECT product_id, quantity_delta
 FROM stock_movements
 WHERE reference_id = $1
+  AND store_id = $2
   AND type = 'sale'
 `
+
+type ListSaleStockMovementsParams struct {
+	ReferenceID pgtype.UUID
+	StoreID     int32
+}
 
 type ListSaleStockMovementsRow struct {
 	ProductID     uuid.UUID
 	QuantityDelta int32
 }
 
-func (q *Queries) ListSaleStockMovements(ctx context.Context, referenceID pgtype.UUID) ([]ListSaleStockMovementsRow, error) {
-	rows, err := q.db.Query(ctx, listSaleStockMovements, referenceID)
+func (q *Queries) ListSaleStockMovements(ctx context.Context, arg ListSaleStockMovementsParams) ([]ListSaleStockMovementsRow, error) {
+	rows, err := q.db.Query(ctx, listSaleStockMovements, arg.ReferenceID, arg.StoreID)
 	if err != nil {
 		return nil, err
 	}
@@ -170,8 +185,8 @@ SET status = 'voided',
     void_note = $6,
     refund_amount = $7,
     refund_method = $8
-WHERE id = $1
-RETURNING id, receipt_no, total, status, created_at, cashier_id, payment_method, subtotal_amount, discount_amount, discount_id, discount_name, coupon_code, voided_at, voided_by, authorized_by, void_reason_code, void_note, refund_amount, refund_method, client_sale_id, device_id, client_receipt_no, occurred_at, source, needs_review, review_reason, reviewed_by, reviewed_at, shift_id
+WHERE id = $1 AND store_id = $9
+RETURNING id, receipt_no, total, status, created_at, cashier_id, payment_method, subtotal_amount, discount_amount, discount_id, discount_name, coupon_code, voided_at, voided_by, authorized_by, void_reason_code, void_note, refund_amount, refund_method, client_sale_id, device_id, client_receipt_no, occurred_at, source, needs_review, review_reason, reviewed_by, reviewed_at, shift_id, store_id
 `
 
 type MarkSaleVoidedParams struct {
@@ -183,6 +198,7 @@ type MarkSaleVoidedParams struct {
 	VoidNote       string
 	RefundAmount   int64
 	RefundMethod   string
+	StoreID        int32
 }
 
 func (q *Queries) MarkSaleVoided(ctx context.Context, arg MarkSaleVoidedParams) (Sale, error) {
@@ -195,6 +211,7 @@ func (q *Queries) MarkSaleVoided(ctx context.Context, arg MarkSaleVoidedParams) 
 		arg.VoidNote,
 		arg.RefundAmount,
 		arg.RefundMethod,
+		arg.StoreID,
 	)
 	var i Sale
 	err := row.Scan(
@@ -227,32 +244,45 @@ func (q *Queries) MarkSaleVoided(ctx context.Context, arg MarkSaleVoidedParams) 
 		&i.ReviewedBy,
 		&i.ReviewedAt,
 		&i.ShiftID,
+		&i.StoreID,
 	)
 	return i, err
 }
 
 const updateVoidPinHash = `-- name: UpdateVoidPinHash :exec
-UPDATE store_settings
-SET void_pin_hash = $1,
+INSERT INTO store_settings (store_id, void_pin_hash, updated_at)
+VALUES ($1, $2, now())
+ON CONFLICT (store_id) DO UPDATE
+SET void_pin_hash = EXCLUDED.void_pin_hash,
     updated_at = now()
-WHERE id = 1
 `
 
-func (q *Queries) UpdateVoidPinHash(ctx context.Context, voidPinHash pgtype.Text) error {
-	_, err := q.db.Exec(ctx, updateVoidPinHash, voidPinHash)
+type UpdateVoidPinHashParams struct {
+	StoreID     int32
+	VoidPinHash pgtype.Text
+}
+
+func (q *Queries) UpdateVoidPinHash(ctx context.Context, arg UpdateVoidPinHashParams) error {
+	_, err := q.db.Exec(ctx, updateVoidPinHash, arg.StoreID, arg.VoidPinHash)
 	return err
 }
 
 const updateVoidWindowMinutes = `-- name: UpdateVoidWindowMinutes :one
-UPDATE store_settings
-SET employee_void_window_minutes = $1,
+INSERT INTO store_settings (store_id, employee_void_window_minutes, updated_at)
+VALUES ($1, $2, now())
+ON CONFLICT (store_id) DO UPDATE
+SET employee_void_window_minutes = EXCLUDED.employee_void_window_minutes,
     updated_at = now()
-WHERE id = 1
 RETURNING employee_void_window_minutes
 `
 
-func (q *Queries) UpdateVoidWindowMinutes(ctx context.Context, employeeVoidWindowMinutes int32) (int32, error) {
-	row := q.db.QueryRow(ctx, updateVoidWindowMinutes, employeeVoidWindowMinutes)
+type UpdateVoidWindowMinutesParams struct {
+	StoreID                   int32
+	EmployeeVoidWindowMinutes int32
+}
+
+func (q *Queries) UpdateVoidWindowMinutes(ctx context.Context, arg UpdateVoidWindowMinutesParams) (int32, error) {
+	row := q.db.QueryRow(ctx, updateVoidWindowMinutes, arg.StoreID, arg.EmployeeVoidWindowMinutes)
 	var employee_void_window_minutes int32
 	err := row.Scan(&employee_void_window_minutes)
 	return employee_void_window_minutes, err

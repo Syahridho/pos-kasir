@@ -14,22 +14,28 @@ import (
 
 const activateEmployeeFromGoogle = `-- name: ActivateEmployeeFromGoogle :one
 UPDATE employees
-SET name = CASE WHEN btrim(name) = '' THEN $2 ELSE name END,
-    avatar_url = CASE WHEN $3::text <> '' THEN $3::text ELSE avatar_url END,
+SET name = CASE WHEN btrim(name) = '' THEN $3 ELSE name END,
+    avatar_url = CASE WHEN $4::text <> '' THEN $4::text ELSE avatar_url END,
     status = 'active',
     is_active = true
-WHERE id = $1 AND deleted_at IS NULL AND status <> 'inactive'
-RETURNING id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at
+WHERE id = $1 AND store_id = $2 AND deleted_at IS NULL AND status <> 'inactive'
+RETURNING id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at
 `
 
 type ActivateEmployeeFromGoogleParams struct {
 	ID        uuid.UUID
+	StoreID   int32
 	Name      string
 	AvatarUrl string
 }
 
 func (q *Queries) ActivateEmployeeFromGoogle(ctx context.Context, arg ActivateEmployeeFromGoogleParams) (Employee, error) {
-	row := q.db.QueryRow(ctx, activateEmployeeFromGoogle, arg.ID, arg.Name, arg.AvatarUrl)
+	row := q.db.QueryRow(ctx, activateEmployeeFromGoogle,
+		arg.ID,
+		arg.StoreID,
+		arg.Name,
+		arg.AvatarUrl,
+	)
 	var i Employee
 	err := row.Scan(
 		&i.ID,
@@ -43,6 +49,9 @@ func (q *Queries) ActivateEmployeeFromGoogle(ctx context.Context, arg ActivateEm
 		&i.AvatarUrl,
 		&i.InvitedBy,
 		&i.DeletedAt,
+		&i.StoreID,
+		&i.PasswordHash,
+		&i.PasswordUpdatedAt,
 	)
 	return i, err
 }
@@ -58,13 +67,25 @@ func (q *Queries) CountEmployees(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const countStores = `-- name: CountStores :one
+SELECT count(*) FROM stores WHERE deleted_at IS NULL
+`
+
+func (q *Queries) CountStores(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countStores)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createEmployee = `-- name: CreateEmployee :one
-INSERT INTO employees (name, email, phone, role, status, is_active, invited_by)
-VALUES ($1, lower($7), $2, $3, $4, $5, $6)
-RETURNING id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at
+INSERT INTO employees (store_id, name, email, phone, role, status, is_active, invited_by)
+VALUES ($1, $2, lower($8), $3, $4, $5, $6, $7)
+RETURNING id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at
 `
 
 type CreateEmployeeParams struct {
+	StoreID   int32
 	Name      string
 	Phone     string
 	Role      string
@@ -76,6 +97,7 @@ type CreateEmployeeParams struct {
 
 func (q *Queries) CreateEmployee(ctx context.Context, arg CreateEmployeeParams) (Employee, error) {
 	row := q.db.QueryRow(ctx, createEmployee,
+		arg.StoreID,
 		arg.Name,
 		arg.Phone,
 		arg.Role,
@@ -97,28 +119,103 @@ func (q *Queries) CreateEmployee(ctx context.Context, arg CreateEmployeeParams) 
 		&i.AvatarUrl,
 		&i.InvitedBy,
 		&i.DeletedAt,
+		&i.StoreID,
+		&i.PasswordHash,
+		&i.PasswordUpdatedAt,
 	)
 	return i, err
 }
 
+const createInitialStore = `-- name: CreateInitialStore :one
+INSERT INTO stores (name, status)
+VALUES ($1, 'active')
+RETURNING id
+`
+
+func (q *Queries) CreateInitialStore(ctx context.Context, name string) (int32, error) {
+	row := q.db.QueryRow(ctx, createInitialStore, name)
+	var id int32
+	err := row.Scan(&id)
+	return id, err
+}
+
 const createOwner = `-- name: CreateOwner :exec
-INSERT INTO employees (name, email, role, status, is_active)
-VALUES ($1, lower($2), 'owner', 'active', true)
+INSERT INTO employees (store_id, name, email, role, status, is_active)
+VALUES ($1, $2, lower($3), 'owner', 'active', true)
 ON CONFLICT DO NOTHING
 `
 
 type CreateOwnerParams struct {
-	Name  string
-	Email string
+	StoreID int32
+	Name    string
+	Email   string
 }
 
 func (q *Queries) CreateOwner(ctx context.Context, arg CreateOwnerParams) error {
-	_, err := q.db.Exec(ctx, createOwner, arg.Name, arg.Email)
+	_, err := q.db.Exec(ctx, createOwner, arg.StoreID, arg.Name, arg.Email)
 	return err
 }
 
+const createStoreOwner = `-- name: CreateStoreOwner :one
+INSERT INTO employees (store_id, name, email, avatar_url, role, status, is_active, password_hash, password_updated_at)
+VALUES (
+    $1,
+    $2,
+    lower($4),
+    $3,
+    'owner',
+    'active',
+    true,
+    $5,
+    CASE WHEN $5::text IS NOT NULL THEN now() ELSE NULL END
+)
+RETURNING id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at
+`
+
+type CreateStoreOwnerParams struct {
+	StoreID      int32
+	Name         string
+	AvatarUrl    string
+	Email        string
+	PasswordHash pgtype.Text
+}
+
+func (q *Queries) CreateStoreOwner(ctx context.Context, arg CreateStoreOwnerParams) (Employee, error) {
+	row := q.db.QueryRow(ctx, createStoreOwner,
+		arg.StoreID,
+		arg.Name,
+		arg.AvatarUrl,
+		arg.Email,
+		arg.PasswordHash,
+	)
+	var i Employee
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Email,
+		&i.Phone,
+		&i.Role,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.Status,
+		&i.AvatarUrl,
+		&i.InvitedBy,
+		&i.DeletedAt,
+		&i.StoreID,
+		&i.PasswordHash,
+		&i.PasswordUpdatedAt,
+	)
+	return i, err
+}
+
 const getEmployee = `-- name: GetEmployee :one
-SELECT id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at FROM employees WHERE id = $1 AND deleted_at IS NULL
+SELECT e.id, e.name, e.email, e.phone, e.role, e.is_active, e.created_at, e.status, e.avatar_url, e.invited_by, e.deleted_at, e.store_id, e.password_hash, e.password_updated_at
+FROM employees e
+JOIN stores s ON s.id = e.store_id
+WHERE e.id = $1
+  AND e.deleted_at IS NULL
+  AND s.status = 'active'
+  AND s.deleted_at IS NULL
 `
 
 func (q *Queries) GetEmployee(ctx context.Context, id uuid.UUID) (Employee, error) {
@@ -136,12 +233,15 @@ func (q *Queries) GetEmployee(ctx context.Context, id uuid.UUID) (Employee, erro
 		&i.AvatarUrl,
 		&i.InvitedBy,
 		&i.DeletedAt,
+		&i.StoreID,
+		&i.PasswordHash,
+		&i.PasswordUpdatedAt,
 	)
 	return i, err
 }
 
 const getEmployeeByEmail = `-- name: GetEmployeeByEmail :one
-SELECT id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at FROM employees WHERE lower(email) = lower($1) AND deleted_at IS NULL
+SELECT id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at FROM employees WHERE lower(email) = lower($1) AND deleted_at IS NULL
 `
 
 func (q *Queries) GetEmployeeByEmail(ctx context.Context, lower string) (Employee, error) {
@@ -159,16 +259,150 @@ func (q *Queries) GetEmployeeByEmail(ctx context.Context, lower string) (Employe
 		&i.AvatarUrl,
 		&i.InvitedBy,
 		&i.DeletedAt,
+		&i.StoreID,
+		&i.PasswordHash,
+		&i.PasswordUpdatedAt,
 	)
 	return i, err
 }
 
-const listEmployees = `-- name: ListEmployees :many
-SELECT id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at FROM employees WHERE deleted_at IS NULL ORDER BY created_at DESC, name
+const getEmployeeByIDInStore = `-- name: GetEmployeeByIDInStore :one
+SELECT id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at
+FROM employees
+WHERE id = $1
+  AND store_id = $2
+  AND deleted_at IS NULL
 `
 
-func (q *Queries) ListEmployees(ctx context.Context) ([]Employee, error) {
-	rows, err := q.db.Query(ctx, listEmployees)
+type GetEmployeeByIDInStoreParams struct {
+	ID      uuid.UUID
+	StoreID int32
+}
+
+func (q *Queries) GetEmployeeByIDInStore(ctx context.Context, arg GetEmployeeByIDInStoreParams) (Employee, error) {
+	row := q.db.QueryRow(ctx, getEmployeeByIDInStore, arg.ID, arg.StoreID)
+	var i Employee
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Email,
+		&i.Phone,
+		&i.Role,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.Status,
+		&i.AvatarUrl,
+		&i.InvitedBy,
+		&i.DeletedAt,
+		&i.StoreID,
+		&i.PasswordHash,
+		&i.PasswordUpdatedAt,
+	)
+	return i, err
+}
+
+const getEmployeeWithStoreByEmail = `-- name: GetEmployeeWithStoreByEmail :one
+SELECT e.id, e.name, e.email, e.phone, e.role, e.is_active, e.created_at, e.status, e.avatar_url, e.invited_by, e.deleted_at, e.store_id, e.password_hash, e.password_updated_at, s.status AS store_status, s.deleted_at AS store_deleted_at
+FROM employees e
+JOIN stores s ON s.id = e.store_id
+WHERE lower(e.email) = lower($1)
+  AND e.deleted_at IS NULL
+`
+
+type GetEmployeeWithStoreByEmailRow struct {
+	ID                uuid.UUID
+	Name              string
+	Email             string
+	Phone             string
+	Role              string
+	IsActive          bool
+	CreatedAt         pgtype.Timestamptz
+	Status            string
+	AvatarUrl         string
+	InvitedBy         pgtype.UUID
+	DeletedAt         pgtype.Timestamptz
+	StoreID           int32
+	PasswordHash      pgtype.Text
+	PasswordUpdatedAt pgtype.Timestamptz
+	StoreStatus       string
+	StoreDeletedAt    pgtype.Timestamptz
+}
+
+func (q *Queries) GetEmployeeWithStoreByEmail(ctx context.Context, lower string) (GetEmployeeWithStoreByEmailRow, error) {
+	row := q.db.QueryRow(ctx, getEmployeeWithStoreByEmail, lower)
+	var i GetEmployeeWithStoreByEmailRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Email,
+		&i.Phone,
+		&i.Role,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.Status,
+		&i.AvatarUrl,
+		&i.InvitedBy,
+		&i.DeletedAt,
+		&i.StoreID,
+		&i.PasswordHash,
+		&i.PasswordUpdatedAt,
+		&i.StoreStatus,
+		&i.StoreDeletedAt,
+	)
+	return i, err
+}
+
+const getFirstActiveStoreID = `-- name: GetFirstActiveStoreID :one
+SELECT id
+FROM stores
+WHERE status = 'active' AND deleted_at IS NULL
+ORDER BY id ASC
+LIMIT 1
+`
+
+func (q *Queries) GetFirstActiveStoreID(ctx context.Context) (int32, error) {
+	row := q.db.QueryRow(ctx, getFirstActiveStoreID)
+	var id int32
+	err := row.Scan(&id)
+	return id, err
+}
+
+const listActiveStoreIDs = `-- name: ListActiveStoreIDs :many
+SELECT id
+FROM stores
+WHERE status = 'active' AND deleted_at IS NULL
+ORDER BY id ASC
+`
+
+func (q *Queries) ListActiveStoreIDs(ctx context.Context) ([]int32, error) {
+	rows, err := q.db.Query(ctx, listActiveStoreIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int32
+	for rows.Next() {
+		var id int32
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEmployees = `-- name: ListEmployees :many
+SELECT id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at
+FROM employees
+WHERE store_id = $1 AND deleted_at IS NULL
+ORDER BY created_at DESC, name
+`
+
+func (q *Queries) ListEmployees(ctx context.Context, storeID int32) ([]Employee, error) {
+	rows, err := q.db.Query(ctx, listEmployees, storeID)
 	if err != nil {
 		return nil, err
 	}
@@ -188,6 +422,9 @@ func (q *Queries) ListEmployees(ctx context.Context) ([]Employee, error) {
 			&i.AvatarUrl,
 			&i.InvitedBy,
 			&i.DeletedAt,
+			&i.StoreID,
+			&i.PasswordHash,
+			&i.PasswordUpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -205,22 +442,24 @@ SET is_active = false,
     status = 'inactive',
     deleted_at = now()
 WHERE e.id = $1
+  AND e.store_id = $3
   AND e.deleted_at IS NULL
   AND e.id <> $2
   AND (
     NOT (e.role = 'owner' AND e.is_active)
-    OR (SELECT count(*) FROM employees o WHERE o.role = 'owner' AND o.is_active AND o.deleted_at IS NULL) > 1
+    OR (SELECT count(*) FROM employees o WHERE o.store_id = e.store_id AND o.role = 'owner' AND o.is_active AND o.deleted_at IS NULL) > 1
   )
-RETURNING id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at
+RETURNING id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at
 `
 
 type RemoveEmployeeParams struct {
-	ID   uuid.UUID
-	ID_2 uuid.UUID
+	ID      uuid.UUID
+	ID_2    uuid.UUID
+	StoreID int32
 }
 
 func (q *Queries) RemoveEmployee(ctx context.Context, arg RemoveEmployeeParams) (Employee, error) {
-	row := q.db.QueryRow(ctx, removeEmployee, arg.ID, arg.ID_2)
+	row := q.db.QueryRow(ctx, removeEmployee, arg.ID, arg.ID_2, arg.StoreID)
 	var i Employee
 	err := row.Scan(
 		&i.ID,
@@ -234,8 +473,69 @@ func (q *Queries) RemoveEmployee(ctx context.Context, arg RemoveEmployeeParams) 
 		&i.AvatarUrl,
 		&i.InvitedBy,
 		&i.DeletedAt,
+		&i.StoreID,
+		&i.PasswordHash,
+		&i.PasswordUpdatedAt,
 	)
 	return i, err
+}
+
+const setEmployeePassword = `-- name: SetEmployeePassword :one
+UPDATE employees
+SET password_hash = $3,
+    password_updated_at = now(),
+    status = CASE WHEN status = 'pending' THEN 'active' ELSE status END,
+    is_active = CASE WHEN status = 'pending' THEN true ELSE is_active END
+WHERE id = $1
+  AND store_id = $2
+  AND deleted_at IS NULL
+  AND status <> 'inactive'
+RETURNING id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at
+`
+
+type SetEmployeePasswordParams struct {
+	ID           uuid.UUID
+	StoreID      int32
+	PasswordHash pgtype.Text
+}
+
+func (q *Queries) SetEmployeePassword(ctx context.Context, arg SetEmployeePasswordParams) (Employee, error) {
+	row := q.db.QueryRow(ctx, setEmployeePassword, arg.ID, arg.StoreID, arg.PasswordHash)
+	var i Employee
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Email,
+		&i.Phone,
+		&i.Role,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.Status,
+		&i.AvatarUrl,
+		&i.InvitedBy,
+		&i.DeletedAt,
+		&i.StoreID,
+		&i.PasswordHash,
+		&i.PasswordUpdatedAt,
+	)
+	return i, err
+}
+
+const setStoreOwner = `-- name: SetStoreOwner :exec
+UPDATE stores
+SET owner_employee_id = $2,
+    updated_at = now()
+WHERE id = $1
+`
+
+type SetStoreOwnerParams struct {
+	ID              int32
+	OwnerEmployeeID pgtype.UUID
+}
+
+func (q *Queries) SetStoreOwner(ctx context.Context, arg SetStoreOwnerParams) error {
+	_, err := q.db.Exec(ctx, setStoreOwner, arg.ID, arg.OwnerEmployeeID)
+	return err
 }
 
 const updateEmployee = `-- name: UpdateEmployee :one
@@ -246,13 +546,14 @@ SET name = $2,
     is_active = $5,
     status = CASE WHEN $5 THEN 'active' ELSE 'inactive' END
 WHERE e.id = $1
+  AND e.store_id = $6
   AND e.deleted_at IS NULL
   AND (
     NOT (e.role = 'owner' AND e.is_active)
     OR ($4 = 'owner' AND $5)
-    OR (SELECT count(*) FROM employees o WHERE o.role = 'owner' AND o.is_active AND o.deleted_at IS NULL) > 1
+    OR (SELECT count(*) FROM employees o WHERE o.store_id = e.store_id AND o.role = 'owner' AND o.is_active AND o.deleted_at IS NULL) > 1
   )
-RETURNING id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at
+RETURNING id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at
 `
 
 type UpdateEmployeeParams struct {
@@ -261,6 +562,7 @@ type UpdateEmployeeParams struct {
 	Phone    string
 	Role     string
 	IsActive bool
+	StoreID  int32
 }
 
 func (q *Queries) UpdateEmployee(ctx context.Context, arg UpdateEmployeeParams) (Employee, error) {
@@ -270,6 +572,7 @@ func (q *Queries) UpdateEmployee(ctx context.Context, arg UpdateEmployeeParams) 
 		arg.Phone,
 		arg.Role,
 		arg.IsActive,
+		arg.StoreID,
 	)
 	var i Employee
 	err := row.Scan(
@@ -284,6 +587,49 @@ func (q *Queries) UpdateEmployee(ctx context.Context, arg UpdateEmployeeParams) 
 		&i.AvatarUrl,
 		&i.InvitedBy,
 		&i.DeletedAt,
+		&i.StoreID,
+		&i.PasswordHash,
+		&i.PasswordUpdatedAt,
+	)
+	return i, err
+}
+
+const updateEmployeePassword = `-- name: UpdateEmployeePassword :one
+UPDATE employees
+SET password_hash = $3,
+    password_updated_at = now()
+WHERE id = $1
+  AND store_id = $2
+  AND deleted_at IS NULL
+  AND status = 'active'
+  AND is_active = true
+RETURNING id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at
+`
+
+type UpdateEmployeePasswordParams struct {
+	ID           uuid.UUID
+	StoreID      int32
+	PasswordHash pgtype.Text
+}
+
+func (q *Queries) UpdateEmployeePassword(ctx context.Context, arg UpdateEmployeePasswordParams) (Employee, error) {
+	row := q.db.QueryRow(ctx, updateEmployeePassword, arg.ID, arg.StoreID, arg.PasswordHash)
+	var i Employee
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Email,
+		&i.Phone,
+		&i.Role,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.Status,
+		&i.AvatarUrl,
+		&i.InvitedBy,
+		&i.DeletedAt,
+		&i.StoreID,
+		&i.PasswordHash,
+		&i.PasswordUpdatedAt,
 	)
 	return i, err
 }

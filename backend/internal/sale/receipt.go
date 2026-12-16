@@ -16,9 +16,9 @@ import (
 )
 
 type receiptStore interface {
-	GetReceiptSale(ctx context.Context, id uuid.UUID) (db.GetReceiptSaleRow, error)
-	ListSaleItemsBySaleIDs(ctx context.Context, saleIds []uuid.UUID) ([]db.ListSaleItemsBySaleIDsRow, error)
-	GetStoreReceiptSettings(ctx context.Context) (db.GetStoreReceiptSettingsRow, error)
+	GetReceiptSale(ctx context.Context, arg db.GetReceiptSaleParams) (db.GetReceiptSaleRow, error)
+	ListSaleItemsBySaleIDs(ctx context.Context, arg db.ListSaleItemsBySaleIDsParams) ([]db.ListSaleItemsBySaleIDsRow, error)
+	GetStoreReceiptSettings(ctx context.Context, storeID int32) (db.GetStoreReceiptSettingsRow, error)
 	UpdateStoreReceiptSettings(ctx context.Context, arg db.UpdateStoreReceiptSettingsParams) (db.UpdateStoreReceiptSettingsRow, error)
 }
 
@@ -33,8 +33,9 @@ func (s *Service) GetReceipt(
 	ctx context.Context,
 	req *connect.Request[posv1.GetReceiptRequest],
 ) (*connect.Response[posv1.GetReceiptResponse], error) {
-	if _, ok := auth.FromContext(ctx); !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sesi tidak valid, silakan login kembali"))
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
 	}
 
 	txID, err := uuid.Parse(strings.TrimSpace(req.Msg.TransactionId))
@@ -43,7 +44,10 @@ func (s *Service) GetReceipt(
 	}
 
 	rq := s.receiptQueries()
-	row, err := rq.GetReceiptSale(ctx, txID)
+	row, err := rq.GetReceiptSale(ctx, db.GetReceiptSaleParams{
+		ID:      txID,
+		StoreID: storeID,
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("transaksi tidak ditemukan"))
 	}
@@ -51,12 +55,15 @@ func (s *Service) GetReceipt(
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
-	itemRows, err := rq.ListSaleItemsBySaleIDs(ctx, []uuid.UUID{txID})
+	itemRows, err := rq.ListSaleItemsBySaleIDs(ctx, db.ListSaleItemsBySaleIDsParams{
+		StoreID: storeID,
+		SaleIds: []uuid.UUID{txID},
+	})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
-	settings, err := rq.GetStoreReceiptSettings(ctx)
+	settings, err := rq.GetStoreReceiptSettings(ctx, storeID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		settings = db.GetStoreReceiptSettingsRow{
 			StoreName:  "Toko POS",
@@ -127,11 +134,12 @@ func (s *Service) GetStoreReceiptSettings(
 	ctx context.Context,
 	_ *connect.Request[posv1.GetStoreReceiptSettingsRequest],
 ) (*connect.Response[posv1.GetStoreReceiptSettingsResponse], error) {
-	if _, ok := auth.FromContext(ctx); !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sesi tidak valid, silakan login kembali"))
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
 	}
 
-	row, err := s.receiptQueries().GetStoreReceiptSettings(ctx)
+	row, err := s.receiptQueries().GetStoreReceiptSettings(ctx, storeID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return connect.NewResponse(&posv1.GetStoreReceiptSettingsResponse{
 			Settings: &posv1.StoreReceiptSettings{
@@ -161,6 +169,10 @@ func (s *Service) UpdateStoreReceiptSettings(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	in := req.Msg.GetSettings()
 	if in == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("pengaturan wajib diisi"))
@@ -171,6 +183,7 @@ func (s *Service) UpdateStoreReceiptSettings(
 	}
 
 	row, err := s.receiptQueries().UpdateStoreReceiptSettings(ctx, db.UpdateStoreReceiptSettingsParams{
+		StoreID:    storeID,
 		StoreName:  storeName,
 		Address:    strings.TrimSpace(in.Address),
 		Phone:      strings.TrimSpace(in.Phone),

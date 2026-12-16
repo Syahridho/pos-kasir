@@ -53,23 +53,23 @@ type fakeVoidStore struct {
 	stockLogs     []db.InsertStockMovementParams
 }
 
-func (f *fakeVoidStore) GetVoidSettings(_ context.Context) (db.GetVoidSettingsRow, error) {
+func (f *fakeVoidStore) GetVoidSettings(_ context.Context, _ int32) (db.GetVoidSettingsRow, error) {
 	return db.GetVoidSettingsRow{
 		VoidPinHash:               f.pinHash,
 		EmployeeVoidWindowMinutes: f.windowMinutes,
 	}, nil
 }
-func (f *fakeVoidStore) UpdateVoidPinHash(_ context.Context, h pgtype.Text) error {
-	f.pinHash = h.String
+func (f *fakeVoidStore) UpdateVoidPinHash(_ context.Context, arg db.UpdateVoidPinHashParams) error {
+	f.pinHash = arg.VoidPinHash.String
 	return nil
 }
-func (f *fakeVoidStore) UpdateVoidWindowMinutes(_ context.Context, m int32) (int32, error) {
-	f.windowMinutes = m
-	return m, nil
+func (f *fakeVoidStore) UpdateVoidWindowMinutes(_ context.Context, arg db.UpdateVoidWindowMinutesParams) (int32, error) {
+	f.windowMinutes = arg.EmployeeVoidWindowMinutes
+	return arg.EmployeeVoidWindowMinutes, nil
 }
-func (f *fakeVoidStore) GetSaleForUpdate(_ context.Context, id uuid.UUID) (db.Sale, error) {
-	s, ok := f.sales[id]
-	if !ok {
+func (f *fakeVoidStore) GetSaleForUpdate(_ context.Context, arg db.GetSaleForUpdateParams) (db.Sale, error) {
+	s, ok := f.sales[arg.ID]
+	if !ok || (s.StoreID != 0 && s.StoreID != arg.StoreID) {
 		return db.Sale{}, pgx.ErrNoRows
 	}
 	return s, nil
@@ -87,8 +87,8 @@ func (f *fakeVoidStore) MarkSaleVoided(_ context.Context, arg db.MarkSaleVoidedP
 	f.sales[arg.ID] = s
 	return s, nil
 }
-func (f *fakeVoidStore) ListSaleStockMovements(_ context.Context, ref pgtype.UUID) ([]db.ListSaleStockMovementsRow, error) {
-	return f.movesBySale[uuid.UUID(ref.Bytes)], nil
+func (f *fakeVoidStore) ListSaleStockMovements(_ context.Context, arg db.ListSaleStockMovementsParams) ([]db.ListSaleStockMovementsRow, error) {
+	return f.movesBySale[uuid.UUID(arg.ReferenceID.Bytes)], nil
 }
 func (f *fakeVoidStore) UpdateProductStockDelta(_ context.Context, arg db.UpdateProductStockDeltaParams) (db.Product, error) {
 	f.stockQty[arg.ID] += arg.Delta
@@ -98,22 +98,22 @@ func (f *fakeVoidStore) InsertStockMovement(_ context.Context, arg db.InsertStoc
 	f.stockLogs = append(f.stockLogs, arg)
 	return db.StockMovement{}, nil
 }
-func (f *fakeVoidStore) GetDiscount(_ context.Context, id uuid.UUID) (db.Discount, error) {
-	d, ok := f.discounts[id]
+func (f *fakeVoidStore) GetDiscount(_ context.Context, arg db.GetDiscountParams) (db.Discount, error) {
+	d, ok := f.discounts[arg.ID]
 	if !ok {
 		return db.Discount{}, pgx.ErrNoRows
 	}
 	return d, nil
 }
-func (f *fakeVoidStore) DecrementDiscountUsage(_ context.Context, id uuid.UUID) (db.Discount, error) {
-	d := f.discounts[id]
+func (f *fakeVoidStore) DecrementDiscountUsage(_ context.Context, arg db.DecrementDiscountUsageParams) (db.Discount, error) {
+	d := f.discounts[arg.ID]
 	if d.UsedCount > 0 {
 		d.UsedCount--
 	}
-	f.discounts[id] = d
+	f.discounts[arg.ID] = d
 	return d, nil
 }
-func (f *fakeVoidStore) GetStoreOwnerID(_ context.Context) (uuid.UUID, error) {
+func (f *fakeVoidStore) GetStoreOwnerID(_ context.Context, _ int32) (uuid.UUID, error) {
 	return f.ownerID, nil
 }
 func (f *fakeVoidStore) InsertAuditLog(_ context.Context, arg db.InsertAuditLogParams) (uuid.UUID, error) {
@@ -129,8 +129,8 @@ func TestVoidSaleRules(t *testing.T) {
 	discID := uuid.New()
 	now := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
 
-	ownerCtx := auth.WithEmployee(context.Background(), db.Employee{ID: ownerID, Role: "owner", Name: "Owner"})
-	cashierCtx := auth.WithEmployee(context.Background(), db.Employee{ID: cashierID, Role: "cashier", Name: "Kasir 1"})
+	ownerCtx := auth.WithEmployee(context.Background(), db.Employee{ID: ownerID, StoreID: 1, Role: "owner", Name: "Owner"})
+	cashierCtx := auth.WithEmployee(context.Background(), db.Employee{ID: cashierID, StoreID: 1, Role: "cashier", Name: "Kasir 1"})
 
 	pinHashBytes, _ := bcrypt.GenerateFromPassword([]byte("123456"), bcrypt.MinCost)
 

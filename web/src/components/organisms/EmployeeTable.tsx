@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Mail, Trash2 } from "lucide-react";
 
 import {
   AlertDialog,
@@ -49,14 +49,18 @@ type EmployeeTableProps = {
   employees: Employee[];
   currentEmployeeId: string;
   removingId: string | null;
+  resendingId?: string | null;
   onRemove: (employee: Employee) => void;
+  onResendInvite?: (employee: Employee) => void;
 };
 
 export function EmployeeTable({
   employees,
   currentEmployeeId,
   removingId,
+  resendingId = null,
   onRemove,
+  onResendInvite,
 }: EmployeeTableProps) {
   const [target, setTarget] = useState<Employee | null>(null);
 
@@ -121,16 +125,31 @@ export function EmployeeTable({
                     </TableCell>
                     <TableCell className="text-right">
                       {!isSelf && emp.status !== "inactive" ? (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={isRemoving}
-                          onClick={() => setTarget(emp)}
-                          className="text-destructive hover:text-destructive"
-                        >
-                          <Trash2 className="size-4" />
-                          Hapus
-                        </Button>
+                        <div className="inline-flex items-center justify-end gap-1">
+                          {emp.status === "pending" && onResendInvite && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              disabled={resendingId === emp.id || isRemoving}
+                              onClick={() => onResendInvite(emp)}
+                            >
+                              <Mail className="size-4" />
+                              {resendingId === emp.id
+                                ? "Mengirim..."
+                                : "Kirim ulang"}
+                            </Button>
+                          )}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={isRemoving}
+                            onClick={() => setTarget(emp)}
+                            className="text-destructive hover:text-destructive"
+                          >
+                            <Trash2 className="size-4" />
+                            Hapus
+                          </Button>
+                        </div>
                       ) : (
                         <span className="text-xs text-muted-foreground">-</span>
                       )}

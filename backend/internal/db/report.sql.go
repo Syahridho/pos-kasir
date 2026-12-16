@@ -23,17 +23,20 @@ SELECT
     si.qty,
     si.subtotal
 FROM sale_items si
-JOIN sales s ON s.id = si.sale_id
-JOIN products p ON p.id = si.product_id
-LEFT JOIN product_categories pc ON pc.id = p.category_id
-WHERE s.status IN ('paid', 'voided')
-  AND s.occurred_at >= $1::timestamptz
-  AND s.occurred_at < $2::timestamptz
+JOIN sales s ON s.id = si.sale_id AND s.store_id = si.store_id
+JOIN products p ON p.id = si.product_id AND p.store_id = s.store_id
+LEFT JOIN product_categories pc ON pc.id = p.category_id AND pc.store_id = s.store_id
+WHERE si.store_id = $1
+  AND s.store_id = $1
+  AND s.status IN ('paid', 'voided')
+  AND s.occurred_at >= $2::timestamptz
+  AND s.occurred_at < $3::timestamptz
 ORDER BY s.occurred_at DESC, si.id ASC
-LIMIT $3
+LIMIT $4
 `
 
 type ExportSaleItemRowsParams struct {
+	StoreID int32
 	FromTs  pgtype.Timestamptz
 	ToTs    pgtype.Timestamptz
 	MaxRows int32
@@ -51,7 +54,12 @@ type ExportSaleItemRowsRow struct {
 }
 
 func (q *Queries) ExportSaleItemRows(ctx context.Context, arg ExportSaleItemRowsParams) ([]ExportSaleItemRowsRow, error) {
-	rows, err := q.db.Query(ctx, exportSaleItemRows, arg.FromTs, arg.ToTs, arg.MaxRows)
+	rows, err := q.db.Query(ctx, exportSaleItemRows,
+		arg.StoreID,
+		arg.FromTs,
+		arg.ToTs,
+		arg.MaxRows,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -95,14 +103,16 @@ SELECT
     s.void_note
 FROM sales s
 LEFT JOIN employees e ON e.id = s.cashier_id
-WHERE s.status IN ('paid', 'voided')
-  AND s.occurred_at >= $1::timestamptz
-  AND s.occurred_at < $2::timestamptz
+WHERE s.store_id = $1
+  AND s.status IN ('paid', 'voided')
+  AND s.occurred_at >= $2::timestamptz
+  AND s.occurred_at < $3::timestamptz
 ORDER BY s.occurred_at DESC, s.id DESC
-LIMIT $3
+LIMIT $4
 `
 
 type ExportSalesRowsParams struct {
+	StoreID int32
 	FromTs  pgtype.Timestamptz
 	ToTs    pgtype.Timestamptz
 	MaxRows int32
@@ -124,7 +134,12 @@ type ExportSalesRowsRow struct {
 }
 
 func (q *Queries) ExportSalesRows(ctx context.Context, arg ExportSalesRowsParams) ([]ExportSalesRowsRow, error) {
-	rows, err := q.db.Query(ctx, exportSalesRows, arg.FromTs, arg.ToTs, arg.MaxRows)
+	rows, err := q.db.Query(ctx, exportSalesRows,
+		arg.StoreID,
+		arg.FromTs,
+		arg.ToTs,
+		arg.MaxRows,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -165,16 +180,18 @@ SELECT
     COALESCE(SUM(s.discount_amount), 0)::bigint AS total_discount
 FROM sales s
 LEFT JOIN employees e ON e.id = s.cashier_id
-WHERE s.status = 'paid'
-  AND s.occurred_at >= $1::timestamptz
-  AND s.occurred_at < $2::timestamptz
+WHERE s.store_id = $1
+  AND s.status = 'paid'
+  AND s.occurred_at >= $2::timestamptz
+  AND s.occurred_at < $3::timestamptz
 GROUP BY s.cashier_id, e.name, e.email
 ORDER BY net_revenue DESC
 `
 
 type GetReportByCashierParams struct {
-	FromTs pgtype.Timestamptz
-	ToTs   pgtype.Timestamptz
+	StoreID int32
+	FromTs  pgtype.Timestamptz
+	ToTs    pgtype.Timestamptz
 }
 
 type GetReportByCashierRow struct {
@@ -186,7 +203,7 @@ type GetReportByCashierRow struct {
 }
 
 func (q *Queries) GetReportByCashier(ctx context.Context, arg GetReportByCashierParams) ([]GetReportByCashierRow, error) {
-	rows, err := q.db.Query(ctx, getReportByCashier, arg.FromTs, arg.ToTs)
+	rows, err := q.db.Query(ctx, getReportByCashier, arg.StoreID, arg.FromTs, arg.ToTs)
 	if err != nil {
 		return nil, err
 	}
@@ -217,19 +234,22 @@ SELECT
     COALESCE(SUM(si.qty), 0)::bigint AS total_qty,
     COALESCE(SUM(si.subtotal), 0)::bigint AS total_revenue
 FROM sale_items si
-JOIN sales s ON s.id = si.sale_id
-JOIN products p ON p.id = si.product_id
-LEFT JOIN product_categories pc ON pc.id = p.category_id
-WHERE s.status = 'paid'
-  AND s.occurred_at >= $1::timestamptz
-  AND s.occurred_at < $2::timestamptz
+JOIN sales s ON s.id = si.sale_id AND s.store_id = si.store_id
+JOIN products p ON p.id = si.product_id AND p.store_id = s.store_id
+LEFT JOIN product_categories pc ON pc.id = p.category_id AND pc.store_id = s.store_id
+WHERE si.store_id = $1
+  AND s.store_id = $1
+  AND s.status = 'paid'
+  AND s.occurred_at >= $2::timestamptz
+  AND s.occurred_at < $3::timestamptz
 GROUP BY COALESCE(pc.name, 'Tanpa kategori')
 ORDER BY total_revenue DESC
 `
 
 type GetReportByCategoryParams struct {
-	FromTs pgtype.Timestamptz
-	ToTs   pgtype.Timestamptz
+	StoreID int32
+	FromTs  pgtype.Timestamptz
+	ToTs    pgtype.Timestamptz
 }
 
 type GetReportByCategoryRow struct {
@@ -239,7 +259,7 @@ type GetReportByCategoryRow struct {
 }
 
 func (q *Queries) GetReportByCategory(ctx context.Context, arg GetReportByCategoryParams) ([]GetReportByCategoryRow, error) {
-	rows, err := q.db.Query(ctx, getReportByCategory, arg.FromTs, arg.ToTs)
+	rows, err := q.db.Query(ctx, getReportByCategory, arg.StoreID, arg.FromTs, arg.ToTs)
 	if err != nil {
 		return nil, err
 	}
@@ -264,16 +284,18 @@ SELECT
     COUNT(*)::bigint AS transaction_count,
     COALESCE(SUM(total), 0)::bigint AS net_revenue
 FROM sales
-WHERE status = 'paid'
-  AND occurred_at >= $1::timestamptz
-  AND occurred_at < $2::timestamptz
+WHERE store_id = $1
+  AND status = 'paid'
+  AND occurred_at >= $2::timestamptz
+  AND occurred_at < $3::timestamptz
 GROUP BY payment_method
 ORDER BY net_revenue DESC
 `
 
 type GetReportByPaymentMethodParams struct {
-	FromTs pgtype.Timestamptz
-	ToTs   pgtype.Timestamptz
+	StoreID int32
+	FromTs  pgtype.Timestamptz
+	ToTs    pgtype.Timestamptz
 }
 
 type GetReportByPaymentMethodRow struct {
@@ -283,7 +305,7 @@ type GetReportByPaymentMethodRow struct {
 }
 
 func (q *Queries) GetReportByPaymentMethod(ctx context.Context, arg GetReportByPaymentMethodParams) ([]GetReportByPaymentMethodRow, error) {
-	rows, err := q.db.Query(ctx, getReportByPaymentMethod, arg.FromTs, arg.ToTs)
+	rows, err := q.db.Query(ctx, getReportByPaymentMethod, arg.StoreID, arg.FromTs, arg.ToTs)
 	if err != nil {
 		return nil, err
 	}
@@ -311,14 +333,16 @@ SELECT
     COUNT(*) FILTER (WHERE status = 'voided')::bigint AS voided_count,
     COALESCE(SUM(CASE WHEN status = 'voided' THEN total ELSE 0 END), 0)::bigint AS voided_amount
 FROM sales
-WHERE status IN ('paid', 'voided')
-  AND occurred_at >= $1::timestamptz
-  AND occurred_at < $2::timestamptz
+WHERE store_id = $1
+  AND status IN ('paid', 'voided')
+  AND occurred_at >= $2::timestamptz
+  AND occurred_at < $3::timestamptz
 `
 
 type GetReportSummaryParams struct {
-	FromTs pgtype.Timestamptz
-	ToTs   pgtype.Timestamptz
+	StoreID int32
+	FromTs  pgtype.Timestamptz
+	ToTs    pgtype.Timestamptz
 }
 
 type GetReportSummaryRow struct {
@@ -331,7 +355,7 @@ type GetReportSummaryRow struct {
 }
 
 func (q *Queries) GetReportSummary(ctx context.Context, arg GetReportSummaryParams) (GetReportSummaryRow, error) {
-	row := q.db.QueryRow(ctx, getReportSummary, arg.FromTs, arg.ToTs)
+	row := q.db.QueryRow(ctx, getReportSummary, arg.StoreID, arg.FromTs, arg.ToTs)
 	var i GetReportSummaryRow
 	err := row.Scan(
 		&i.GrossSubtotal,
@@ -351,16 +375,19 @@ SELECT
     COALESCE(SUM(si.qty), 0)::bigint AS total_qty,
     COALESCE(SUM(si.subtotal), 0)::bigint AS total_revenue
 FROM sale_items si
-JOIN sales s ON s.id = si.sale_id
-WHERE s.status = 'paid'
-  AND s.occurred_at >= $1::timestamptz
-  AND s.occurred_at < $2::timestamptz
+JOIN sales s ON s.id = si.sale_id AND s.store_id = si.store_id
+WHERE si.store_id = $1
+  AND s.store_id = $1
+  AND s.status = 'paid'
+  AND s.occurred_at >= $2::timestamptz
+  AND s.occurred_at < $3::timestamptz
 GROUP BY si.product_id, si.name_snapshot
 ORDER BY total_revenue DESC, total_qty DESC
-LIMIT $3
+LIMIT $4
 `
 
 type GetReportTopProductsParams struct {
+	StoreID int32
 	FromTs  pgtype.Timestamptz
 	ToTs    pgtype.Timestamptz
 	MaxRows int32
@@ -374,7 +401,12 @@ type GetReportTopProductsRow struct {
 }
 
 func (q *Queries) GetReportTopProducts(ctx context.Context, arg GetReportTopProductsParams) ([]GetReportTopProductsRow, error) {
-	rows, err := q.db.Query(ctx, getReportTopProducts, arg.FromTs, arg.ToTs, arg.MaxRows)
+	rows, err := q.db.Query(ctx, getReportTopProducts,
+		arg.StoreID,
+		arg.FromTs,
+		arg.ToTs,
+		arg.MaxRows,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -405,16 +437,18 @@ SELECT
     COALESCE(SUM(total), 0)::bigint AS net_revenue,
     COALESCE(SUM(discount_amount), 0)::bigint AS total_discount
 FROM sales
-WHERE status = 'paid'
-  AND occurred_at >= $1::timestamptz
-  AND occurred_at < $2::timestamptz
+WHERE store_id = $1
+  AND status = 'paid'
+  AND occurred_at >= $2::timestamptz
+  AND occurred_at < $3::timestamptz
 GROUP BY bucket
 ORDER BY bucket ASC
 `
 
 type GetReportTrendByDayParams struct {
-	FromTs pgtype.Timestamptz
-	ToTs   pgtype.Timestamptz
+	StoreID int32
+	FromTs  pgtype.Timestamptz
+	ToTs    pgtype.Timestamptz
 }
 
 type GetReportTrendByDayRow struct {
@@ -425,7 +459,7 @@ type GetReportTrendByDayRow struct {
 }
 
 func (q *Queries) GetReportTrendByDay(ctx context.Context, arg GetReportTrendByDayParams) ([]GetReportTrendByDayRow, error) {
-	rows, err := q.db.Query(ctx, getReportTrendByDay, arg.FromTs, arg.ToTs)
+	rows, err := q.db.Query(ctx, getReportTrendByDay, arg.StoreID, arg.FromTs, arg.ToTs)
 	if err != nil {
 		return nil, err
 	}
@@ -456,16 +490,18 @@ SELECT
     COALESCE(SUM(total), 0)::bigint AS net_revenue,
     COALESCE(SUM(discount_amount), 0)::bigint AS total_discount
 FROM sales
-WHERE status = 'paid'
-  AND occurred_at >= $1::timestamptz
-  AND occurred_at < $2::timestamptz
+WHERE store_id = $1
+  AND status = 'paid'
+  AND occurred_at >= $2::timestamptz
+  AND occurred_at < $3::timestamptz
 GROUP BY hour
 ORDER BY hour ASC
 `
 
 type GetReportTrendByHourParams struct {
-	FromTs pgtype.Timestamptz
-	ToTs   pgtype.Timestamptz
+	StoreID int32
+	FromTs  pgtype.Timestamptz
+	ToTs    pgtype.Timestamptz
 }
 
 type GetReportTrendByHourRow struct {
@@ -476,7 +512,7 @@ type GetReportTrendByHourRow struct {
 }
 
 func (q *Queries) GetReportTrendByHour(ctx context.Context, arg GetReportTrendByHourParams) ([]GetReportTrendByHourRow, error) {
-	rows, err := q.db.Query(ctx, getReportTrendByHour, arg.FromTs, arg.ToTs)
+	rows, err := q.db.Query(ctx, getReportTrendByHour, arg.StoreID, arg.FromTs, arg.ToTs)
 	if err != nil {
 		return nil, err
 	}
@@ -522,24 +558,26 @@ SELECT
     COALESCE(pp.id::text, '')::text AS proof_id
 FROM sales s
 LEFT JOIN employees e ON e.id = s.cashier_id
-LEFT JOIN payment_proofs pp ON pp.transaction_id = s.id AND pp.deleted_at IS NULL
-WHERE s.status IN ('paid', 'voided')
-  AND s.occurred_at >= $1::timestamptz
-  AND s.occurred_at < $2::timestamptz
-  AND ($3::uuid IS NULL OR s.cashier_id = $3::uuid)
-  AND ($4::text IS NULL OR s.payment_method = $4::text)
-  AND ($5::text IS NULL OR s.status = $5::text)
-  AND ($6::boolean IS NULL OR s.needs_review = $6::boolean)
-  AND ($7::text IS NULL OR s.receipt_no ILIKE '%' || $7::text || '%' OR s.client_receipt_no ILIKE '%' || $7::text || '%')
+LEFT JOIN payment_proofs pp ON pp.transaction_id = s.id AND pp.store_id = s.store_id AND pp.deleted_at IS NULL
+WHERE s.store_id = $1
+  AND s.status IN ('paid', 'voided')
+  AND s.occurred_at >= $2::timestamptz
+  AND s.occurred_at < $3::timestamptz
+  AND ($4::uuid IS NULL OR s.cashier_id = $4::uuid)
+  AND ($5::text IS NULL OR s.payment_method = $5::text)
+  AND ($6::text IS NULL OR s.status = $6::text)
+  AND ($7::boolean IS NULL OR s.needs_review = $7::boolean)
+  AND ($8::text IS NULL OR s.receipt_no ILIKE '%' || $8::text || '%' OR s.client_receipt_no ILIKE '%' || $8::text || '%')
   AND (
-      $8::timestamptz IS NULL
-      OR (s.occurred_at, s.id) < ($8::timestamptz, $9::uuid)
+      $9::timestamptz IS NULL
+      OR (s.occurred_at, s.id) < ($9::timestamptz, $10::uuid)
   )
 ORDER BY s.occurred_at DESC, s.id DESC
-LIMIT $10
+LIMIT $11
 `
 
 type ListSalesCursorParams struct {
+	StoreID       int32
 	FromTs        pgtype.Timestamptz
 	ToTs          pgtype.Timestamptz
 	CashierID     pgtype.UUID
@@ -575,6 +613,7 @@ type ListSalesCursorRow struct {
 
 func (q *Queries) ListSalesCursor(ctx context.Context, arg ListSalesCursorParams) ([]ListSalesCursorRow, error) {
 	rows, err := q.db.Query(ctx, listSalesCursor,
+		arg.StoreID,
 		arg.FromTs,
 		arg.ToTs,
 		arg.CashierID,

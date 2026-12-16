@@ -1,0 +1,22 @@
+-- Hapus DEFAULT 1 dari semua kolom store_id agar INSERT yang lupa store_id langsung gagal keras di database.
+ALTER TABLE audit_logs             ALTER COLUMN store_id DROP DEFAULT;
+ALTER TABLE cash_movements         ALTER COLUMN store_id DROP DEFAULT;
+ALTER TABLE discount_categories    ALTER COLUMN store_id DROP DEFAULT;
+ALTER TABLE discount_products      ALTER COLUMN store_id DROP DEFAULT;
+ALTER TABLE discounts              ALTER COLUMN store_id DROP DEFAULT;
+ALTER TABLE employees              ALTER COLUMN store_id DROP DEFAULT;
+ALTER TABLE leave_requests         ALTER COLUMN store_id DROP DEFAULT;
+ALTER TABLE payment_proofs         ALTER COLUMN store_id DROP DEFAULT;
+ALTER TABLE payments               ALTER COLUMN store_id DROP DEFAULT;
+ALTER TABLE product_categories     ALTER COLUMN store_id DROP DEFAULT;
+ALTER TABLE products               ALTER COLUMN store_id DROP DEFAULT;
+ALTER TABLE sale_items             ALTER COLUMN store_id DROP DEFAULT;
+ALTER TABLE sales                  ALTER COLUMN store_id DROP DEFAULT;
+ALTER TABLE shift_swap_requests    ALTER COLUMN store_id DROP DEFAULT;
+ALTER TABLE shifts                 ALTER COLUMN store_id DROP DEFAULT;
+ALTER TABLE stock_movements        ALTER COLUMN store_id DROP DEFAULT;
+ALTER TABLE work_audit_logs        ALTER COLUMN store_id DROP DEFAULT;
+ALTER TABLE work_holidays          ALTER COLUMN store_id DROP DEFAULT;
+ALTER TABLE work_schedule_settings ALTER COLUMN store_id DROP DEFAULT;
+ALTER TABLE work_schedules         ALTER COLUMN store_id DROP DEFAULT;
+ALTER TABLE work_shift_templates   ALTER COLUMN store_id DROP DEFAULT;

@@ -32,6 +32,7 @@ vi.mock("@/components/organisms/OfflineQueueSheet", () => ({
 
 const ownerEmployee: Employee = {
   id: "emp-owner",
+  storeId: 1,
   email: "owner@toko.id",
   name: "Budi Owner",
   phone: "",
@@ -42,6 +43,7 @@ const ownerEmployee: Employee = {
 
 const cashierEmployee: Employee = {
   id: "emp-cashier",
+  storeId: 1,
   email: "kasir@toko.id",
   name: "Siti Kasir",
   phone: "",

@@ -45,17 +45,17 @@ type PinRateLimiter interface {
 }
 
 type voidStore interface {
-	GetVoidSettings(ctx context.Context) (db.GetVoidSettingsRow, error)
-	UpdateVoidPinHash(ctx context.Context, voidPinHash pgtype.Text) error
-	UpdateVoidWindowMinutes(ctx context.Context, employeeVoidWindowMinutes int32) (int32, error)
-	GetSaleForUpdate(ctx context.Context, id uuid.UUID) (db.Sale, error)
+	GetVoidSettings(ctx context.Context, storeID int32) (db.GetVoidSettingsRow, error)
+	UpdateVoidPinHash(ctx context.Context, arg db.UpdateVoidPinHashParams) error
+	UpdateVoidWindowMinutes(ctx context.Context, arg db.UpdateVoidWindowMinutesParams) (int32, error)
+	GetSaleForUpdate(ctx context.Context, arg db.GetSaleForUpdateParams) (db.Sale, error)
 	MarkSaleVoided(ctx context.Context, arg db.MarkSaleVoidedParams) (db.Sale, error)
-	ListSaleStockMovements(ctx context.Context, referenceID pgtype.UUID) ([]db.ListSaleStockMovementsRow, error)
+	ListSaleStockMovements(ctx context.Context, arg db.ListSaleStockMovementsParams) ([]db.ListSaleStockMovementsRow, error)
 	UpdateProductStockDelta(ctx context.Context, arg db.UpdateProductStockDeltaParams) (db.Product, error)
 	InsertStockMovement(ctx context.Context, arg db.InsertStockMovementParams) (db.StockMovement, error)
-	GetDiscount(ctx context.Context, id uuid.UUID) (db.Discount, error)
-	DecrementDiscountUsage(ctx context.Context, id uuid.UUID) (db.Discount, error)
-	GetStoreOwnerID(ctx context.Context) (uuid.UUID, error)
+	GetDiscount(ctx context.Context, arg db.GetDiscountParams) (db.Discount, error)
+	DecrementDiscountUsage(ctx context.Context, arg db.DecrementDiscountUsageParams) (db.Discount, error)
+	GetStoreOwnerID(ctx context.Context, storeID int32) (uuid.UUID, error)
 	InsertAuditLog(ctx context.Context, arg db.InsertAuditLogParams) (uuid.UUID, error)
 }
 
@@ -88,10 +88,11 @@ func (s *Service) GetVoidSettings(
 	ctx context.Context,
 	_ *connect.Request[posv1.GetVoidSettingsRequest],
 ) (*connect.Response[posv1.GetVoidSettingsResponse], error) {
-	if _, ok := auth.FromContext(ctx); !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sesi tidak valid, silakan login kembali"))
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
 	}
-	row, err := s.voidQueries().GetVoidSettings(ctx)
+	row, err := s.voidQueries().GetVoidSettings(ctx, storeID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return connect.NewResponse(&posv1.GetVoidSettingsResponse{
 			Settings: &posv1.VoidSettings{
@@ -118,13 +119,17 @@ func (s *Service) SetVoidPin(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	newPin := strings.TrimSpace(req.Msg.NewPin)
 	if !pinRegex.MatchString(newPin) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("PIN harus berupa 6 digit angka"))
 	}
 
 	vq := s.voidQueries()
-	settings, err := vq.GetVoidSettings(ctx)
+	settings, err := vq.GetVoidSettings(ctx, storeID)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -142,7 +147,10 @@ func (s *Service) SetVoidPin(
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	if err := vq.UpdateVoidPinHash(ctx, pgtype.Text{String: string(hash), Valid: true}); err != nil {
+	if err := vq.UpdateVoidPinHash(ctx, db.UpdateVoidPinHashParams{
+		StoreID:     storeID,
+		VoidPinHash: pgtype.Text{String: string(hash), Valid: true},
+	}); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	return connect.NewResponse(&posv1.SetVoidPinResponse{HasPin: true}), nil
@@ -155,17 +163,24 @@ func (s *Service) UpdateVoidSettings(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	mins := req.Msg.EmployeeVoidWindowMinutes
 	if mins <= 0 || mins > maxVoidWindow {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("batas waktu void harus antara 1 menit dan 1 tahun"))
 	}
 
 	vq := s.voidQueries()
-	savedMins, err := vq.UpdateVoidWindowMinutes(ctx, mins)
+	savedMins, err := vq.UpdateVoidWindowMinutes(ctx, db.UpdateVoidWindowMinutesParams{
+		StoreID:                   storeID,
+		EmployeeVoidWindowMinutes: mins,
+	})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	settings, _ := vq.GetVoidSettings(ctx)
+	settings, _ := vq.GetVoidSettings(ctx, storeID)
 	return connect.NewResponse(&posv1.UpdateVoidSettingsResponse{
 		Settings: &posv1.VoidSettings{
 			HasPin:                    strings.TrimSpace(settings.VoidPinHash) != "",
@@ -181,6 +196,10 @@ func (s *Service) VoidSale(
 	caller, ok := auth.FromContext(ctx)
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sesi tidak valid, silakan login kembali"))
+	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
 	}
 
 	m := req.Msg
@@ -198,7 +217,7 @@ func (s *Service) VoidSale(
 	}
 
 	vq := s.voidQueries()
-	settings, err := vq.GetVoidSettings(ctx)
+	settings, err := vq.GetVoidSettings(ctx, storeID)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -210,7 +229,7 @@ func (s *Service) VoidSale(
 		if strings.TrimSpace(settings.VoidPinHash) == "" {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("Hubungi pemilik toko untuk mengatur PIN"))
 		}
-		rlKey := fmt.Sprintf("void_pin:store1:%s", caller.ID.String())
+		rlKey := fmt.Sprintf("void_pin:store:%d:%s", storeID, caller.ID.String())
 		if s.rl != nil {
 			locked, rlErr := s.rl.IsLocked(ctx, rlKey, pinMaxAttempts)
 			if rlErr == nil && locked {
@@ -243,7 +262,10 @@ func (s *Service) VoidSale(
 	)
 
 	err = s.runVoidTx(ctx, func(qtx voidStore) error {
-		saleRow, gErr := qtx.GetSaleForUpdate(ctx, saleID)
+		saleRow, gErr := qtx.GetSaleForUpdate(ctx, db.GetSaleForUpdateParams{
+			ID:      saleID,
+			StoreID: storeID,
+		})
 		if errors.Is(gErr, pgx.ErrNoRows) {
 			return connect.NewError(connect.CodeNotFound, errors.New("transaksi tidak ditemukan"))
 		}
@@ -265,7 +287,7 @@ func (s *Service) VoidSale(
 			if saleRow.CreatedAt.Valid && now.Sub(saleRow.CreatedAt.Time) > time.Duration(settings.EmployeeVoidWindowMinutes)*time.Minute {
 				return connect.NewError(connect.CodePermissionDenied, errors.New("Batas waktu pembatalan transaksi sudah lewat"))
 			}
-			if ownerID, oErr := qtx.GetStoreOwnerID(ctx); oErr == nil && ownerID != uuid.Nil {
+			if ownerID, oErr := qtx.GetStoreOwnerID(ctx, storeID); oErr == nil && ownerID != uuid.Nil {
 				authorizedBy = ownerID
 			}
 		}
@@ -280,6 +302,7 @@ func (s *Service) VoidSale(
 			VoidNote:       note,
 			RefundAmount:   saleRow.Total,
 			RefundMethod:   saleRow.PaymentMethod,
+			StoreID:        storeID,
 		})
 		if mErr != nil {
 			return connect.NewError(connect.CodeInternal, mErr)
@@ -287,7 +310,10 @@ func (s *Service) VoidSale(
 
 		// Kembalikan stok HANYA untuk item yang benar-benar dikurangi saat penjualan.
 		saleUUID := pgtype.UUID{Bytes: saleID, Valid: true}
-		moves, mvErr := qtx.ListSaleStockMovements(ctx, saleUUID)
+		moves, mvErr := qtx.ListSaleStockMovements(ctx, db.ListSaleStockMovementsParams{
+			ReferenceID: saleUUID,
+			StoreID:     storeID,
+		})
 		if mvErr != nil {
 			return connect.NewError(connect.CodeInternal, mvErr)
 		}
@@ -297,13 +323,15 @@ func (s *Service) VoidSale(
 				continue
 			}
 			updated, uErr := qtx.UpdateProductStockDelta(ctx, db.UpdateProductStockDeltaParams{
-				ID:    mv.ProductID,
-				Delta: restoreQty,
+				ID:      mv.ProductID,
+				StoreID: caller.StoreID,
+				Delta:   restoreQty,
 			})
 			if uErr != nil {
 				return connect.NewError(connect.CodeInternal, uErr)
 			}
 			if _, iErr := qtx.InsertStockMovement(ctx, db.InsertStockMovementParams{
+				StoreID:       caller.StoreID,
 				ProductID:     mv.ProductID,
 				Type:          "adjustment",
 				QuantityDelta: restoreQty,
@@ -324,9 +352,9 @@ func (s *Service) VoidSale(
 		// Kembalikan kuota kupon hanya jika diskon bertipe coupon.
 		if saleRow.DiscountID.Valid {
 			dID := uuid.UUID(saleRow.DiscountID.Bytes)
-			d, dErr := qtx.GetDiscount(ctx, dID)
+			d, dErr := qtx.GetDiscount(ctx, db.GetDiscountParams{ID: dID, StoreID: caller.StoreID})
 			if dErr == nil && d.Trigger == "coupon" {
-				if _, decErr := qtx.DecrementDiscountUsage(ctx, dID); decErr != nil {
+				if _, decErr := qtx.DecrementDiscountUsage(ctx, db.DecrementDiscountUsageParams{ID: dID, StoreID: caller.StoreID}); decErr != nil {
 					return connect.NewError(connect.CodeInternal, decErr)
 				}
 				couponRestored = true
@@ -353,7 +381,7 @@ func (s *Service) VoidSale(
 		}
 		ua := strings.TrimSpace(req.Header().Get("User-Agent"))
 		if _, aErr := qtx.InsertAuditLog(ctx, db.InsertAuditLogParams{
-			StoreID:    1,
+			StoreID:    storeID,
 			ActorID:    caller.ID,
 			ActorRole:  caller.Role,
 			Action:     "void_sale",
@@ -388,7 +416,7 @@ func (s *Service) VoidSale(
 			CouponCode:     voidedSale.CouponCode,
 			EventType:      "void",
 		}
-		if pubErr := s.pub.PublishSale(ctx, ev); pubErr != nil {
+		if pubErr := s.pub.PublishSale(ctx, storeID, ev); pubErr != nil {
 			log.Printf("gagal publish event void %s: %v", voidedSale.ReceiptNo, pubErr)
 		}
 	}

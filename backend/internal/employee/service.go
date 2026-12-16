@@ -2,8 +2,12 @@ package employee
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"log"
+	"net/http"
 	"net/mail"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -16,6 +20,7 @@ import (
 	posv1 "github.com/syahridho/pos/gen/pos/v1"
 	"github.com/syahridho/pos/internal/auth"
 	"github.com/syahridho/pos/internal/db"
+	"github.com/syahridho/pos/internal/mailer"
 )
 
 const (
@@ -25,8 +30,9 @@ const (
 
 // Store adalah query yang dipakai service; *db.Queries memenuhinya.
 type Store interface {
-	GetEmployee(ctx context.Context, id uuid.UUID) (db.Employee, error)
-	ListEmployees(ctx context.Context) ([]db.Employee, error)
+	GetEmployeeByIDInStore(ctx context.Context, arg db.GetEmployeeByIDInStoreParams) (db.Employee, error)
+	GetEmployeeByEmail(ctx context.Context, email string) (db.Employee, error)
+	ListEmployees(ctx context.Context, storeID int32) ([]db.Employee, error)
 	CreateEmployee(ctx context.Context, arg db.CreateEmployeeParams) (db.Employee, error)
 	UpdateEmployee(ctx context.Context, arg db.UpdateEmployeeParams) (db.Employee, error)
 	RemoveEmployee(ctx context.Context, arg db.RemoveEmployeeParams) (db.Employee, error)
@@ -37,14 +43,48 @@ type SessionRevoker interface {
 	DeleteSessionsByEmployee(ctx context.Context, employeeID uuid.UUID) error
 }
 
-type Service struct {
-	q        Store
-	sessions SessionRevoker
-	limiter  auth.RateLimiter
+// InviteTokenStore adalah subset query token autentikasi untuk undangan dan pencabutan token.
+type InviteTokenStore interface {
+	InsertAuthToken(ctx context.Context, arg db.InsertAuthTokenParams) (db.AuthToken, error)
+	RevokeActiveAuthTokensByEmployee(ctx context.Context, employeeID pgtype.UUID) error
+	RevokeActiveAuthTokensByEmployeeAndKind(ctx context.Context, arg db.RevokeActiveAuthTokensByEmployeeAndKindParams) error
 }
 
-func NewService(q Store, sessions SessionRevoker, limiter auth.RateLimiter) *Service {
-	return &Service{q: q, sessions: sessions, limiter: limiter}
+// InviteMailConfig mengatur pengiriman email undangan karyawan (K7, K9).
+type InviteMailConfig struct {
+	Mailer                mailer.Dispatcher
+	TokenStore            InviteTokenStore
+	AppBaseURL            string
+	TrustedProxies        []netip.Prefix
+	MailLimitPerEmailHour int
+	MailCooldownSec       int
+	MailLimitPerIPHour    int
+}
+
+type ServiceOption func(*Service)
+
+func WithInviteMail(cfg InviteMailConfig) ServiceOption {
+	return func(s *Service) {
+		s.inviteCfg = cfg
+	}
+}
+
+type Service struct {
+	q         Store
+	sessions  SessionRevoker
+	limiter   auth.RateLimiter
+	inviteCfg InviteMailConfig
+}
+
+func NewService(q Store, sessions SessionRevoker, limiter auth.RateLimiter, opts ...ServiceOption) *Service {
+	s := &Service{q: q, sessions: sessions, limiter: limiter}
+	if ts, ok := q.(InviteTokenStore); ok {
+		s.inviteCfg.TokenStore = ts
+	}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 func (s *Service) GetMe(
@@ -65,7 +105,11 @@ func (s *Service) ListEmployees(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
-	rows, err := s.q.ListEmployees(ctx)
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.q.ListEmployees(ctx, storeID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -81,6 +125,10 @@ func (s *Service) CreateEmployee(
 	req *connect.Request[posv1.CreateEmployeeRequest],
 ) (*connect.Response[posv1.CreateEmployeeResponse], error) {
 	if err := auth.RequireOwner(ctx); err != nil {
+		return nil, err
+	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
 		return nil, err
 	}
 	caller, _ := auth.FromContext(ctx)
@@ -105,7 +153,18 @@ func (s *Service) CreateEmployee(
 		return nil, invalid("role harus owner atau cashier")
 	}
 
+	// Cek keunikan email lintas toko tanpa membocorkan nama toko lain.
+	if existing, gErr := s.q.GetEmployeeByEmail(ctx, email); gErr == nil {
+		if existing.StoreID != storeID {
+			return nil, connect.NewError(connect.CodeAlreadyExists, errors.New("Email ini sudah terdaftar di toko lain"))
+		}
+		return nil, connect.NewError(connect.CodeAlreadyExists, errors.New("email sudah terdaftar"))
+	} else if !errors.Is(gErr, pgx.ErrNoRows) {
+		return nil, connect.NewError(connect.CodeInternal, gErr)
+	}
+
 	emp, err := s.q.CreateEmployee(ctx, db.CreateEmployeeParams{
+		StoreID:   storeID,
 		Name:      strings.TrimSpace(req.Msg.Name),
 		Email:     email,
 		Phone:     strings.TrimSpace(req.Msg.Phone),
@@ -115,12 +174,108 @@ func (s *Service) CreateEmployee(
 		InvitedBy: pgtype.UUID{Bytes: caller.ID, Valid: caller.ID != uuid.Nil},
 	})
 	if isUniqueViolation(err) {
+		if existing, gErr := s.q.GetEmployeeByEmail(ctx, email); gErr == nil && existing.StoreID != storeID {
+			return nil, connect.NewError(connect.CodeAlreadyExists, errors.New("Email ini sudah terdaftar di toko lain"))
+		}
 		return nil, connect.NewError(connect.CodeAlreadyExists, errors.New("email sudah terdaftar"))
 	}
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
+
+	// K9: Kirim email undangan (token 72 jam) secara asinkron tanpa membocorkan tautan ke owner.
+	s.enqueueInviteEmail(ctx, emp, "")
+
 	return connect.NewResponse(&posv1.CreateEmployeeResponse{Employee: toProto(emp)}), nil
+}
+
+func (s *Service) enqueueInviteEmail(ctx context.Context, emp db.Employee, clientIP string) {
+	if s.inviteCfg.Mailer == nil || s.inviteCfg.TokenStore == nil {
+		return
+	}
+	if !auth.CheckEmailSendRateLimit(
+		ctx,
+		s.limiter,
+		emp.Email,
+		clientIP,
+		s.inviteCfg.MailLimitPerEmailHour,
+		s.inviteCfg.MailCooldownSec,
+		s.inviteCfg.MailLimitPerIPHour,
+	) {
+		log.Printf("security event=mail_rate_limited kind=invite employee_id=%s store_id=%d", emp.ID, emp.StoreID)
+		return
+	}
+	empUUID := pgtype.UUID{Bytes: emp.ID, Valid: true}
+	_ = s.inviteCfg.TokenStore.RevokeActiveAuthTokensByEmployeeAndKind(ctx, db.RevokeActiveAuthTokensByEmployeeAndKindParams{
+		EmployeeID: empUUID,
+		Kind:       auth.TokenKindInvite,
+	})
+	rawTok, tokHash, err := auth.GenerateAuthToken()
+	if err != nil {
+		return
+	}
+	if _, err := s.inviteCfg.TokenStore.InsertAuthToken(ctx, db.InsertAuthTokenParams{
+		StoreID:    pgtype.Int4{Int32: emp.StoreID, Valid: true},
+		EmployeeID: empUUID,
+		Email:      emp.Email,
+		Kind:       auth.TokenKindInvite,
+		TokenHash:  tokHash,
+		ExpiresAt:  pgtype.Timestamptz{Time: time.Now().Add(auth.InviteTokenTTL), Valid: true},
+	}); err != nil {
+		return
+	}
+	_ = s.inviteCfg.Mailer.Enqueue(mailer.BuildInviteEmail(s.inviteCfg.AppBaseURL, emp.Email, rawTok))
+}
+
+// ResendInviteHandler melayani POST /auth/employees/{id}/resend-invite (khusus owner, store_id dari sesi, K9).
+func (s *Service) ResendInviteHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeHTTPJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "Hanya metode POST yang didukung."})
+		return
+	}
+	if err := auth.RequireOwner(r.Context()); err != nil {
+		writeHTTPJSON(w, http.StatusForbidden, map[string]string{"error": "Aksi ini hanya untuk pemilik toko."})
+		return
+	}
+	storeID, err := auth.StoreIDFromContext(r.Context())
+	if err != nil {
+		writeHTTPJSON(w, http.StatusUnauthorized, map[string]string{"error": "Sesi tidak valid."})
+		return
+	}
+	idStr := strings.TrimSpace(r.PathValue("id"))
+	empID, err := uuid.Parse(idStr)
+	if err != nil {
+		writeHTTPJSON(w, http.StatusBadRequest, map[string]string{"error": "ID karyawan tidak valid."})
+		return
+	}
+	emp, err := s.q.GetEmployeeByIDInStore(r.Context(), db.GetEmployeeByIDInStoreParams{
+		ID:      empID,
+		StoreID: storeID,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeHTTPJSON(w, http.StatusNotFound, map[string]string{"error": "Karyawan tidak ditemukan."})
+		return
+	}
+	if err != nil {
+		writeHTTPJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal memuat data karyawan."})
+		return
+	}
+	if emp.Status != "pending" {
+		writeHTTPJSON(w, http.StatusBadRequest, map[string]string{"error": "Undangan hanya dapat dikirim ulang untuk karyawan yang belum aktif."})
+		return
+	}
+
+	clientIP := auth.ClientIP(r, s.inviteCfg.TrustedProxies)
+	s.enqueueInviteEmail(r.Context(), emp, clientIP)
+
+	// K7: selalu balas sukses generik walau batas kirim tercapai.
+	writeHTTPJSON(w, http.StatusOK, map[string]string{"message": "Undangan telah dikirim ulang."})
+}
+
+func writeHTTPJSON(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(body)
 }
 
 func (s *Service) UpdateEmployee(
@@ -128,6 +283,10 @@ func (s *Service) UpdateEmployee(
 	req *connect.Request[posv1.UpdateEmployeeRequest],
 ) (*connect.Response[posv1.UpdateEmployeeResponse], error) {
 	if err := auth.RequireOwner(ctx); err != nil {
+		return nil, err
+	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
 		return nil, err
 	}
 
@@ -150,9 +309,13 @@ func (s *Service) UpdateEmployee(
 		Phone:    strings.TrimSpace(req.Msg.Phone),
 		Role:     role,
 		IsActive: req.Msg.IsActive,
+		StoreID:  storeID,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		if _, getErr := s.q.GetEmployee(ctx, id); errors.Is(getErr, pgx.ErrNoRows) {
+		if _, getErr := s.q.GetEmployeeByIDInStore(ctx, db.GetEmployeeByIDInStoreParams{
+			ID:      id,
+			StoreID: storeID,
+		}); errors.Is(getErr, pgx.ErrNoRows) {
 			return nil, connect.NewError(connect.CodeNotFound, errors.New("karyawan tidak ditemukan"))
 		}
 		return nil, connect.NewError(connect.CodeFailedPrecondition,
@@ -162,10 +325,15 @@ func (s *Service) UpdateEmployee(
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
-	// Sesi karyawan yang dinonaktifkan langsung tidak berlaku.
-	if !emp.IsActive && s.sessions != nil {
-		if err := s.sessions.DeleteSessionsByEmployee(ctx, emp.ID); err != nil {
-			return nil, connect.NewError(connect.CodeInternal, err)
+	// Sesi dan token aktif karyawan yang dinonaktifkan langsung dicabut (K10).
+	if !emp.IsActive {
+		if s.inviteCfg.TokenStore != nil {
+			_ = s.inviteCfg.TokenStore.RevokeActiveAuthTokensByEmployee(ctx, pgtype.UUID{Bytes: emp.ID, Valid: true})
+		}
+		if s.sessions != nil {
+			if err := s.sessions.DeleteSessionsByEmployee(ctx, emp.ID); err != nil {
+				return nil, connect.NewError(connect.CodeInternal, err)
+			}
 		}
 	}
 
@@ -179,6 +347,10 @@ func (s *Service) RemoveEmployee(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	caller, _ := auth.FromContext(ctx)
 
 	id, err := uuid.Parse(req.Msg.Id)
@@ -190,11 +362,15 @@ func (s *Service) RemoveEmployee(
 	}
 
 	emp, err := s.q.RemoveEmployee(ctx, db.RemoveEmployeeParams{
-		ID:   id,
-		ID_2: caller.ID,
+		ID:      id,
+		ID_2:    caller.ID,
+		StoreID: storeID,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		if _, getErr := s.q.GetEmployee(ctx, id); errors.Is(getErr, pgx.ErrNoRows) {
+		if _, getErr := s.q.GetEmployeeByIDInStore(ctx, db.GetEmployeeByIDInStoreParams{
+			ID:      id,
+			StoreID: storeID,
+		}); errors.Is(getErr, pgx.ErrNoRows) {
 			return nil, connect.NewError(connect.CodeNotFound, errors.New("karyawan tidak ditemukan"))
 		}
 		return nil, connect.NewError(connect.CodeFailedPrecondition,
@@ -204,6 +380,9 @@ func (s *Service) RemoveEmployee(
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
+	if s.inviteCfg.TokenStore != nil {
+		_ = s.inviteCfg.TokenStore.RevokeActiveAuthTokensByEmployee(ctx, pgtype.UUID{Bytes: emp.ID, Valid: true})
+	}
 	if s.sessions != nil {
 		if err := s.sessions.DeleteSessionsByEmployee(ctx, emp.ID); err != nil {
 			return nil, connect.NewError(connect.CodeInternal, err)

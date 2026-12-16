@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LogOut, Settings } from "lucide-react";
+import { KeyRound, LogOut, Settings } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -31,6 +31,7 @@ type UserMenuProps = {
   isOffline?: boolean;
   onNavigate: (path: string) => void;
   onOpenReceiptSettings?: () => void;
+  onOpenPasswordSettings?: () => void;
   onSignOut: () => void;
 };
 
@@ -41,6 +42,7 @@ export function UserMenu({
   isOffline = false,
   onNavigate,
   onOpenReceiptSettings,
+  onOpenPasswordSettings,
   onSignOut,
 }: UserMenuProps) {
   const [imgError, setImgError] = useState(false);
@@ -120,6 +122,21 @@ export function UserMenu({
             >
               <Settings />
               Pengaturan Toko
+            </DropdownMenuItem>
+          </>
+        ) : null}
+
+        {onOpenPasswordSettings ? (
+          <>
+            {!(employee.role === "owner" && onOpenReceiptSettings) && (
+              <DropdownMenuSeparator />
+            )}
+            <DropdownMenuItem
+              disabled={isOffline}
+              onClick={onOpenPasswordSettings}
+            >
+              <KeyRound />
+              {employee.hasPassword ? "Ubah password" : "Buat password"}
             </DropdownMenuItem>
           </>
         ) : null}

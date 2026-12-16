@@ -2,7 +2,7 @@
 import { createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 
-import type { Employee } from "@/lib/auth";
+import type { Employee, PendingRegistrationProfile } from "@/lib/auth";
 import type {
   ReceiptData,
   StoreReceiptSettingsData,
@@ -95,6 +95,7 @@ function normalizeStatus(status?: string): Employee["status"] {
 function toEmployee(message: EmployeeMessage): Employee {
   return {
     id: message.id,
+    storeId: 0,
     name: message.name,
     email: message.email,
     phone: message.phone,
@@ -105,11 +106,52 @@ function toEmployee(message: EmployeeMessage): Employee {
   };
 }
 
-/** Memulihkan sesi dari cookie; gagal berarti belum login. */
+type RawAuthEmployee = Partial<Employee> & {
+  storeId?: number;
+  hasPassword?: boolean;
+  alreadyRegistered?: boolean;
+  error?: string;
+};
+
+function parseAuthEmployee(
+  data: RawAuthEmployee,
+  httpStatus: number,
+): Employee {
+  if (!data.id) {
+    throw new ApiError(httpStatus, "Respons autentikasi tidak valid.");
+  }
+  return {
+    id: data.id,
+    storeId: Number(data.storeId) || 1,
+    name: data.name ?? "",
+    email: data.email ?? "",
+    phone: data.phone ?? "",
+    role: data.role === "owner" ? "owner" : "cashier",
+    status: normalizeStatus(data.status),
+    avatarUrl: data.avatarUrl ?? "",
+    hasPassword: Boolean(data.hasPassword),
+  };
+}
+
+/** Memulihkan sesi dari cookie lewat GET /auth/me (mengembalikan storeId); 401 berarti belum login. */
 export async function getMe(): Promise<Employee> {
-  const response = await employeeClient.getMe({});
-  if (!response.employee) throw new Error("Data karyawan kosong.");
-  return toEmployee(response.employee);
+  const res = await fetch(`${API_URL}/auth/me`, {
+    method: "GET",
+    credentials: "include",
+    headers: { Accept: "application/json" },
+  });
+
+  let data: RawAuthEmployee = {};
+  try {
+    data = await res.json();
+  } catch {
+    // Respons bukan JSON.
+  }
+
+  if (!res.ok) {
+    throw new ApiError(res.status, data.error ?? "Sesi tidak valid.");
+  }
+  return parseAuthEmployee(data, res.status);
 }
 
 export async function listEmployees(): Promise<Employee[]> {
@@ -293,15 +335,40 @@ export async function updateVoidSettings(
   };
 }
 
-export async function loginWithGoogle(credential: string): Promise<Employee> {
+/** Memeriksa apakah pendaftaran toko baru sedang dibuka (publik, tanpa sesi). */
+export async function getRegistrationStatus(): Promise<boolean> {
+  const res = await fetch(`${API_URL}/auth/registration-status`, {
+    method: "GET",
+    headers: { Accept: "application/json" },
+  });
+  if (!res.ok) return false;
+  try {
+    const data = (await res.json()) as { open?: boolean };
+    return Boolean(data.open);
+  } catch {
+    return false;
+  }
+}
+
+export type GoogleLoginResult =
+  | { status: "authenticated"; employee: Employee; alreadyRegistered?: boolean }
+  | { status: "needs_registration"; profile: PendingRegistrationProfile };
+
+export async function loginWithGoogle(
+  credential: string,
+  intent?: "register",
+): Promise<GoogleLoginResult> {
   const res = await fetch(`${API_URL}/auth/google`, {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ credential }),
+    body: JSON.stringify(intent ? { credential, intent } : { credential }),
   });
 
-  let data: Partial<Employee> & { error?: string } = {};
+  let data: Omit<RawAuthEmployee, "status"> & {
+    status?: string;
+    profile?: Partial<PendingRegistrationProfile>;
+  } = {};
   try {
     data = await res.json();
   } catch {
@@ -311,19 +378,241 @@ export async function loginWithGoogle(credential: string): Promise<Employee> {
   if (!res.ok) {
     throw new ApiError(res.status, data.error ?? "Login gagal. Coba lagi.");
   }
-  if (!data.id) {
-    throw new ApiError(res.status, "Respons login tidak valid.");
+
+  if (data.status === "needs_registration" && data.profile?.email) {
+    return {
+      status: "needs_registration",
+      profile: {
+        email: data.profile.email,
+        name: data.profile.name ?? "",
+        avatarUrl: data.profile.avatarUrl ?? "",
+        authMethod: "google",
+      },
+    };
   }
 
   return {
-    id: data.id,
-    name: data.name ?? "",
-    email: data.email ?? "",
-    phone: data.phone ?? "",
-    role: data.role === "owner" ? "owner" : "cashier",
-    status: normalizeStatus(data.status),
-    avatarUrl: data.avatarUrl ?? "",
+    status: "authenticated",
+    employee: parseAuthEmployee(
+      { ...data, status: normalizeStatus(data.status) },
+      res.status,
+    ),
+    alreadyRegistered: Boolean(data.alreadyRegistered),
   };
+}
+
+export async function loginWithPassword(
+  email: string,
+  password: string,
+): Promise<Employee> {
+  const res = await fetch(`${API_URL}/auth/login`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+
+  let data: RawAuthEmployee = {};
+  try {
+    data = await res.json();
+  } catch {
+    // Respons bukan JSON.
+  }
+
+  if (!res.ok) {
+    throw new ApiError(res.status, data.error ?? "Email atau password salah.");
+  }
+  return parseAuthEmployee(data, res.status);
+}
+
+export async function registerWithEmail(
+  email: string,
+): Promise<{ message: string }> {
+  const res = await fetch(`${API_URL}/auth/register-email`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
+  let data: { message?: string; error?: string } = {};
+  try {
+    data = await res.json();
+  } catch {
+    // Respons bukan JSON.
+  }
+  if (!res.ok) {
+    throw new ApiError(res.status, data.error ?? "Gagal mengirim email verifikasi.");
+  }
+  return { message: data.message ?? "Cek email Anda untuk melanjutkan." };
+}
+
+export async function verifyEmailToken(
+  token: string,
+): Promise<PendingRegistrationProfile> {
+  const res = await fetch(`${API_URL}/auth/verify-email`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token }),
+  });
+  let data: {
+    profile?: Partial<PendingRegistrationProfile>;
+    error?: string;
+  } = {};
+  try {
+    data = await res.json();
+  } catch {
+    // Respons bukan JSON.
+  }
+  if (!res.ok || !data.profile?.email) {
+    throw new ApiError(
+      res.status,
+      data.error ?? "Tautan verifikasi tidak valid atau sudah kedaluwarsa.",
+    );
+  }
+  return {
+    email: data.profile.email,
+    name: data.profile.name ?? "",
+    avatarUrl: data.profile.avatarUrl ?? "",
+    authMethod: "email",
+  };
+}
+
+export async function requestPasswordReset(
+  email: string,
+): Promise<{ message: string }> {
+  const res = await fetch(`${API_URL}/auth/forgot-password`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
+  let data: { message?: string; error?: string } = {};
+  try {
+    data = await res.json();
+  } catch {
+    // Respons bukan JSON.
+  }
+  if (!res.ok) {
+    throw new ApiError(res.status, data.error ?? "Gagal memproses permintaan.");
+  }
+  return {
+    message:
+      data.message ??
+      "Jika email terdaftar, tautan atur ulang password telah dikirim.",
+  };
+}
+
+export async function setPasswordWithToken(
+  token: string,
+  password: string,
+): Promise<{ message: string }> {
+  const res = await fetch(`${API_URL}/auth/set-password`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token, password }),
+  });
+  let data: { message?: string; error?: string } = {};
+  try {
+    data = await res.json();
+  } catch {
+    // Respons bukan JSON.
+  }
+  if (!res.ok) {
+    throw new ApiError(
+      res.status,
+      data.error ?? "Tautan tidak valid atau sudah kedaluwarsa.",
+    );
+  }
+  return {
+    message: data.message ?? "Password berhasil disimpan. Silakan masuk.",
+  };
+}
+
+export async function changeAccountPassword(input: {
+  currentPassword?: string;
+  newPassword: string;
+  googleCredential?: string;
+}): Promise<{ message: string }> {
+  const res = await fetch(`${API_URL}/auth/change-password`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (res.status === 401) {
+    // Jangan otomatis logout bila hanya password saat ini yang salah; cek body error.
+  }
+  let data: { message?: string; error?: string } = {};
+  try {
+    data = await res.json();
+  } catch {
+    // Respons bukan JSON.
+  }
+  if (!res.ok) {
+    throw new ApiError(res.status, data.error ?? "Gagal memperbarui password.");
+  }
+  return { message: data.message ?? "Password berhasil diperbarui." };
+}
+
+export async function resendEmployeeInvite(
+  employeeId: string,
+): Promise<{ message: string }> {
+  const res = await fetch(
+    `${API_URL}/auth/employees/${encodeURIComponent(employeeId)}/resend-invite`,
+    {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+    },
+  );
+  if (res.status === 401) onUnauthenticated?.();
+  let data: { message?: string; error?: string } = {};
+  try {
+    data = await res.json();
+  } catch {
+    // Respons bukan JSON.
+  }
+  if (!res.ok) {
+    throw new ApiError(
+      res.status,
+      data.error ?? "Gagal mengirim ulang undangan.",
+    );
+  }
+  return { message: data.message ?? "Undangan telah dikirim ulang." };
+}
+
+export async function registerStore(input: {
+  storeName: string;
+  ownerName: string;
+  phone?: string;
+  password?: string;
+}): Promise<Employee> {
+  const res = await fetch(`${API_URL}/auth/register-store`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeName: input.storeName,
+      ownerName: input.ownerName,
+      ...(input.phone ? { phone: input.phone } : {}),
+      ...(input.password ? { password: input.password } : {}),
+    }),
+  });
+
+  let data: RawAuthEmployee = {};
+  try {
+    data = await res.json();
+  } catch {
+    // Respons bukan JSON.
+  }
+
+  if (!res.ok) {
+    throw new ApiError(res.status, data.error ?? "Gagal membuat toko. Coba lagi.");
+  }
+
+  return parseAuthEmployee(data, res.status);
 }
 
 export async function logout(): Promise<void> {
@@ -363,4 +652,213 @@ export async function uploadImage(file: File): Promise<string> {
   }
 
   return data.image_url;
+}
+
+// ============================================================================
+// Platform Admin API (/api/admin/* — memakai cookie terpisah pos_admin_session)
+// ============================================================================
+
+export type PlatformAdminUser = {
+  id: string;
+  email: string;
+  name: string;
+};
+
+export type AdminOverviewData = {
+  totalStores: number;
+  activeStores: number;
+  suspendedStores: number;
+  newStores7d: number;
+  totalEmployees: number;
+  totalProducts: number;
+  todaySalesCount: number;
+  todayRevenue: number;
+  monthSalesCount: number;
+  monthRevenue: number;
+};
+
+export type AdminStoreSummary = {
+  id: number;
+  name: string;
+  status: string;
+  suspendedReason: string;
+  ownerName: string;
+  ownerEmail: string;
+  employeeCount: number;
+  productCount: number;
+  salesCount30d: number;
+  revenue30d: number;
+  createdAt: string;
+  suspendedAt: string;
+  lastSaleAt: string;
+};
+
+export type AdminStoreDetail = {
+  store: {
+    id: number;
+    name: string;
+    status: string;
+    suspendedReason: string;
+    suspendedAt: string;
+    createdAt: string;
+    ownerName: string;
+    ownerEmail: string;
+    phone: string;
+    address: string;
+    stockFeatureEnabled: boolean;
+    employeeCount: number;
+    productCount: number;
+    totalSalesCount: number;
+    totalRevenue: number;
+    openShiftsCount: number;
+    lastSaleAt: string;
+  };
+  employees: {
+    id: string;
+    name: string;
+    email: string;
+    role: string;
+    status: string;
+    isActive: boolean;
+    createdAt: string;
+  }[];
+};
+
+export type AdminRegistrationSettings = {
+  registrationEnabled: boolean;
+  registrationAllowlist: string;
+  source: string;
+  updatedAt: string;
+  message?: string;
+};
+
+export type AdminAuditLogItem = {
+  id: string;
+  adminEmail: string;
+  adminName: string;
+  action: string;
+  targetStoreId: number | null;
+  targetStoreName: string;
+  reason: string;
+  ip: string;
+  createdAt: string;
+};
+
+export type AdminSystemHealth = {
+  databaseOk: boolean;
+  redisOk: boolean;
+  redisMemory: string;
+  smtpConfigured: boolean;
+  uploadFiles: number;
+  uploadBytes: number;
+};
+
+async function adminFetchJSON<T>(
+  path: string,
+  init?: RequestInit,
+): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`, {
+    ...init,
+    credentials: "include",
+    headers: {
+      Accept: "application/json",
+      ...(init?.body ? { "Content-Type": "application/json" } : {}),
+      ...init?.headers,
+    },
+  });
+  if (res.status === 204) return undefined as T;
+  let data: Record<string, unknown> = {};
+  try {
+    data = (await res.json()) as Record<string, unknown>;
+  } catch {
+    // Non-JSON response
+  }
+  if (!res.ok) {
+    throw new ApiError(
+      res.status,
+      typeof data.error === "string"
+        ? data.error
+        : "Permintaan admin gagal.",
+    );
+  }
+  return data as T;
+}
+
+export function adminLogin(email: string, password: string) {
+  return adminFetchJSON<PlatformAdminUser>("/api/admin/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+export function adminLogout() {
+  return adminFetchJSON<void>("/api/admin/auth/logout", { method: "POST" });
+}
+
+export function adminGetMe() {
+  return adminFetchJSON<PlatformAdminUser>("/api/admin/auth/me");
+}
+
+export function adminGetOverview() {
+  return adminFetchJSON<AdminOverviewData>("/api/admin/overview");
+}
+
+export function adminListStores(params?: { q?: string; status?: string }) {
+  const qs = new URLSearchParams();
+  if (params?.q) qs.set("q", params.q);
+  if (params?.status) qs.set("status", params.status);
+  const query = qs.toString();
+  return adminFetchJSON<{ stores: AdminStoreSummary[] }>(
+    `/api/admin/stores${query ? `?${query}` : ""}`,
+  );
+}
+
+export function adminGetStoreDetail(id: number) {
+  return adminFetchJSON<AdminStoreDetail>(`/api/admin/stores/${id}`);
+}
+
+export function adminSuspendStore(id: number, reason: string) {
+  return adminFetchJSON<{ message: string; status: string }>(
+    `/api/admin/stores/${id}/suspend`,
+    { method: "POST", body: JSON.stringify({ reason }) },
+  );
+}
+
+export function adminActivateStore(id: number, reason: string) {
+  return adminFetchJSON<{ message: string; status: string }>(
+    `/api/admin/stores/${id}/activate`,
+    { method: "POST", body: JSON.stringify({ reason }) },
+  );
+}
+
+export function adminRevokeStoreSessions(id: number, reason: string) {
+  return adminFetchJSON<{ message: string; revokedEmployees: number }>(
+    `/api/admin/stores/${id}/revoke-sessions`,
+    { method: "POST", body: JSON.stringify({ reason }) },
+  );
+}
+
+export function adminGetRegistrationSettings() {
+  return adminFetchJSON<AdminRegistrationSettings>(
+    "/api/admin/settings/registration",
+  );
+}
+
+export function adminUpdateRegistrationSettings(input: {
+  registrationEnabled: boolean;
+  registrationAllowlist: string;
+  reason?: string;
+}) {
+  return adminFetchJSON<AdminRegistrationSettings>(
+    "/api/admin/settings/registration",
+    { method: "PUT", body: JSON.stringify(input) },
+  );
+}
+
+export function adminListAuditLogs() {
+  return adminFetchJSON<{ logs: AdminAuditLogItem[] }>("/api/admin/audit-logs");
+}
+
+export function adminGetSystemHealth() {
+  return adminFetchJSON<AdminSystemHealth>("/api/admin/system-health");
 }

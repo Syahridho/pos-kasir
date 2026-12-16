@@ -23,20 +23,25 @@ type fakeReceiptStore struct {
 	settings db.GetStoreReceiptSettingsRow
 }
 
-func (f *fakeReceiptStore) GetReceiptSale(_ context.Context, _ uuid.UUID) (db.GetReceiptSaleRow, error) {
+func (f *fakeReceiptStore) GetReceiptSale(_ context.Context, _ db.GetReceiptSaleParams) (db.GetReceiptSaleRow, error) {
 	return f.sale, f.saleErr
 }
 
-func (f *fakeReceiptStore) ListSaleItemsBySaleIDs(_ context.Context, _ []uuid.UUID) ([]db.ListSaleItemsBySaleIDsRow, error) {
+func (f *fakeReceiptStore) ListSaleItemsBySaleIDs(_ context.Context, _ db.ListSaleItemsBySaleIDsParams) ([]db.ListSaleItemsBySaleIDsRow, error) {
 	return f.items, nil
 }
 
-func (f *fakeReceiptStore) GetStoreReceiptSettings(_ context.Context) (db.GetStoreReceiptSettingsRow, error) {
+func (f *fakeReceiptStore) GetStoreReceiptSettings(_ context.Context, _ int32) (db.GetStoreReceiptSettingsRow, error) {
 	return f.settings, nil
 }
 
 func (f *fakeReceiptStore) UpdateStoreReceiptSettings(_ context.Context, arg db.UpdateStoreReceiptSettingsParams) (db.UpdateStoreReceiptSettingsRow, error) {
-	f.settings = db.GetStoreReceiptSettingsRow(arg)
+	f.settings = db.GetStoreReceiptSettingsRow{
+		StoreName:  arg.StoreName,
+		Address:    arg.Address,
+		Phone:      arg.Phone,
+		FooterText: arg.FooterText,
+	}
 	return db.UpdateStoreReceiptSettingsRow(f.settings), nil
 }
 
@@ -67,7 +72,7 @@ func TestGetReceipt(t *testing.T) {
 	}
 
 	t.Run("berhasil mengembalikan item dan total", func(t *testing.T) {
-		ctx := auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), Role: "cashier"})
+		ctx := auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), StoreID: 1, Role: "cashier"})
 		res, err := svc.GetReceipt(ctx, connect.NewRequest(&posv1.GetReceiptRequest{TransactionId: txID.String()}))
 		if err != nil {
 			t.Fatalf("err = %v", err)
@@ -94,7 +99,7 @@ func TestGetReceipt(t *testing.T) {
 
 	t.Run("transaksi tidak ada", func(t *testing.T) {
 		notFoundSvc := &Service{rq: &fakeReceiptStore{saleErr: pgx.ErrNoRows}}
-		ctx := auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), Role: "cashier"})
+		ctx := auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), StoreID: 1, Role: "cashier"})
 		_, err := notFoundSvc.GetReceipt(ctx, connect.NewRequest(&posv1.GetReceiptRequest{TransactionId: uuid.NewString()}))
 		var cerr *connect.Error
 		if !errors.As(err, &cerr) || cerr.Code() != connect.CodeNotFound {
@@ -106,7 +111,7 @@ func TestGetReceipt(t *testing.T) {
 func TestUpdateStoreReceiptSettingsRBAC(t *testing.T) {
 	svc := &Service{rq: &fakeReceiptStore{}}
 
-	cashierCtx := auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), Role: "cashier"})
+	cashierCtx := auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), StoreID: 1, Role: "cashier"})
 	_, err := svc.UpdateStoreReceiptSettings(cashierCtx, connect.NewRequest(&posv1.UpdateStoreReceiptSettingsRequest{
 		Settings: &posv1.StoreReceiptSettings{StoreName: "Toko Baru"},
 	}))
@@ -115,7 +120,7 @@ func TestUpdateStoreReceiptSettingsRBAC(t *testing.T) {
 		t.Fatalf("cashier update: err = %v, mau PermissionDenied", err)
 	}
 
-	ownerCtx := auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), Role: "owner"})
+	ownerCtx := auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), StoreID: 1, Role: "owner"})
 	res, err := svc.UpdateStoreReceiptSettings(ownerCtx, connect.NewRequest(&posv1.UpdateStoreReceiptSettingsRequest{
 		Settings: &posv1.StoreReceiptSettings{StoreName: "Toko Baru", FooterText: "Sampai jumpa"},
 	}))

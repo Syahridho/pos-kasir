@@ -132,7 +132,7 @@ func TestHTTPHandlerTokenValidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tokens := &stubTokenStore{tokens: map[string]uuid.UUID{}}
+	tokens := &stubTokenStore{tokens: map[string]stubTokenEntry{}}
 	h := NewHTTPHandler(nil, st, tokens)
 
 	req := httptest.NewRequest(http.MethodGet, "/proofs/missing-token", nil)
@@ -150,19 +150,24 @@ func TestHTTPHandlerTokenValidation(t *testing.T) {
 	}
 }
 
-type stubTokenStore struct {
-	tokens map[string]uuid.UUID
+type stubTokenEntry struct {
+	storeID int32
+	proofID uuid.UUID
 }
 
-func (s *stubTokenStore) SaveToken(_ context.Context, token string, proofID uuid.UUID, _ time.Duration) error {
-	s.tokens[token] = proofID
+type stubTokenStore struct {
+	tokens map[string]stubTokenEntry
+}
+
+func (s *stubTokenStore) SaveToken(_ context.Context, token string, storeID int32, proofID uuid.UUID, _ time.Duration) error {
+	s.tokens[token] = stubTokenEntry{storeID: storeID, proofID: proofID}
 	return nil
 }
 
-func (s *stubTokenStore) ResolveToken(_ context.Context, token string) (uuid.UUID, error) {
-	id, ok := s.tokens[token]
+func (s *stubTokenStore) ResolveToken(_ context.Context, token string) (int32, uuid.UUID, error) {
+	entry, ok := s.tokens[token]
 	if !ok {
-		return uuid.Nil, context.DeadlineExceeded
+		return 0, uuid.Nil, context.DeadlineExceeded
 	}
-	return id, nil
+	return entry.storeID, entry.proofID, nil
 }

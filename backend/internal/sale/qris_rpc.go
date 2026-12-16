@@ -20,8 +20,8 @@ import (
 )
 
 type qrisStore interface {
-	GetStoreQrisPayload(ctx context.Context) (string, error)
-	UpdateStoreQrisPayload(ctx context.Context, qrisStaticPayload string) (string, error)
+	GetStoreQrisPayload(ctx context.Context, storeID int32) (string, error)
+	UpdateStoreQrisPayload(ctx context.Context, arg db.UpdateStoreQrisPayloadParams) (string, error)
 }
 
 func (s *Service) qrisQueries() qrisStore {
@@ -38,8 +38,12 @@ func (s *Service) GetQrisSettings(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 
-	payload, err := s.qrisQueries().GetStoreQrisPayload(ctx)
+	payload, err := s.qrisQueries().GetStoreQrisPayload(ctx, storeID)
 	if errors.Is(err, pgx.ErrNoRows) || strings.TrimSpace(payload) == "" {
 		return connect.NewResponse(&posv1.GetQrisSettingsResponse{
 			Settings: &posv1.QrisSettings{Configured: false},
@@ -53,7 +57,7 @@ func (s *Service) GetQrisSettings(
 	var qrisProofEnabled bool
 	if s.q != nil {
 		var pErr error
-		qrisProofEnabled, pErr = s.q.GetQrisProofPolicy(ctx)
+		qrisProofEnabled, pErr = s.q.GetQrisProofPolicy(ctx, storeID)
 		if pErr != nil && !errors.Is(pErr, pgx.ErrNoRows) {
 			return nil, connect.NewError(connect.CodeInternal, pErr)
 		}
@@ -72,10 +76,11 @@ func (s *Service) GetQrisProofPolicy(
 	ctx context.Context,
 	_ *connect.Request[posv1.GetQrisProofPolicyRequest],
 ) (*connect.Response[posv1.GetQrisProofPolicyResponse], error) {
-	if _, ok := auth.FromContext(ctx); !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sesi tidak valid, silakan login kembali"))
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
 	}
-	qrisProofEnabled, err := s.q.GetQrisProofPolicy(ctx)
+	qrisProofEnabled, err := s.q.GetQrisProofPolicy(ctx, storeID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return connect.NewResponse(&posv1.GetQrisProofPolicyResponse{}), nil
 	}
@@ -94,7 +99,14 @@ func (s *Service) UpdateQrisProofPolicy(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
-	updated, err := s.q.UpdateQrisProofPolicy(ctx, req.Msg.QrisProofEnabled)
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	updated, err := s.q.UpdateQrisProofPolicy(ctx, db.UpdateQrisProofPolicyParams{
+		StoreID:          storeID,
+		QrisProofEnabled: req.Msg.QrisProofEnabled,
+	})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -110,6 +122,10 @@ func (s *Service) UpdateQrisSettings(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 
 	payload := strings.TrimSpace(req.Msg.QrisStaticPayload)
 	merchantName, nmid, err := ValidateStaticQris(payload)
@@ -117,7 +133,10 @@ func (s *Service) UpdateQrisSettings(
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 
-	if _, err := s.qrisQueries().UpdateStoreQrisPayload(ctx, payload); err != nil {
+	if _, err := s.qrisQueries().UpdateStoreQrisPayload(ctx, db.UpdateStoreQrisPayloadParams{
+		StoreID:           storeID,
+		QrisStaticPayload: payload,
+	}); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
@@ -138,14 +157,19 @@ func (s *Service) CreateQrisPayment(
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sesi tidak valid, silakan login kembali"))
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 
 	m := req.Msg
 	saleID, err := uuid.Parse(m.Id)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("id transaksi bukan UUID valid"))
 	}
-	if m.ReceiptNo == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("nomor struk wajib diisi"))
+	receiptNo := strings.TrimSpace(m.ReceiptNo)
+	if strings.HasPrefix(strings.ToUpper(receiptNo), "OFF-") {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("nomor struk sementara offline tidak boleh dipakai untuk transaksi online"))
 	}
 	if len(m.Items) == 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("keranjang kosong"))
@@ -162,7 +186,7 @@ func (s *Service) CreateQrisPayment(
 		selectedDiscountID = parsed
 	}
 
-	staticPayload, err := s.qrisQueries().GetStoreQrisPayload(ctx)
+	staticPayload, err := s.qrisQueries().GetStoreQrisPayload(ctx, storeID)
 	if errors.Is(err, pgx.ErrNoRows) || strings.TrimSpace(staticPayload) == "" {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("QRIS statis toko belum dikonfigurasi oleh pemilik"))
 	}
@@ -181,7 +205,10 @@ func (s *Service) CreateQrisPayment(
 	defer tx.Rollback(ctx)
 	qtx := s.q.WithTx(tx)
 
-	openShift, err := qtx.GetOpenShiftByCashier(ctx, cashier.ID)
+	openShift, err := qtx.GetOpenShiftByCashier(ctx, db.GetOpenShiftByCashierParams{
+		StoreID:   storeID,
+		CashierID: cashier.ID,
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("buka kasir terlebih dahulu sebelum melakukan transaksi"))
 	}
@@ -199,7 +226,10 @@ func (s *Service) CreateQrisPayment(
 		if err != nil {
 			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("product_id tidak valid"))
 		}
-		p, err := qtx.GetProductAnyStatusForUpdate(ctx, pid)
+		p, err := qtx.GetProductAnyStatusForUpdate(ctx, db.GetProductAnyStatusForUpdateParams{
+			ID:      pid,
+			StoreID: storeID,
+		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, connect.NewError(connect.CodeNotFound, errors.New("produk tidak ditemukan"))
 		}
@@ -214,7 +244,7 @@ func (s *Service) CreateQrisPayment(
 		total += p.Price * it.Qty
 	}
 
-	rules, err := discount.LoadRules(ctx, qtx)
+	rules, err := discount.LoadRules(ctx, qtx, cashier.StoreID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -251,9 +281,18 @@ func (s *Service) CreateQrisPayment(
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 
+	if receiptNo == "" {
+		var rErr error
+		receiptNo, rErr = generateServerReceiptNo(ctx, qtx, storeID, s.now())
+		if rErr != nil {
+			return nil, connect.NewError(connect.CodeInternal, rErr)
+		}
+	}
+
 	if err := qtx.InsertSaleWithStatus(ctx, db.InsertSaleWithStatusParams{
+		StoreID:        storeID,
 		ID:             saleID,
-		ReceiptNo:      m.ReceiptNo,
+		ReceiptNo:      receiptNo,
 		Total:          discRes.Total,
 		CashierID:      pgtype.UUID{Bytes: cashier.ID, Valid: true},
 		PaymentMethod:  "qris",
@@ -265,11 +304,15 @@ func (s *Service) CreateQrisPayment(
 		CouponCode:     couponCode,
 		ShiftID:        pgtype.UUID{Bytes: openShift.ID, Valid: true},
 	}); err != nil {
+		if isPgUniqueViolation(err) {
+			return nil, connect.NewError(connect.CodeAlreadyExists, errors.New("Nomor struk sudah digunakan. Silakan coba ulangi pembayaran QRIS."))
+		}
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
 	for _, l := range lines {
 		if err := qtx.InsertSaleItem(ctx, db.InsertSaleItemParams{
+			StoreID:       storeID,
 			SaleID:        saleID,
 			ProductID:     l.product.ID,
 			NameSnapshot:  l.product.Name,
@@ -282,6 +325,7 @@ func (s *Service) CreateQrisPayment(
 	}
 
 	if err := qtx.InsertPaymentWithStatus(ctx, db.InsertPaymentWithStatusParams{
+		StoreID:      storeID,
 		SaleID:       saleID,
 		Method:       "qris",
 		Amount:       discRes.Total,
@@ -298,7 +342,7 @@ func (s *Service) CreateQrisPayment(
 
 	return connect.NewResponse(&posv1.CreateQrisPaymentResponse{
 		TransactionId:  saleID.String(),
-		ReceiptNo:      m.ReceiptNo,
+		ReceiptNo:      receiptNo,
 		Total:          discRes.Total,
 		DynamicPayload: dynamicPayload,
 		MerchantName:   merchantName,
@@ -316,6 +360,10 @@ func (s *Service) ConfirmQrisPayment(
 	cashier, ok := auth.FromContext(ctx)
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sesi tidak valid, silakan login kembali"))
+	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
 	}
 
 	txID, err := uuid.Parse(strings.TrimSpace(req.Msg.TransactionId))
@@ -340,7 +388,7 @@ func (s *Service) ConfirmQrisPayment(
 	defer tx.Rollback(ctx)
 	qtx := s.q.WithTx(tx)
 
-	qrisProofEnabled, polErr := qtx.GetQrisProofPolicy(ctx)
+	qrisProofEnabled, polErr := qtx.GetQrisProofPolicy(ctx, storeID)
 	if polErr != nil && !errors.Is(polErr, pgx.ErrNoRows) {
 		return nil, connect.NewError(connect.CodeInternal, polErr)
 	}
@@ -348,20 +396,29 @@ func (s *Service) ConfirmQrisPayment(
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("Foto bukti transfer wajib diambil."))
 	}
 
-	saleRow, err := qtx.ConfirmQrisSale(ctx, txID)
+	saleRow, err := qtx.ConfirmQrisSale(ctx, db.ConfirmQrisSaleParams{
+		ID:      txID,
+		StoreID: storeID,
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("transaksi QRIS tidak ditemukan"))
 	}
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	if err := qtx.ConfirmQrisPaymentRow(ctx, txID); err != nil {
+	if err := qtx.ConfirmQrisPaymentRow(ctx, db.ConfirmQrisPaymentRowParams{
+		SaleID:  txID,
+		StoreID: storeID,
+	}); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
 	// Validasi ulang & hitung kuota kupon saat QRIS dikonfirmasi lunas.
 	if saleRow.DiscountID.Valid {
-		d, dErr := qtx.GetDiscount(ctx, uuid.UUID(saleRow.DiscountID.Bytes))
+		d, dErr := qtx.GetDiscount(ctx, db.GetDiscountParams{
+			ID:      uuid.UUID(saleRow.DiscountID.Bytes),
+			StoreID: cashier.StoreID,
+		})
 		if errors.Is(dErr, pgx.ErrNoRows) || !d.IsActive || (d.EndsAt.Valid && time.Now().After(d.EndsAt.Time)) {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("diskon sudah tidak berlaku, silakan hitung ulang"))
 		}
@@ -369,7 +426,10 @@ func (s *Service) ConfirmQrisPayment(
 			return nil, connect.NewError(connect.CodeInternal, dErr)
 		}
 		if d.Trigger == "coupon" {
-			if _, uErr := qtx.IncrementDiscountUsage(ctx, d.ID); errors.Is(uErr, pgx.ErrNoRows) {
+			if _, uErr := qtx.IncrementDiscountUsage(ctx, db.IncrementDiscountUsageParams{
+				ID:      d.ID,
+				StoreID: cashier.StoreID,
+			}); errors.Is(uErr, pgx.ErrNoRows) {
 				return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("Kuota kupon sudah habis"))
 			} else if uErr != nil {
 				return nil, connect.NewError(connect.CodeInternal, uErr)
@@ -377,19 +437,25 @@ func (s *Service) ConfirmQrisPayment(
 		}
 	}
 
-	itemRows, err := qtx.ListSaleItemsBySaleIDs(ctx, []uuid.UUID{txID})
+	itemRows, err := qtx.ListSaleItemsBySaleIDs(ctx, db.ListSaleItemsBySaleIDsParams{
+		StoreID: storeID,
+		SaleIds: []uuid.UUID{txID},
+	})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
 	// Potong stok saat QRIS dikonfirmasi lunas (atomic dalam transaksi yang sama).
-	stockFeatureEnabled, err := s.isStockFeatureEnabled(ctx, qtx)
+	stockFeatureEnabled, err := s.isStockFeatureEnabled(ctx, qtx, storeID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	if stockFeatureEnabled {
 		for _, it := range itemRows {
-			p, err := qtx.GetProductForUpdate(ctx, it.ProductID)
+			p, err := qtx.GetProductForUpdate(ctx, db.GetProductForUpdateParams{
+				ID:      it.ProductID,
+				StoreID: cashier.StoreID,
+			})
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil, connect.NewError(connect.CodeNotFound, errors.New("produk tidak ditemukan"))
 			}
@@ -402,8 +468,9 @@ func (s *Service) ConfirmQrisPayment(
 						fmt.Errorf("Stok %s tidak cukup (sisa %d)", p.Name, p.StockQuantity))
 				}
 				updated, err := qtx.UpdateProductStockDelta(ctx, db.UpdateProductStockDeltaParams{
-					ID:    p.ID,
-					Delta: -int32(it.Qty),
+					ID:      p.ID,
+					StoreID: cashier.StoreID,
+					Delta:   -int32(it.Qty),
 				})
 				if errors.Is(err, pgx.ErrNoRows) {
 					return nil, connect.NewError(connect.CodeFailedPrecondition,
@@ -413,6 +480,7 @@ func (s *Service) ConfirmQrisPayment(
 					return nil, connect.NewError(connect.CodeInternal, err)
 				}
 				if _, err := qtx.InsertStockMovement(ctx, db.InsertStockMovementParams{
+					StoreID:       cashier.StoreID,
 					ProductID:     p.ID,
 					Type:          "sale",
 					QuantityDelta: -int32(it.Qty),
@@ -432,7 +500,7 @@ func (s *Service) ConfirmQrisPayment(
 		linked, linkErr := qtx.LinkPendingProofToTransaction(ctx, db.LinkPendingProofToTransactionParams{
 			ID:            proofID,
 			TransactionID: pgtype.UUID{Bytes: txID, Valid: true},
-			StoreID:       1,
+			StoreID:       storeID,
 			UploadedBy:    cashier.ID,
 		})
 		if errors.Is(linkErr, pgx.ErrNoRows) {
@@ -463,7 +531,7 @@ func (s *Service) ConfirmQrisPayment(
 		if cashierName == "" {
 			cashierName = cashier.Email
 		}
-		if pubErr := s.pub.PublishSale(ctx, &posv1.SaleEvent{
+		if pubErr := s.pub.PublishSale(ctx, storeID, &posv1.SaleEvent{
 			Id:             saleRow.ID.String(),
 			ReceiptNo:      saleRow.ReceiptNo,
 			CreatedAt:      time.Now().UTC().Format(time.RFC3339Nano),

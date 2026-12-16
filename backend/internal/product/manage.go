@@ -28,24 +28,24 @@ const (
 
 type manageStore interface {
 	ListProductsAdmin(ctx context.Context, arg db.ListProductsAdminParams) ([]db.Product, error)
-	GetProductAnyStatus(ctx context.Context, id uuid.UUID) (db.Product, error)
+	GetProductAnyStatus(ctx context.Context, arg db.GetProductAnyStatusParams) (db.Product, error)
 	UpdateProductOptimistic(ctx context.Context, arg db.UpdateProductOptimisticParams) (db.Product, error)
 	ArchiveProduct(ctx context.Context, arg db.ArchiveProductParams) (db.Product, error)
 	RestoreProduct(ctx context.Context, arg db.RestoreProductParams) (db.Product, error)
-	GetCategoriesSeeded(ctx context.Context) (bool, error)
-	MarkCategoriesSeeded(ctx context.Context) error
-	CountProductCategories(ctx context.Context) (int32, error)
-	MaxCategorySortOrder(ctx context.Context) (int32, error)
-	CountActiveProductsByCategory(ctx context.Context) ([]db.CountActiveProductsByCategoryRow, error)
+	GetCategoriesSeeded(ctx context.Context, storeID int32) (bool, error)
+	MarkCategoriesSeeded(ctx context.Context, storeID int32) error
+	CountProductCategories(ctx context.Context, storeID int32) (int32, error)
+	MaxCategorySortOrder(ctx context.Context, storeID int32) (int32, error)
+	CountActiveProductsByCategory(ctx context.Context, storeID int32) ([]db.CountActiveProductsByCategoryRow, error)
 	CreateProductCategory(ctx context.Context, arg db.CreateProductCategoryParams) (db.ProductCategory, error)
 	UpdateProductCategoryName(ctx context.Context, arg db.UpdateProductCategoryNameParams) (db.ProductCategory, error)
 	UpdateProductCategorySortOrder(ctx context.Context, arg db.UpdateProductCategorySortOrderParams) error
-	CountProductsInCategory(ctx context.Context, categoryID pgtype.UUID) (int32, error)
-	ListDiscountsUsingCategory(ctx context.Context, categoryID uuid.UUID) ([]uuid.UUID, error)
-	DeleteDiscountCategoriesByCategory(ctx context.Context, categoryID uuid.UUID) ([]uuid.UUID, error)
-	DeactivateEmptyCategoryDiscounts(ctx context.Context, discountIds []uuid.UUID) ([]uuid.UUID, error)
-	DeleteProductCategory(ctx context.Context, id uuid.UUID) (db.ProductCategory, error)
-	GetProductCategory(ctx context.Context, id uuid.UUID) (db.ProductCategory, error)
+	CountProductsInCategory(ctx context.Context, arg db.CountProductsInCategoryParams) (int32, error)
+	ListDiscountsUsingCategory(ctx context.Context, arg db.ListDiscountsUsingCategoryParams) ([]uuid.UUID, error)
+	DeleteDiscountCategoriesByCategory(ctx context.Context, arg db.DeleteDiscountCategoriesByCategoryParams) ([]uuid.UUID, error)
+	DeactivateEmptyCategoryDiscounts(ctx context.Context, arg db.DeactivateEmptyCategoryDiscountsParams) ([]uuid.UUID, error)
+	DeleteProductCategory(ctx context.Context, arg db.DeleteProductCategoryParams) (db.ProductCategory, error)
+	GetProductCategory(ctx context.Context, arg db.GetProductCategoryParams) (db.ProductCategory, error)
 	InsertAuditLog(ctx context.Context, arg db.InsertAuditLogParams) (uuid.UUID, error)
 }
 
@@ -92,6 +92,10 @@ func (s *Service) UpdateProduct(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	caller, _ := auth.FromContext(ctx)
 	mq := s.manageQueries()
 	if mq == nil {
@@ -111,7 +115,7 @@ func (s *Service) UpdateProduct(
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("harga tidak valid (0 s/d 100.000.000)"))
 	}
 
-	existing, err := mq.GetProductAnyStatus(ctx, id)
+	existing, err := mq.GetProductAnyStatus(ctx, db.GetProductAnyStatusParams{ID: id, StoreID: storeID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("produk tidak ditemukan"))
 	}
@@ -134,7 +138,7 @@ func (s *Service) UpdateProduct(
 		if pErr != nil {
 			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("category_id bukan UUID valid"))
 		}
-		if _, cErr := mq.GetProductCategory(ctx, parsed); errors.Is(cErr, pgx.ErrNoRows) {
+		if _, cErr := mq.GetProductCategory(ctx, db.GetProductCategoryParams{ID: parsed, StoreID: storeID}); errors.Is(cErr, pgx.ErrNoRows) {
 			return nil, connect.NewError(connect.CodeNotFound, errors.New("kategori tidak ditemukan"))
 		} else if cErr != nil {
 			return nil, connect.NewError(connect.CodeInternal, cErr)
@@ -150,13 +154,14 @@ func (s *Service) UpdateProduct(
 	}
 
 	updated, err := mq.UpdateProductOptimistic(ctx, db.UpdateProductOptimisticParams{
-		ID:          id,
-		Name:        name,
-		Price:       m.Price,
-		CategoryID:  categoryID,
-		ImageUrl:    nextImage,
-		UpdatedBy:   pgtype.UUID{Bytes: caller.ID, Valid: caller.ID != uuid.Nil},
-		UpdatedAt:   expectedUpdatedAt,
+		ID:         id,
+		Name:       name,
+		Price:      m.Price,
+		CategoryID: categoryID,
+		ImageUrl:   nextImage,
+		UpdatedBy:  pgtype.UUID{Bytes: caller.ID, Valid: caller.ID != uuid.Nil},
+		UpdatedAt:  expectedUpdatedAt,
+		StoreID:    storeID,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("Produk diubah pengguna lain, muat ulang"))
@@ -190,6 +195,10 @@ func (s *Service) ArchiveProduct(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	caller, _ := auth.FromContext(ctx)
 	mq := s.manageQueries()
 	if mq == nil {
@@ -204,6 +213,7 @@ func (s *Service) ArchiveProduct(
 	archived, err := mq.ArchiveProduct(ctx, db.ArchiveProductParams{
 		ID:         id,
 		ArchivedBy: pgtype.UUID{Bytes: caller.ID, Valid: caller.ID != uuid.Nil},
+		StoreID:    storeID,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("produk tidak ditemukan atau sudah diarsipkan"))
@@ -223,6 +233,10 @@ func (s *Service) RestoreProduct(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	caller, _ := auth.FromContext(ctx)
 	mq := s.manageQueries()
 	if mq == nil {
@@ -237,6 +251,7 @@ func (s *Service) RestoreProduct(
 	restored, err := mq.RestoreProduct(ctx, db.RestoreProductParams{
 		ID:        id,
 		UpdatedBy: pgtype.UUID{Bytes: caller.ID, Valid: caller.ID != uuid.Nil},
+		StoreID:   storeID,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("produk arsip tidak ditemukan"))
@@ -259,6 +274,10 @@ func (s *Service) CreateProductCategory(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	mq := s.manageQueries()
 	if mq == nil {
 		return nil, connect.NewError(connect.CodeInternal, errors.New("store tidak siap"))
@@ -268,16 +287,17 @@ func (s *Service) CreateProductCategory(
 	if name == "" || utf8.RuneCountInString(name) > 30 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("nama kategori harus 1-30 karakter"))
 	}
-	count, err := mq.CountProductCategories(ctx)
+	count, err := mq.CountProductCategories(ctx, storeID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	if count >= maxCategories {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("maksimal 20 kategori per toko"))
 	}
-	maxOrder, _ := mq.MaxCategorySortOrder(ctx)
+	maxOrder, _ := mq.MaxCategorySortOrder(ctx, storeID)
 
 	cat, err := mq.CreateProductCategory(ctx, db.CreateProductCategoryParams{
+		StoreID:   storeID,
 		Name:      name,
 		SortOrder: maxOrder + 1,
 	})
@@ -287,7 +307,7 @@ func (s *Service) CreateProductCategory(
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	_ = mq.MarkCategoriesSeeded(ctx)
+	_ = mq.MarkCategoriesSeeded(ctx, storeID)
 	s.logAudit(ctx, "create_category", "product_category", cat.ID, nil, map[string]any{"name": cat.Name})
 
 	return connect.NewResponse(&posv1.CreateProductCategoryResponse{
@@ -300,6 +320,10 @@ func (s *Service) UpdateProductCategory(
 	req *connect.Request[posv1.UpdateProductCategoryRequest],
 ) (*connect.Response[posv1.UpdateProductCategoryResponse], error) {
 	if err := auth.RequireOwner(ctx); err != nil {
+		return nil, err
+	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
 		return nil, err
 	}
 	mq := s.manageQueries()
@@ -316,7 +340,7 @@ func (s *Service) UpdateProductCategory(
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("nama kategori harus 1-30 karakter"))
 	}
 
-	cat, err := mq.UpdateProductCategoryName(ctx, db.UpdateProductCategoryNameParams{ID: id, Name: name})
+	cat, err := mq.UpdateProductCategoryName(ctx, db.UpdateProductCategoryNameParams{ID: id, Name: name, StoreID: storeID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("kategori tidak ditemukan"))
 	}
@@ -340,6 +364,10 @@ func (s *Service) PreviewDeleteProductCategory(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	mq := s.manageQueries()
 	if mq == nil {
 		return nil, connect.NewError(connect.CodeInternal, errors.New("store tidak siap"))
@@ -348,17 +376,23 @@ func (s *Service) PreviewDeleteProductCategory(
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("id kategori bukan UUID valid"))
 	}
-	if _, err := mq.GetProductCategory(ctx, id); errors.Is(err, pgx.ErrNoRows) {
+	if _, err := mq.GetProductCategory(ctx, db.GetProductCategoryParams{ID: id, StoreID: storeID}); errors.Is(err, pgx.ErrNoRows) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("kategori tidak ditemukan"))
 	} else if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
-	prodCount, err := mq.CountProductsInCategory(ctx, pgtype.UUID{Bytes: id, Valid: true})
+	prodCount, err := mq.CountProductsInCategory(ctx, db.CountProductsInCategoryParams{
+		CategoryID: pgtype.UUID{Bytes: id, Valid: true},
+		StoreID:    storeID,
+	})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	discIDs, err := mq.ListDiscountsUsingCategory(ctx, id)
+	discIDs, err := mq.ListDiscountsUsingCategory(ctx, db.ListDiscountsUsingCategoryParams{
+		CategoryID: id,
+		StoreID:    storeID,
+	})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -376,6 +410,10 @@ func (s *Service) DeleteProductCategory(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	id, err := uuid.Parse(strings.TrimSpace(req.Msg.Id))
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("id kategori bukan UUID valid"))
@@ -387,32 +425,41 @@ func (s *Service) DeleteProductCategory(
 
 	err = s.runManageTx(ctx, func(qtx manageStore) error {
 		var dErr error
-		prodCount, pErr := qtx.CountProductsInCategory(ctx, pgtype.UUID{Bytes: id, Valid: true})
+		prodCount, pErr := qtx.CountProductsInCategory(ctx, db.CountProductsInCategoryParams{
+			CategoryID: pgtype.UUID{Bytes: id, Valid: true},
+			StoreID:    storeID,
+		})
 		if pErr != nil {
 			return connect.NewError(connect.CodeInternal, pErr)
 		}
 		affectedProducts = prodCount
 
-		discIDs, dcErr := qtx.DeleteDiscountCategoriesByCategory(ctx, id)
+		discIDs, dcErr := qtx.DeleteDiscountCategoriesByCategory(ctx, db.DeleteDiscountCategoriesByCategoryParams{
+			CategoryID: id,
+			StoreID:    storeID,
+		})
 		if dcErr != nil {
 			return connect.NewError(connect.CodeInternal, dcErr)
 		}
 		if len(discIDs) > 0 {
-			deactivated, daErr := qtx.DeactivateEmptyCategoryDiscounts(ctx, discIDs)
+			deactivated, daErr := qtx.DeactivateEmptyCategoryDiscounts(ctx, db.DeactivateEmptyCategoryDiscountsParams{
+				DiscountIds: discIDs,
+				StoreID:     storeID,
+			})
 			if daErr != nil {
 				return connect.NewError(connect.CodeInternal, daErr)
 			}
 			deactivatedDiscounts = int32(len(deactivated))
 		}
 
-		deletedCat, dErr = qtx.DeleteProductCategory(ctx, id)
+		deletedCat, dErr = qtx.DeleteProductCategory(ctx, db.DeleteProductCategoryParams{ID: id, StoreID: storeID})
 		if errors.Is(dErr, pgx.ErrNoRows) {
 			return connect.NewError(connect.CodeNotFound, errors.New("kategori tidak ditemukan"))
 		}
 		if dErr != nil {
 			return connect.NewError(connect.CodeInternal, dErr)
 		}
-		_ = qtx.MarkCategoriesSeeded(ctx)
+		_ = qtx.MarkCategoriesSeeded(ctx, storeID)
 		return nil
 	})
 	if err != nil {
@@ -437,6 +484,10 @@ func (s *Service) ReorderProductCategories(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	ids := make([]uuid.UUID, 0, len(req.Msg.Ids))
 	for _, raw := range req.Msg.Ids {
 		id, err := uuid.Parse(strings.TrimSpace(raw))
@@ -451,6 +502,7 @@ func (s *Service) ReorderProductCategories(
 			if err := qtx.UpdateProductCategorySortOrder(ctx, db.UpdateProductCategorySortOrderParams{
 				ID:        id,
 				SortOrder: int32(idx + 1),
+				StoreID:   storeID,
 			}); err != nil {
 				return connect.NewError(connect.CodeInternal, err)
 			}
@@ -495,7 +547,7 @@ func (s *Service) logAudit(ctx context.Context, action, entityType string, entit
 		aJSON, _ = json.Marshal(afterData)
 	}
 	_, _ = mq.InsertAuditLog(ctx, db.InsertAuditLogParams{
-		StoreID:    1,
+		StoreID:    caller.StoreID,
 		ActorID:    caller.ID,
 		ActorRole:  caller.Role,
 		Action:     action,

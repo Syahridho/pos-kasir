@@ -22,7 +22,7 @@ import (
 
 // EventPublisher mempublikasikan event transaksi baru setelah commit ke database.
 type EventPublisher interface {
-	PublishSale(ctx context.Context, ev *posv1.SaleEvent) error
+	PublishSale(ctx context.Context, storeID int32, ev *posv1.SaleEvent) error
 }
 
 type Option func(*Service)
@@ -70,18 +70,23 @@ func (s *Service) CreateSale(
 
 	m := req.Msg
 
-	// cashier_id tidak ada di request: satu-satunya sumber adalah sesi.
+	// cashier_id dan store_id tidak ada di request: satu-satunya sumber adalah sesi.
 	cashier, ok := auth.FromContext(ctx)
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sesi tidak valid, silakan login kembali"))
+	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
 	}
 
 	saleID, err := uuid.Parse(m.Id)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("id transaksi bukan UUID valid"))
 	}
-	if m.ReceiptNo == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("nomor struk wajib diisi"))
+	receiptNo := strings.TrimSpace(m.ReceiptNo)
+	if strings.HasPrefix(strings.ToUpper(receiptNo), "OFF-") {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("nomor struk sementara offline tidak boleh dipakai untuk transaksi online"))
 	}
 	if len(m.Items) == 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("keranjang kosong"))
@@ -98,8 +103,11 @@ func (s *Service) CreateSale(
 		selectedDiscountID = parsed
 	}
 
-	// Idempotensi: kalau transaksi ini sudah ada, kembalikan hasil lama.
-	old, err := s.q.GetSaleResult(ctx, saleID)
+	// Idempotensi: kalau transaksi ini sudah ada di toko ini, kembalikan hasil lama.
+	old, err := s.q.GetSaleResult(ctx, db.GetSaleResultParams{
+		ID:      saleID,
+		StoreID: storeID,
+	})
 	if err == nil {
 		return connect.NewResponse(&posv1.CreateSaleResponse{
 			Id:             old.ID.String(),
@@ -129,12 +137,15 @@ func (s *Service) CreateSale(
 	defer tx.Rollback(ctx) // aman dipanggil setelah Commit
 	qtx := s.q.WithTx(tx)
 
-	stockFeatureEnabled, err := s.isStockFeatureEnabled(ctx, qtx)
+	stockFeatureEnabled, err := s.isStockFeatureEnabled(ctx, qtx, storeID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
-	openShift, err := qtx.GetOpenShiftByCashier(ctx, cashier.ID)
+	openShift, err := qtx.GetOpenShiftByCashier(ctx, db.GetOpenShiftByCashierParams{
+		StoreID:   storeID,
+		CashierID: cashier.ID,
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("buka kasir terlebih dahulu sebelum melakukan transaksi"))
 	}
@@ -152,7 +163,10 @@ func (s *Service) CreateSale(
 		if err != nil {
 			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("product_id tidak valid"))
 		}
-		p, err := qtx.GetProductAnyStatusForUpdate(ctx, pid)
+		p, err := qtx.GetProductAnyStatusForUpdate(ctx, db.GetProductAnyStatusForUpdateParams{
+			ID:      pid,
+			StoreID: storeID,
+		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, connect.NewError(connect.CodeNotFound, errors.New("produk tidak ditemukan"))
 		}
@@ -171,7 +185,7 @@ func (s *Service) CreateSale(
 		total += p.Price * it.Qty
 	}
 
-	rules, err := discount.LoadRules(ctx, qtx)
+	rules, err := discount.LoadRules(ctx, qtx, cashier.StoreID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -202,7 +216,10 @@ func (s *Service) CreateSale(
 		discountName = discRes.Applied.Name
 		couponCode = discRes.Applied.CouponCode
 		if discRes.Applied.IsCoupon {
-			if _, err := qtx.IncrementDiscountUsage(ctx, discRes.Applied.ID); errors.Is(err, pgx.ErrNoRows) {
+			if _, err := qtx.IncrementDiscountUsage(ctx, db.IncrementDiscountUsageParams{
+				ID:      discRes.Applied.ID,
+				StoreID: cashier.StoreID,
+			}); errors.Is(err, pgx.ErrNoRows) {
 				return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("Kuota kupon sudah habis"))
 			} else if err != nil {
 				return nil, connect.NewError(connect.CodeInternal, err)
@@ -219,8 +236,19 @@ func (s *Service) CreateSale(
 		return nil, err
 	}
 
+	if receiptNo == "" {
+		var rErr error
+		receiptNo, rErr = generateServerReceiptNo(ctx, qtx, storeID, s.now())
+		if rErr != nil {
+			return nil, connect.NewError(connect.CodeInternal, rErr)
+		}
+	}
+
 	if err := qtx.InsertSale(ctx, db.InsertSaleParams{
-		ID: saleID, ReceiptNo: m.ReceiptNo, Total: discRes.Total,
+		StoreID:        storeID,
+		ID:             saleID,
+		ReceiptNo:      receiptNo,
+		Total:          discRes.Total,
 		CashierID:      pgtype.UUID{Bytes: cashier.ID, Valid: true},
 		PaymentMethod:  payRes.Method,
 		SubtotalAmount: discRes.Subtotal,
@@ -230,11 +258,15 @@ func (s *Service) CreateSale(
 		CouponCode:     couponCode,
 		ShiftID:        pgtype.UUID{Bytes: openShift.ID, Valid: true},
 	}); err != nil {
+		if isPgUniqueViolation(err) {
+			return nil, connect.NewError(connect.CodeAlreadyExists, errors.New("Nomor struk sudah digunakan. Silakan coba bayar ulang."))
+		}
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
 	for _, l := range lines {
 		if err := qtx.InsertSaleItem(ctx, db.InsertSaleItemParams{
+			StoreID:       storeID,
 			SaleID:        saleID,
 			ProductID:     l.product.ID,
 			NameSnapshot:  l.product.Name,
@@ -246,8 +278,9 @@ func (s *Service) CreateSale(
 		}
 		if shouldDeductStock(stockFeatureEnabled, l.product.TrackStock) {
 			updated, err := qtx.UpdateProductStockDelta(ctx, db.UpdateProductStockDeltaParams{
-				ID:    l.product.ID,
-				Delta: -int32(l.qty),
+				ID:      l.product.ID,
+				StoreID: cashier.StoreID,
+				Delta:   -int32(l.qty),
 			})
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil, connect.NewError(connect.CodeFailedPrecondition,
@@ -257,11 +290,12 @@ func (s *Service) CreateSale(
 				return nil, connect.NewError(connect.CodeInternal, err)
 			}
 			if _, err := qtx.InsertStockMovement(ctx, db.InsertStockMovementParams{
+				StoreID:       cashier.StoreID,
 				ProductID:     l.product.ID,
 				Type:          "sale",
 				QuantityDelta: -int32(l.qty),
 				QuantityAfter: updated.StockQuantity,
-				Note:          "Penjualan " + m.ReceiptNo,
+				Note:          "Penjualan " + receiptNo,
 				ReferenceID:   pgtype.UUID{Bytes: saleID, Valid: true},
 				CreatedBy:     pgtype.UUID{Bytes: cashier.ID, Valid: true},
 			}); err != nil {
@@ -271,6 +305,7 @@ func (s *Service) CreateSale(
 	}
 
 	if err := qtx.InsertPayment(ctx, db.InsertPaymentParams{
+		StoreID:          storeID,
 		SaleID:           saleID,
 		Method:           payRes.Method,
 		Amount:           discRes.Total,
@@ -300,9 +335,9 @@ func (s *Service) CreateSale(
 		if cashierName == "" {
 			cashierName = cashier.Email
 		}
-		if pubErr := s.pub.PublishSale(ctx, &posv1.SaleEvent{
+		if pubErr := s.pub.PublishSale(ctx, storeID, &posv1.SaleEvent{
 			Id:             saleID.String(),
-			ReceiptNo:      m.ReceiptNo,
+			ReceiptNo:      receiptNo,
 			CreatedAt:      time.Now().UTC().Format(time.RFC3339Nano),
 			CashierId:      cashier.ID.String(),
 			CashierName:    cashierName,
@@ -323,7 +358,7 @@ func (s *Service) CreateSale(
 
 	return connect.NewResponse(&posv1.CreateSaleResponse{
 		Id:             saleID.String(),
-		ReceiptNo:      m.ReceiptNo,
+		ReceiptNo:      receiptNo,
 		Total:          discRes.Total,
 		CashReceived:   payRes.CashReceived,
 		Change:         payRes.Change,
@@ -335,6 +370,28 @@ func (s *Service) CreateSale(
 		DiscountName:   discountName,
 		CouponCode:     couponCode,
 	}), nil
+}
+
+type receiptSeqStore interface {
+	NextReceiptSeq(ctx context.Context, arg db.NextReceiptSeqParams) (int32, error)
+}
+
+// generateServerReceiptNo membuat nomor struk atomik per (store_id, tanggal WIB)
+// dengan format KSR1-YYYYMMDD-NNNN agar kompatibel dengan laporan & struk lama.
+func generateServerReceiptNo(ctx context.Context, q receiptSeqStore, storeID int32, now time.Time) (string, error) {
+	nowWIB := now.In(wibZone)
+	dayKey := pgtype.Date{
+		Time:  time.Date(nowWIB.Year(), nowWIB.Month(), nowWIB.Day(), 0, 0, 0, 0, time.UTC),
+		Valid: true,
+	}
+	seq, err := q.NextReceiptSeq(ctx, db.NextReceiptSeqParams{
+		StoreID: storeID,
+		DayKey:  dayKey,
+	})
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("KSR1-%s-%04d", nowWIB.Format("20060102"), seq), nil
 }
 
 func nullableUUID(v pgtype.UUID) string {

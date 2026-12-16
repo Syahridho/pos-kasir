@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"regexp"
 	"sync"
 	"time"
 
@@ -14,17 +15,56 @@ import (
 	posv1 "github.com/syahridho/pos/gen/pos/v1"
 )
 
+var legacySummaryKeyRe = regexp.MustCompile(`^pos:sales:summary:\d{4}-\d{2}-\d{2}$`)
+
+// isLegacySummaryKey mencocokkan key cache ringkasan lama global (tanpa store_id).
+func isLegacySummaryKey(key string) bool {
+	return legacySummaryKeyRe.MatchString(key)
+}
+
+// CleanupLegacyGlobalKeys membersihkan key cache lama global pos:sales:summary:{YYYY-MM-DD}
+// secara aman memakai SCAN + UNLINK (tidak memakai KEYS atau FLUSHALL) dan tidak menyentuh
+// key per-toko pos:sales:summary:{store_id}:{YYYY-MM-DD}. Channel Pub/Sub lama (pos:sales:live)
+// bersifat ephemeral sehingga otomatis hilang saat tidak ada subscriber.
+func (b *RedisBus) CleanupLegacyGlobalKeys(ctx context.Context) (int64, error) {
+	var cursor uint64
+	var deleted int64
+	for {
+		keys, next, err := b.client.Scan(ctx, cursor, "pos:sales:summary:*", 100).Result()
+		if err != nil {
+			return deleted, err
+		}
+		var toDelete []string
+		for _, k := range keys {
+			if isLegacySummaryKey(k) {
+				toDelete = append(toDelete, k)
+			}
+		}
+		if len(toDelete) > 0 {
+			n, delErr := b.client.Unlink(ctx, toDelete...).Result()
+			if delErr != nil {
+				return deleted, delErr
+			}
+			deleted += n
+		}
+		cursor = next
+		if cursor == 0 {
+			break
+		}
+	}
+	return deleted, nil
+}
+
 const (
-	salesChannel    = "pos:sales:live"
 	summaryCacheTTL = 15 * time.Second
 )
 
-// Broker adalah antarmuka Pub/Sub + cache ringkasan agar mudah diuji.
+// Broker adalah antarmuka Pub/Sub + cache ringkasan per toko agar mudah diuji.
 type Broker interface {
-	PublishSale(ctx context.Context, ev *posv1.SaleEvent) error
-	SubscribeSales(ctx context.Context) (<-chan *posv1.SaleEvent, func(), error)
-	GetSummaryCache(ctx context.Context, dateKey string) (*posv1.GetTodaySummaryResponse, bool)
-	SetSummaryCache(ctx context.Context, dateKey string, res *posv1.GetTodaySummaryResponse)
+	PublishSale(ctx context.Context, storeID int32, ev *posv1.SaleEvent) error
+	SubscribeSales(ctx context.Context, storeID int32) (<-chan *posv1.SaleEvent, func(), error)
+	GetSummaryCache(ctx context.Context, storeID int32, dateKey string) (*posv1.GetTodaySummaryResponse, bool)
+	SetSummaryCache(ctx context.Context, storeID int32, dateKey string, res *posv1.GetTodaySummaryResponse)
 }
 
 type RedisBus struct {
@@ -35,26 +75,30 @@ func NewRedisBus(client *redis.Client) *RedisBus {
 	return &RedisBus{client: client}
 }
 
-func summaryKey(dateKey string) string {
-	return fmt.Sprintf("pos:sales:summary:%s", dateKey)
+func salesChannel(storeID int32) string {
+	return fmt.Sprintf("pos:sales:live:%d", storeID)
 }
 
-func (b *RedisBus) PublishSale(ctx context.Context, ev *posv1.SaleEvent) error {
+func summaryKey(storeID int32, dateKey string) string {
+	return fmt.Sprintf("pos:sales:summary:%d:%s", storeID, dateKey)
+}
+
+func (b *RedisBus) PublishSale(ctx context.Context, storeID int32, ev *posv1.SaleEvent) error {
 	raw, err := protojson.Marshal(ev)
 	if err != nil {
 		return err
 	}
-	if err := b.client.Publish(ctx, salesChannel, string(raw)).Err(); err != nil {
+	if err := b.client.Publish(ctx, salesChannel(storeID), string(raw)).Err(); err != nil {
 		return err
 	}
-	// Invalidasi cache ringkasan hari ini di zona Asia/Jakarta.
+	// Invalidasi cache ringkasan hari ini di zona Asia/Jakarta untuk toko ini saja.
 	dateKey := time.Now().In(wibZone).Format("2006-01-02")
-	_ = b.client.Del(ctx, summaryKey(dateKey)).Err()
+	_ = b.client.Del(ctx, summaryKey(storeID, dateKey)).Err()
 	return nil
 }
 
-func (b *RedisBus) SubscribeSales(ctx context.Context) (<-chan *posv1.SaleEvent, func(), error) {
-	pubsub := b.client.Subscribe(ctx, salesChannel)
+func (b *RedisBus) SubscribeSales(ctx context.Context, storeID int32) (<-chan *posv1.SaleEvent, func(), error) {
+	pubsub := b.client.Subscribe(ctx, salesChannel(storeID))
 	if _, err := pubsub.Receive(ctx); err != nil {
 		_ = pubsub.Close()
 		return nil, func() {}, err
@@ -103,8 +147,8 @@ func (b *RedisBus) SubscribeSales(ctx context.Context) (<-chan *posv1.SaleEvent,
 	return out, cleanup, nil
 }
 
-func (b *RedisBus) GetSummaryCache(ctx context.Context, dateKey string) (*posv1.GetTodaySummaryResponse, bool) {
-	raw, err := b.client.Get(ctx, summaryKey(dateKey)).Result()
+func (b *RedisBus) GetSummaryCache(ctx context.Context, storeID int32, dateKey string) (*posv1.GetTodaySummaryResponse, bool) {
+	raw, err := b.client.Get(ctx, summaryKey(storeID, dateKey)).Result()
 	if err != nil {
 		return nil, false
 	}
@@ -115,12 +159,12 @@ func (b *RedisBus) GetSummaryCache(ctx context.Context, dateKey string) (*posv1.
 	return res, true
 }
 
-func (b *RedisBus) SetSummaryCache(ctx context.Context, dateKey string, res *posv1.GetTodaySummaryResponse) {
+func (b *RedisBus) SetSummaryCache(ctx context.Context, storeID int32, dateKey string, res *posv1.GetTodaySummaryResponse) {
 	raw, err := protojson.Marshal(res)
 	if err != nil {
 		return
 	}
-	_ = b.client.Set(ctx, summaryKey(dateKey), string(raw), summaryCacheTTL).Err()
+	_ = b.client.Set(ctx, summaryKey(storeID, dateKey), string(raw), summaryCacheTTL).Err()
 }
 
 // StreamTracker membatasi jumlah stream aktif per owner (mis. maks 3 tab).

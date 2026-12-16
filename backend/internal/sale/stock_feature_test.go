@@ -17,13 +17,13 @@ type fakeStockFeatureStore struct {
 	enabled bool
 }
 
-func (f *fakeStockFeatureStore) GetStockFeatureSetting(_ context.Context) (bool, error) {
+func (f *fakeStockFeatureStore) GetStockFeatureSetting(_ context.Context, _ int32) (bool, error) {
 	return f.enabled, nil
 }
 
-func (f *fakeStockFeatureStore) UpdateStockFeatureSetting(_ context.Context, v bool) (bool, error) {
-	f.enabled = v
-	return v, nil
+func (f *fakeStockFeatureStore) UpdateStockFeatureSetting(_ context.Context, arg db.UpdateStockFeatureSettingParams) (bool, error) {
+	f.enabled = arg.StockFeatureEnabled
+	return arg.StockFeatureEnabled, nil
 }
 
 func TestShouldDeductStock(t *testing.T) {
@@ -40,8 +40,8 @@ func TestShouldDeductStock(t *testing.T) {
 
 func TestStockFeatureSettingRBAC(t *testing.T) {
 	svc := &Service{sfq: &fakeStockFeatureStore{enabled: false}}
-	cashierCtx := auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), Role: "cashier"})
-	ownerCtx := auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), Role: "owner"})
+	cashierCtx := auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), StoreID: 1, Role: "cashier"})
+	ownerCtx := auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), StoreID: 1, Role: "owner"})
 
 	_, err := svc.UpdateStockFeatureSetting(cashierCtx, connect.NewRequest(&posv1.UpdateStockFeatureSettingRequest{Enabled: true}))
 	var cerr *connect.Error

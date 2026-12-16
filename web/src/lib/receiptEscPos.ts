@@ -152,8 +152,9 @@ export function buildReceiptEscPos(receipt: ReceiptData): Uint8Array {
     pushBytes(ESC_BOLD_OFF);
   } else if (receipt.status === "offline_pending") {
     pushBytes(ESC_BOLD_ON);
-    pushLine("*** BELUM TERSINKRON ***");
+    pushLine("** STRUK SEMENTARA (OFFLINE) **");
     pushBytes(ESC_BOLD_OFF);
+    pushLine("Nomor resmi muncul saat sinkron");
   }
   if (receipt.store.address) {
     for (const line of wrapLines(receipt.store.address)) {
@@ -200,8 +201,9 @@ export function buildReceiptEscPos(receipt: ReceiptData): Uint8Array {
     pushBytes(ESC_BOLD_OFF);
   } else if (receipt.status === "offline_pending") {
     pushBytes(ESC_BOLD_ON);
-    pushLine("*** BELUM TERSINKRON ***");
+    pushLine("** STRUK SEMENTARA (OFFLINE) **");
     pushBytes(ESC_BOLD_OFF);
+    pushLine("Nomor resmi muncul saat sinkron");
   }
 
   pushLine(

@@ -51,6 +51,10 @@ func (s *Service) AddStock(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	caller, _ := auth.FromContext(ctx)
 
 	pid, err := uuid.Parse(strings.TrimSpace(req.Msg.ProductId))
@@ -64,7 +68,7 @@ func (s *Service) AddStock(
 	var updated db.Product
 	var mov db.StockMovement
 	err = s.withTxStore(ctx, func(q Store) error {
-		cur, getErr := q.GetProductForUpdate(ctx, pid)
+		cur, getErr := q.GetProductForUpdate(ctx, db.GetProductForUpdateParams{ID: pid, StoreID: storeID})
 		if errors.Is(getErr, pgx.ErrNoRows) {
 			return connect.NewError(connect.CodeNotFound, errors.New("produk tidak ditemukan"))
 		}
@@ -80,8 +84,9 @@ func (s *Service) AddStock(
 
 		var upErr error
 		updated, upErr = q.UpdateProductStockDelta(ctx, db.UpdateProductStockDeltaParams{
-			ID:    pid,
-			Delta: req.Msg.Quantity,
+			ID:      pid,
+			StoreID: storeID,
+			Delta:   req.Msg.Quantity,
 		})
 		if upErr != nil {
 			return connect.NewError(connect.CodeInternal, upErr)
@@ -89,6 +94,7 @@ func (s *Service) AddStock(
 
 		var movErr error
 		mov, movErr = q.InsertStockMovement(ctx, db.InsertStockMovementParams{
+			StoreID:       storeID,
 			ProductID:     pid,
 			Type:          "restock",
 			QuantityDelta: req.Msg.Quantity,
@@ -118,6 +124,10 @@ func (s *Service) AdjustStock(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	caller, _ := auth.FromContext(ctx)
 
 	pid, err := uuid.Parse(strings.TrimSpace(req.Msg.ProductId))
@@ -135,7 +145,7 @@ func (s *Service) AdjustStock(
 	var updated db.Product
 	var mov db.StockMovement
 	err = s.withTxStore(ctx, func(q Store) error {
-		cur, getErr := q.GetProductForUpdate(ctx, pid)
+		cur, getErr := q.GetProductForUpdate(ctx, db.GetProductForUpdateParams{ID: pid, StoreID: storeID})
 		if errors.Is(getErr, pgx.ErrNoRows) {
 			return connect.NewError(connect.CodeNotFound, errors.New("produk tidak ditemukan"))
 		}
@@ -150,6 +160,7 @@ func (s *Service) AdjustStock(
 		var upErr error
 		updated, upErr = q.SetProductStockAbsolute(ctx, db.SetProductStockAbsoluteParams{
 			ID:            pid,
+			StoreID:       storeID,
 			StockQuantity: req.Msg.NewQuantity,
 		})
 		if upErr != nil {
@@ -158,6 +169,7 @@ func (s *Service) AdjustStock(
 
 		var movErr error
 		mov, movErr = q.InsertStockMovement(ctx, db.InsertStockMovementParams{
+			StoreID:       storeID,
 			ProductID:     pid,
 			Type:          "adjustment",
 			QuantityDelta: delta,
@@ -187,6 +199,10 @@ func (s *Service) UpdateStockSettings(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	caller, _ := auth.FromContext(ctx)
 
 	pid, err := uuid.Parse(strings.TrimSpace(req.Msg.ProductId))
@@ -202,7 +218,7 @@ func (s *Service) UpdateStockSettings(
 
 	var updated db.Product
 	err = s.withTxStore(ctx, func(q Store) error {
-		cur, getErr := q.GetProductForUpdate(ctx, pid)
+		cur, getErr := q.GetProductForUpdate(ctx, db.GetProductForUpdateParams{ID: pid, StoreID: storeID})
 		if errors.Is(getErr, pgx.ErrNoRows) {
 			return connect.NewError(connect.CodeNotFound, errors.New("produk tidak ditemukan"))
 		}
@@ -213,6 +229,7 @@ func (s *Service) UpdateStockSettings(
 		var upErr error
 		updated, upErr = q.UpdateProductStockSettings(ctx, db.UpdateProductStockSettingsParams{
 			ID:                pid,
+			StoreID:           storeID,
 			TrackStock:        req.Msg.TrackStock,
 			LowStockThreshold: req.Msg.LowStockThreshold,
 		})
@@ -224,12 +241,14 @@ func (s *Service) UpdateStockSettings(
 		if !cur.TrackStock && req.Msg.TrackStock && req.Msg.InitialStock > 0 {
 			updated, upErr = q.SetProductStockAbsolute(ctx, db.SetProductStockAbsoluteParams{
 				ID:            pid,
+				StoreID:       storeID,
 				StockQuantity: req.Msg.InitialStock,
 			})
 			if upErr != nil {
 				return connect.NewError(connect.CodeInternal, upErr)
 			}
 			if _, movErr := q.InsertStockMovement(ctx, db.InsertStockMovementParams{
+				StoreID:       storeID,
 				ProductID:     pid,
 				Type:          "initial",
 				QuantityDelta: req.Msg.InitialStock,
@@ -258,6 +277,10 @@ func (s *Service) ListStockMovements(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 
 	pid, err := uuid.Parse(strings.TrimSpace(req.Msg.ProductId))
 	if err != nil {
@@ -283,6 +306,7 @@ func (s *Service) ListStockMovements(
 
 	rows, err := s.q.ListStockMovements(ctx, db.ListStockMovementsParams{
 		ProductID:  pid,
+		StoreID:    storeID,
 		BeforeTime: beforeTime,
 		MaxRows:    limit + 1,
 	})

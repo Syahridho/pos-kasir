@@ -14,11 +14,16 @@ import (
 
 const deleteWorkHoliday = `-- name: DeleteWorkHoliday :execrows
 DELETE FROM work_holidays
-WHERE id = $1 AND store_id = 1
+WHERE id = $1 AND store_id = $2
 `
 
-func (q *Queries) DeleteWorkHoliday(ctx context.Context, id uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteWorkHoliday, id)
+type DeleteWorkHolidayParams struct {
+	ID      uuid.UUID
+	StoreID int32
+}
+
+func (q *Queries) DeleteWorkHoliday(ctx context.Context, arg DeleteWorkHolidayParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteWorkHoliday, arg.ID, arg.StoreID)
 	if err != nil {
 		return 0, err
 	}
@@ -27,16 +32,17 @@ func (q *Queries) DeleteWorkHoliday(ctx context.Context, id uuid.UUID) (int64, e
 
 const deleteWorkScheduleByEmployeeDate = `-- name: DeleteWorkScheduleByEmployeeDate :exec
 DELETE FROM work_schedules
-WHERE employee_id = $1 AND date = $2 AND store_id = 1
+WHERE employee_id = $1 AND date = $2 AND store_id = $3
 `
 
 type DeleteWorkScheduleByEmployeeDateParams struct {
 	EmployeeID uuid.UUID
 	Date       pgtype.Date
+	StoreID    int32
 }
 
 func (q *Queries) DeleteWorkScheduleByEmployeeDate(ctx context.Context, arg DeleteWorkScheduleByEmployeeDateParams) error {
-	_, err := q.db.Exec(ctx, deleteWorkScheduleByEmployeeDate, arg.EmployeeID, arg.Date)
+	_, err := q.db.Exec(ctx, deleteWorkScheduleByEmployeeDate, arg.EmployeeID, arg.Date, arg.StoreID)
 	return err
 }
 
@@ -44,7 +50,14 @@ const getEmployeeRoleByID = `-- name: GetEmployeeRoleByID :one
 SELECT id, role, status
 FROM employees
 WHERE id = $1
+  AND store_id = $2
+  AND deleted_at IS NULL
 `
+
+type GetEmployeeRoleByIDParams struct {
+	ID      uuid.UUID
+	StoreID int32
+}
 
 type GetEmployeeRoleByIDRow struct {
 	ID     uuid.UUID
@@ -52,10 +65,41 @@ type GetEmployeeRoleByIDRow struct {
 	Status string
 }
 
-func (q *Queries) GetEmployeeRoleByID(ctx context.Context, id uuid.UUID) (GetEmployeeRoleByIDRow, error) {
-	row := q.db.QueryRow(ctx, getEmployeeRoleByID, id)
+func (q *Queries) GetEmployeeRoleByID(ctx context.Context, arg GetEmployeeRoleByIDParams) (GetEmployeeRoleByIDRow, error) {
+	row := q.db.QueryRow(ctx, getEmployeeRoleByID, arg.ID, arg.StoreID)
 	var i GetEmployeeRoleByIDRow
 	err := row.Scan(&i.ID, &i.Role, &i.Status)
+	return i, err
+}
+
+const getLeaveRequestByAttachmentURL = `-- name: GetLeaveRequestByAttachmentURL :one
+SELECT id, store_id, employee_id, attachment_url
+FROM leave_requests
+WHERE store_id = $1 AND attachment_url = $2
+LIMIT 1
+`
+
+type GetLeaveRequestByAttachmentURLParams struct {
+	StoreID       int32
+	AttachmentUrl string
+}
+
+type GetLeaveRequestByAttachmentURLRow struct {
+	ID            uuid.UUID
+	StoreID       int32
+	EmployeeID    uuid.UUID
+	AttachmentUrl string
+}
+
+func (q *Queries) GetLeaveRequestByAttachmentURL(ctx context.Context, arg GetLeaveRequestByAttachmentURLParams) (GetLeaveRequestByAttachmentURLRow, error) {
+	row := q.db.QueryRow(ctx, getLeaveRequestByAttachmentURL, arg.StoreID, arg.AttachmentUrl)
+	var i GetLeaveRequestByAttachmentURLRow
+	err := row.Scan(
+		&i.ID,
+		&i.StoreID,
+		&i.EmployeeID,
+		&i.AttachmentUrl,
+	)
 	return i, err
 }
 
@@ -65,9 +109,14 @@ SELECT
     COALESCE(NULLIF(btrim(e.name), ''), e.email, 'Karyawan')::text AS employee_name
 FROM leave_requests lr
 JOIN employees e ON e.id = lr.employee_id
-WHERE lr.id = $1 AND lr.store_id = 1
+WHERE lr.id = $1 AND lr.store_id = $2
 FOR UPDATE OF lr
 `
+
+type GetLeaveRequestByIDForUpdateParams struct {
+	ID      uuid.UUID
+	StoreID int32
+}
 
 type GetLeaveRequestByIDForUpdateRow struct {
 	ID            uuid.UUID
@@ -87,8 +136,8 @@ type GetLeaveRequestByIDForUpdateRow struct {
 	EmployeeName  string
 }
 
-func (q *Queries) GetLeaveRequestByIDForUpdate(ctx context.Context, id uuid.UUID) (GetLeaveRequestByIDForUpdateRow, error) {
-	row := q.db.QueryRow(ctx, getLeaveRequestByIDForUpdate, id)
+func (q *Queries) GetLeaveRequestByIDForUpdate(ctx context.Context, arg GetLeaveRequestByIDForUpdateParams) (GetLeaveRequestByIDForUpdateRow, error) {
+	row := q.db.QueryRow(ctx, getLeaveRequestByIDForUpdate, arg.ID, arg.StoreID)
 	var i GetLeaveRequestByIDForUpdateRow
 	err := row.Scan(
 		&i.ID,
@@ -113,12 +162,17 @@ func (q *Queries) GetLeaveRequestByIDForUpdate(ctx context.Context, id uuid.UUID
 const getShiftSwapRequestByIDForUpdate = `-- name: GetShiftSwapRequestByIDForUpdate :one
 SELECT id, store_id, requester_id, target_id, date, requester_schedule_id, target_schedule_id, requester_template_id, target_template_id, reason, status, reviewed_by, review_note, created_at
 FROM shift_swap_requests
-WHERE id = $1 AND store_id = 1
+WHERE id = $1 AND store_id = $2
 FOR UPDATE
 `
 
-func (q *Queries) GetShiftSwapRequestByIDForUpdate(ctx context.Context, id uuid.UUID) (ShiftSwapRequest, error) {
-	row := q.db.QueryRow(ctx, getShiftSwapRequestByIDForUpdate, id)
+type GetShiftSwapRequestByIDForUpdateParams struct {
+	ID      uuid.UUID
+	StoreID int32
+}
+
+func (q *Queries) GetShiftSwapRequestByIDForUpdate(ctx context.Context, arg GetShiftSwapRequestByIDForUpdateParams) (ShiftSwapRequest, error) {
+	row := q.db.QueryRow(ctx, getShiftSwapRequestByIDForUpdate, arg.ID, arg.StoreID)
 	var i ShiftSwapRequest
 	err := row.Scan(
 		&i.ID,
@@ -142,16 +196,17 @@ func (q *Queries) GetShiftSwapRequestByIDForUpdate(ctx context.Context, id uuid.
 const getWorkScheduleByEmployeeDate = `-- name: GetWorkScheduleByEmployeeDate :one
 SELECT id, store_id, employee_id, date, template_id, kind, leave_request_id, created_by, updated_at
 FROM work_schedules
-WHERE employee_id = $1 AND date = $2 AND store_id = 1
+WHERE employee_id = $1 AND date = $2 AND store_id = $3
 `
 
 type GetWorkScheduleByEmployeeDateParams struct {
 	EmployeeID uuid.UUID
 	Date       pgtype.Date
+	StoreID    int32
 }
 
 func (q *Queries) GetWorkScheduleByEmployeeDate(ctx context.Context, arg GetWorkScheduleByEmployeeDateParams) (WorkSchedule, error) {
-	row := q.db.QueryRow(ctx, getWorkScheduleByEmployeeDate, arg.EmployeeID, arg.Date)
+	row := q.db.QueryRow(ctx, getWorkScheduleByEmployeeDate, arg.EmployeeID, arg.Date, arg.StoreID)
 	var i WorkSchedule
 	err := row.Scan(
 		&i.ID,
@@ -170,12 +225,17 @@ func (q *Queries) GetWorkScheduleByEmployeeDate(ctx context.Context, arg GetWork
 const getWorkScheduleByIDForUpdate = `-- name: GetWorkScheduleByIDForUpdate :one
 SELECT id, store_id, employee_id, date, template_id, kind, leave_request_id, created_by, updated_at
 FROM work_schedules
-WHERE id = $1 AND store_id = 1
+WHERE id = $1 AND store_id = $2
 FOR UPDATE
 `
 
-func (q *Queries) GetWorkScheduleByIDForUpdate(ctx context.Context, id uuid.UUID) (WorkSchedule, error) {
-	row := q.db.QueryRow(ctx, getWorkScheduleByIDForUpdate, id)
+type GetWorkScheduleByIDForUpdateParams struct {
+	ID      uuid.UUID
+	StoreID int32
+}
+
+func (q *Queries) GetWorkScheduleByIDForUpdate(ctx context.Context, arg GetWorkScheduleByIDForUpdateParams) (WorkSchedule, error) {
+	row := q.db.QueryRow(ctx, getWorkScheduleByIDForUpdate, arg.ID, arg.StoreID)
 	var i WorkSchedule
 	err := row.Scan(
 		&i.ID,
@@ -194,11 +254,11 @@ func (q *Queries) GetWorkScheduleByIDForUpdate(ctx context.Context, id uuid.UUID
 const getWorkScheduleSettings = `-- name: GetWorkScheduleSettings :one
 SELECT store_id, schedule_enabled, holiday_enabled, swap_enabled, leave_enabled, updated_at
 FROM work_schedule_settings
-WHERE store_id = 1
+WHERE store_id = $1
 `
 
-func (q *Queries) GetWorkScheduleSettings(ctx context.Context) (WorkScheduleSetting, error) {
-	row := q.db.QueryRow(ctx, getWorkScheduleSettings)
+func (q *Queries) GetWorkScheduleSettings(ctx context.Context, storeID int32) (WorkScheduleSetting, error) {
+	row := q.db.QueryRow(ctx, getWorkScheduleSettings, storeID)
 	var i WorkScheduleSetting
 	err := row.Scan(
 		&i.StoreID,
@@ -214,11 +274,16 @@ func (q *Queries) GetWorkScheduleSettings(ctx context.Context) (WorkScheduleSett
 const getWorkShiftTemplate = `-- name: GetWorkShiftTemplate :one
 SELECT id, store_id, name, start_time, end_time, color, is_active, created_at
 FROM work_shift_templates
-WHERE id = $1 AND store_id = 1
+WHERE id = $1 AND store_id = $2
 `
 
-func (q *Queries) GetWorkShiftTemplate(ctx context.Context, id uuid.UUID) (WorkShiftTemplate, error) {
-	row := q.db.QueryRow(ctx, getWorkShiftTemplate, id)
+type GetWorkShiftTemplateParams struct {
+	ID      uuid.UUID
+	StoreID int32
+}
+
+func (q *Queries) GetWorkShiftTemplate(ctx context.Context, arg GetWorkShiftTemplateParams) (WorkShiftTemplate, error) {
+	row := q.db.QueryRow(ctx, getWorkShiftTemplate, arg.ID, arg.StoreID)
 	var i WorkShiftTemplate
 	err := row.Scan(
 		&i.ID,
@@ -238,11 +303,12 @@ INSERT INTO leave_requests (
     store_id, employee_id, type, start_date, end_date, reason, attachment_url,
     status, created_by, reviewed_by, review_note, reviewed_at
 )
-VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 RETURNING id, store_id, employee_id, type, start_date, end_date, reason, attachment_url, status, created_by, reviewed_by, review_note, reviewed_at, created_at
 `
 
 type InsertLeaveRequestParams struct {
+	StoreID       int32
 	EmployeeID    uuid.UUID
 	Type          string
 	StartDate     pgtype.Date
@@ -258,6 +324,7 @@ type InsertLeaveRequestParams struct {
 
 func (q *Queries) InsertLeaveRequest(ctx context.Context, arg InsertLeaveRequestParams) (LeaveRequest, error) {
 	row := q.db.QueryRow(ctx, insertLeaveRequest,
+		arg.StoreID,
 		arg.EmployeeID,
 		arg.Type,
 		arg.StartDate,
@@ -297,11 +364,12 @@ INSERT INTO shift_swap_requests (
     requester_template_id, target_template_id,
     reason, status, reviewed_by, review_note
 )
-VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 RETURNING id, store_id, requester_id, target_id, date, requester_schedule_id, target_schedule_id, requester_template_id, target_template_id, reason, status, reviewed_by, review_note, created_at
 `
 
 type InsertShiftSwapRequestParams struct {
+	StoreID             int32
 	RequesterID         uuid.UUID
 	TargetID            uuid.UUID
 	Date                pgtype.Date
@@ -317,6 +385,7 @@ type InsertShiftSwapRequestParams struct {
 
 func (q *Queries) InsertShiftSwapRequest(ctx context.Context, arg InsertShiftSwapRequestParams) (ShiftSwapRequest, error) {
 	row := q.db.QueryRow(ctx, insertShiftSwapRequest,
+		arg.StoreID,
 		arg.RequesterID,
 		arg.TargetID,
 		arg.Date,
@@ -353,11 +422,12 @@ const insertWorkAuditLog = `-- name: InsertWorkAuditLog :one
 INSERT INTO work_audit_logs (
     store_id, actor_id, action, entity, entity_id, before_json, after_json
 )
-VALUES (1, $1, $2, $3, $4, $5, $6)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 RETURNING id
 `
 
 type InsertWorkAuditLogParams struct {
+	StoreID    int32
 	ActorID    uuid.UUID
 	Action     string
 	Entity     string
@@ -368,6 +438,7 @@ type InsertWorkAuditLogParams struct {
 
 func (q *Queries) InsertWorkAuditLog(ctx context.Context, arg InsertWorkAuditLogParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, insertWorkAuditLog,
+		arg.StoreID,
 		arg.ActorID,
 		arg.Action,
 		arg.Entity,
@@ -382,11 +453,12 @@ func (q *Queries) InsertWorkAuditLog(ctx context.Context, arg InsertWorkAuditLog
 
 const insertWorkHoliday = `-- name: InsertWorkHoliday :one
 INSERT INTO work_holidays (store_id, date, name, note, repeat_yearly)
-VALUES (1, $1, $2, $3, $4)
+VALUES ($1, $2, $3, $4, $5)
 RETURNING id, store_id, date, name, note, repeat_yearly, created_at
 `
 
 type InsertWorkHolidayParams struct {
+	StoreID      int32
 	Date         pgtype.Date
 	Name         string
 	Note         string
@@ -395,6 +467,7 @@ type InsertWorkHolidayParams struct {
 
 func (q *Queries) InsertWorkHoliday(ctx context.Context, arg InsertWorkHolidayParams) (WorkHoliday, error) {
 	row := q.db.QueryRow(ctx, insertWorkHoliday,
+		arg.StoreID,
 		arg.Date,
 		arg.Name,
 		arg.Note,
@@ -415,11 +488,12 @@ func (q *Queries) InsertWorkHoliday(ctx context.Context, arg InsertWorkHolidayPa
 
 const insertWorkShiftTemplate = `-- name: InsertWorkShiftTemplate :one
 INSERT INTO work_shift_templates (store_id, name, start_time, end_time, color, is_active)
-VALUES (1, $1, $2, $3, $4, true)
+VALUES ($1, $2, $3, $4, $5, true)
 RETURNING id, store_id, name, start_time, end_time, color, is_active, created_at
 `
 
 type InsertWorkShiftTemplateParams struct {
+	StoreID   int32
 	Name      string
 	StartTime pgtype.Time
 	EndTime   pgtype.Time
@@ -428,6 +502,7 @@ type InsertWorkShiftTemplateParams struct {
 
 func (q *Queries) InsertWorkShiftTemplate(ctx context.Context, arg InsertWorkShiftTemplateParams) (WorkShiftTemplate, error) {
 	row := q.db.QueryRow(ctx, insertWorkShiftTemplate,
+		arg.StoreID,
 		arg.Name,
 		arg.StartTime,
 		arg.EndTime,
@@ -456,15 +531,16 @@ SELECT
     lr.end_date
 FROM leave_requests lr
 JOIN employees e ON e.id = lr.employee_id
-WHERE lr.store_id = 1
+WHERE lr.store_id = $1
   AND e.role = 'cashier'
   AND lr.status = 'disetujui'
-  AND lr.start_date <= $1::date
-  AND lr.end_date >= $2::date
+  AND lr.start_date <= $2::date
+  AND lr.end_date >= $3::date
 ORDER BY employee_name ASC, lr.start_date ASC
 `
 
 type ListApprovedLeavesInYearParams struct {
+	StoreID   int32
 	YearEnd   pgtype.Date
 	YearStart pgtype.Date
 }
@@ -478,7 +554,7 @@ type ListApprovedLeavesInYearRow struct {
 }
 
 func (q *Queries) ListApprovedLeavesInYear(ctx context.Context, arg ListApprovedLeavesInYearParams) ([]ListApprovedLeavesInYearRow, error) {
-	rows, err := q.db.Query(ctx, listApprovedLeavesInYear, arg.YearEnd, arg.YearStart)
+	rows, err := q.db.Query(ctx, listApprovedLeavesInYear, arg.StoreID, arg.YearEnd, arg.YearStart)
 	if err != nil {
 		return nil, err
 	}
@@ -511,9 +587,9 @@ SELECT
 FROM leave_requests lr
 JOIN employees e ON e.id = lr.employee_id
 LEFT JOIN employees rev ON rev.id = lr.reviewed_by
-WHERE lr.store_id = 1
-  AND ($1::uuid IS NULL OR lr.employee_id = $1::uuid)
-  AND ($2::text IS NULL OR lr.status = $2::text)
+WHERE lr.store_id = $1
+  AND ($2::uuid IS NULL OR lr.employee_id = $2::uuid)
+  AND ($3::text IS NULL OR lr.status = $3::text)
 ORDER BY
     CASE WHEN lr.status = 'menunggu' THEN 0 ELSE 1 END,
     lr.created_at DESC
@@ -521,6 +597,7 @@ LIMIT 100
 `
 
 type ListLeaveRequestsParams struct {
+	StoreID      int32
 	EmployeeID   pgtype.UUID
 	StatusFilter pgtype.Text
 }
@@ -545,7 +622,7 @@ type ListLeaveRequestsRow struct {
 }
 
 func (q *Queries) ListLeaveRequests(ctx context.Context, arg ListLeaveRequestsParams) ([]ListLeaveRequestsRow, error) {
-	rows, err := q.db.Query(ctx, listLeaveRequests, arg.EmployeeID, arg.StatusFilter)
+	rows, err := q.db.Query(ctx, listLeaveRequests, arg.StoreID, arg.EmployeeID, arg.StatusFilter)
 	if err != nil {
 		return nil, err
 	}
@@ -584,14 +661,15 @@ func (q *Queries) ListLeaveRequests(ctx context.Context, arg ListLeaveRequestsPa
 const listOverlappingLeaveRequests = `-- name: ListOverlappingLeaveRequests :many
 SELECT id, start_date, end_date, type, status
 FROM leave_requests
-WHERE store_id = 1
-  AND employee_id = $1
+WHERE store_id = $1
+  AND employee_id = $2
   AND status IN ('menunggu', 'disetujui')
-  AND start_date <= $2::date
-  AND end_date >= $3::date
+  AND start_date <= $3::date
+  AND end_date >= $4::date
 `
 
 type ListOverlappingLeaveRequestsParams struct {
+	StoreID    int32
 	EmployeeID uuid.UUID
 	EndDate    pgtype.Date
 	StartDate  pgtype.Date
@@ -606,7 +684,12 @@ type ListOverlappingLeaveRequestsRow struct {
 }
 
 func (q *Queries) ListOverlappingLeaveRequests(ctx context.Context, arg ListOverlappingLeaveRequestsParams) ([]ListOverlappingLeaveRequestsRow, error) {
-	rows, err := q.db.Query(ctx, listOverlappingLeaveRequests, arg.EmployeeID, arg.EndDate, arg.StartDate)
+	rows, err := q.db.Query(ctx, listOverlappingLeaveRequests,
+		arg.StoreID,
+		arg.EmployeeID,
+		arg.EndDate,
+		arg.StartDate,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -645,13 +728,18 @@ JOIN employees req ON req.id = sr.requester_id
 JOIN employees tgt ON tgt.id = sr.target_id
 LEFT JOIN work_shift_templates rt ON rt.id = sr.requester_template_id
 LEFT JOIN work_shift_templates tt ON tt.id = sr.target_template_id
-WHERE sr.store_id = 1
-  AND ($1::uuid IS NULL
-       OR sr.requester_id = $1::uuid
-       OR sr.target_id = $1::uuid)
+WHERE sr.store_id = $1
+  AND ($2::uuid IS NULL
+       OR sr.requester_id = $2::uuid
+       OR sr.target_id = $2::uuid)
 ORDER BY sr.created_at DESC
 LIMIT 100
 `
+
+type ListShiftSwapRequestsParams struct {
+	StoreID            int32
+	InvolvesEmployeeID pgtype.UUID
+}
 
 type ListShiftSwapRequestsRow struct {
 	ID                  uuid.UUID
@@ -676,8 +764,8 @@ type ListShiftSwapRequestsRow struct {
 	TargetShiftColor    string
 }
 
-func (q *Queries) ListShiftSwapRequests(ctx context.Context, involvesEmployeeID pgtype.UUID) ([]ListShiftSwapRequestsRow, error) {
-	rows, err := q.db.Query(ctx, listShiftSwapRequests, involvesEmployeeID)
+func (q *Queries) ListShiftSwapRequests(ctx context.Context, arg ListShiftSwapRequestsParams) ([]ListShiftSwapRequestsRow, error) {
+	rows, err := q.db.Query(ctx, listShiftSwapRequests, arg.StoreID, arg.InvolvesEmployeeID)
 	if err != nil {
 		return nil, err
 	}
@@ -720,7 +808,9 @@ func (q *Queries) ListShiftSwapRequests(ctx context.Context, involvesEmployeeID 
 const listWorkEmployees = `-- name: ListWorkEmployees :many
 SELECT id, name, email, role, status
 FROM employees
-WHERE role = 'cashier'
+WHERE store_id = $1
+  AND role = 'cashier'
+  AND deleted_at IS NULL
 ORDER BY
     CASE WHEN status = 'active' THEN 0 ELSE 1 END,
     name ASC,
@@ -735,8 +825,8 @@ type ListWorkEmployeesRow struct {
 	Status string
 }
 
-func (q *Queries) ListWorkEmployees(ctx context.Context) ([]ListWorkEmployeesRow, error) {
-	rows, err := q.db.Query(ctx, listWorkEmployees)
+func (q *Queries) ListWorkEmployees(ctx context.Context, storeID int32) ([]ListWorkEmployeesRow, error) {
+	rows, err := q.db.Query(ctx, listWorkEmployees, storeID)
 	if err != nil {
 		return nil, err
 	}
@@ -764,12 +854,12 @@ func (q *Queries) ListWorkEmployees(ctx context.Context) ([]ListWorkEmployeesRow
 const listWorkHolidays = `-- name: ListWorkHolidays :many
 SELECT id, store_id, date, name, note, repeat_yearly, created_at
 FROM work_holidays
-WHERE store_id = 1
+WHERE store_id = $1
 ORDER BY date ASC, name ASC
 `
 
-func (q *Queries) ListWorkHolidays(ctx context.Context) ([]WorkHoliday, error) {
-	rows, err := q.db.Query(ctx, listWorkHolidays)
+func (q *Queries) ListWorkHolidays(ctx context.Context, storeID int32) ([]WorkHoliday, error) {
+	rows, err := q.db.Query(ctx, listWorkHolidays, storeID)
 	if err != nil {
 		return nil, err
 	}
@@ -807,17 +897,18 @@ SELECT
     COALESCE(to_char(t.end_time, 'HH24:MI'), '')::text AS template_end_time,
     COALESCE(lr.type, '')::text AS leave_type
 FROM work_schedules ws
-JOIN employees e ON e.id = ws.employee_id
-LEFT JOIN work_shift_templates t ON t.id = ws.template_id
-LEFT JOIN leave_requests lr ON lr.id = ws.leave_request_id
-WHERE ws.store_id = 1
+JOIN employees e ON e.id = ws.employee_id AND e.store_id = ws.store_id
+LEFT JOIN work_shift_templates t ON t.id = ws.template_id AND t.store_id = ws.store_id
+LEFT JOIN leave_requests lr ON lr.id = ws.leave_request_id AND lr.store_id = ws.store_id
+WHERE ws.store_id = $1
   AND e.role = 'cashier'
-  AND ws.date >= $1::date
-  AND ws.date <= $2::date
+  AND ws.date >= $2::date
+  AND ws.date <= $3::date
 ORDER BY ws.date ASC, employee_name ASC
 `
 
 type ListWorkSchedulesParams struct {
+	StoreID  int32
 	FromDate pgtype.Date
 	ToDate   pgtype.Date
 }
@@ -842,7 +933,7 @@ type ListWorkSchedulesRow struct {
 }
 
 func (q *Queries) ListWorkSchedules(ctx context.Context, arg ListWorkSchedulesParams) ([]ListWorkSchedulesRow, error) {
-	rows, err := q.db.Query(ctx, listWorkSchedules, arg.FromDate, arg.ToDate)
+	rows, err := q.db.Query(ctx, listWorkSchedules, arg.StoreID, arg.FromDate, arg.ToDate)
 	if err != nil {
 		return nil, err
 	}
@@ -881,13 +972,18 @@ func (q *Queries) ListWorkSchedules(ctx context.Context, arg ListWorkSchedulesPa
 const listWorkShiftTemplates = `-- name: ListWorkShiftTemplates :many
 SELECT id, store_id, name, start_time, end_time, color, is_active, created_at
 FROM work_shift_templates
-WHERE store_id = 1
-  AND ($1::boolean = false OR is_active = true)
+WHERE store_id = $1
+  AND ($2::boolean = false OR is_active = true)
 ORDER BY is_active DESC, start_time ASC, name ASC
 `
 
-func (q *Queries) ListWorkShiftTemplates(ctx context.Context, onlyActive bool) ([]WorkShiftTemplate, error) {
-	rows, err := q.db.Query(ctx, listWorkShiftTemplates, onlyActive)
+type ListWorkShiftTemplatesParams struct {
+	StoreID    int32
+	OnlyActive bool
+}
+
+func (q *Queries) ListWorkShiftTemplates(ctx context.Context, arg ListWorkShiftTemplatesParams) ([]WorkShiftTemplate, error) {
+	rows, err := q.db.Query(ctx, listWorkShiftTemplates, arg.StoreID, arg.OnlyActive)
 	if err != nil {
 		return nil, err
 	}
@@ -921,7 +1017,7 @@ SET status = $2,
     reviewed_by = $3,
     review_note = $4,
     reviewed_at = now()
-WHERE id = $1 AND store_id = 1
+WHERE id = $1 AND store_id = $5
 RETURNING id, store_id, employee_id, type, start_date, end_date, reason, attachment_url, status, created_by, reviewed_by, review_note, reviewed_at, created_at
 `
 
@@ -930,6 +1026,7 @@ type UpdateLeaveRequestStatusParams struct {
 	Status     string
 	ReviewedBy pgtype.UUID
 	ReviewNote string
+	StoreID    int32
 }
 
 func (q *Queries) UpdateLeaveRequestStatus(ctx context.Context, arg UpdateLeaveRequestStatusParams) (LeaveRequest, error) {
@@ -938,6 +1035,7 @@ func (q *Queries) UpdateLeaveRequestStatus(ctx context.Context, arg UpdateLeaveR
 		arg.Status,
 		arg.ReviewedBy,
 		arg.ReviewNote,
+		arg.StoreID,
 	)
 	var i LeaveRequest
 	err := row.Scan(
@@ -964,7 +1062,7 @@ UPDATE shift_swap_requests
 SET status = $2,
     reviewed_by = $3,
     review_note = $4
-WHERE id = $1 AND store_id = 1
+WHERE id = $1 AND store_id = $5
 RETURNING id, store_id, requester_id, target_id, date, requester_schedule_id, target_schedule_id, requester_template_id, target_template_id, reason, status, reviewed_by, review_note, created_at
 `
 
@@ -973,6 +1071,7 @@ type UpdateShiftSwapRequestStatusParams struct {
 	Status     string
 	ReviewedBy pgtype.UUID
 	ReviewNote string
+	StoreID    int32
 }
 
 func (q *Queries) UpdateShiftSwapRequestStatus(ctx context.Context, arg UpdateShiftSwapRequestStatusParams) (ShiftSwapRequest, error) {
@@ -981,6 +1080,7 @@ func (q *Queries) UpdateShiftSwapRequestStatus(ctx context.Context, arg UpdateSh
 		arg.Status,
 		arg.ReviewedBy,
 		arg.ReviewNote,
+		arg.StoreID,
 	)
 	var i ShiftSwapRequest
 	err := row.Scan(
@@ -1008,7 +1108,7 @@ SET date = $2,
     name = $3,
     note = $4,
     repeat_yearly = $5
-WHERE id = $1 AND store_id = 1
+WHERE id = $1 AND store_id = $6
 RETURNING id, store_id, date, name, note, repeat_yearly, created_at
 `
 
@@ -1018,6 +1118,7 @@ type UpdateWorkHolidayParams struct {
 	Name         string
 	Note         string
 	RepeatYearly bool
+	StoreID      int32
 }
 
 func (q *Queries) UpdateWorkHoliday(ctx context.Context, arg UpdateWorkHolidayParams) (WorkHoliday, error) {
@@ -1027,6 +1128,7 @@ func (q *Queries) UpdateWorkHoliday(ctx context.Context, arg UpdateWorkHolidayPa
 		arg.Name,
 		arg.Note,
 		arg.RepeatYearly,
+		arg.StoreID,
 	)
 	var i WorkHoliday
 	err := row.Scan(
@@ -1046,17 +1148,18 @@ UPDATE work_schedules
 SET template_id = $2,
     kind = 'shift',
     updated_at = now()
-WHERE id = $1 AND store_id = 1
+WHERE id = $1 AND store_id = $3
 RETURNING id, store_id, employee_id, date, template_id, kind, leave_request_id, created_by, updated_at
 `
 
 type UpdateWorkScheduleTemplateParams struct {
 	ID         uuid.UUID
 	TemplateID pgtype.UUID
+	StoreID    int32
 }
 
 func (q *Queries) UpdateWorkScheduleTemplate(ctx context.Context, arg UpdateWorkScheduleTemplateParams) (WorkSchedule, error) {
-	row := q.db.QueryRow(ctx, updateWorkScheduleTemplate, arg.ID, arg.TemplateID)
+	row := q.db.QueryRow(ctx, updateWorkScheduleTemplate, arg.ID, arg.TemplateID, arg.StoreID)
 	var i WorkSchedule
 	err := row.Scan(
 		&i.ID,
@@ -1079,7 +1182,7 @@ SET name = $2,
     end_time = $4,
     color = $5,
     is_active = $6
-WHERE id = $1 AND store_id = 1
+WHERE id = $1 AND store_id = $7
 RETURNING id, store_id, name, start_time, end_time, color, is_active, created_at
 `
 
@@ -1090,6 +1193,7 @@ type UpdateWorkShiftTemplateParams struct {
 	EndTime   pgtype.Time
 	Color     string
 	IsActive  bool
+	StoreID   int32
 }
 
 func (q *Queries) UpdateWorkShiftTemplate(ctx context.Context, arg UpdateWorkShiftTemplateParams) (WorkShiftTemplate, error) {
@@ -1100,6 +1204,7 @@ func (q *Queries) UpdateWorkShiftTemplate(ctx context.Context, arg UpdateWorkShi
 		arg.EndTime,
 		arg.Color,
 		arg.IsActive,
+		arg.StoreID,
 	)
 	var i WorkShiftTemplate
 	err := row.Scan(
@@ -1119,7 +1224,7 @@ const upsertWorkSchedule = `-- name: UpsertWorkSchedule :one
 INSERT INTO work_schedules (
     store_id, employee_id, date, template_id, kind, leave_request_id, created_by, updated_at
 )
-VALUES (1, $1, $2, $3, $4, $5, $6, now())
+VALUES ($1, $2, $3, $4, $5, $6, $7, now())
 ON CONFLICT (employee_id, date) DO UPDATE
 SET template_id = EXCLUDED.template_id,
     kind = EXCLUDED.kind,
@@ -1130,6 +1235,7 @@ RETURNING id, store_id, employee_id, date, template_id, kind, leave_request_id, 
 `
 
 type UpsertWorkScheduleParams struct {
+	StoreID        int32
 	EmployeeID     uuid.UUID
 	Date           pgtype.Date
 	TemplateID     pgtype.UUID
@@ -1140,6 +1246,7 @@ type UpsertWorkScheduleParams struct {
 
 func (q *Queries) UpsertWorkSchedule(ctx context.Context, arg UpsertWorkScheduleParams) (WorkSchedule, error) {
 	row := q.db.QueryRow(ctx, upsertWorkSchedule,
+		arg.StoreID,
 		arg.EmployeeID,
 		arg.Date,
 		arg.TemplateID,
@@ -1166,7 +1273,7 @@ const upsertWorkScheduleSettings = `-- name: UpsertWorkScheduleSettings :one
 INSERT INTO work_schedule_settings (
     store_id, schedule_enabled, holiday_enabled, swap_enabled, leave_enabled, updated_at
 )
-VALUES (1, $1, $2, $3, $4, now())
+VALUES ($1, $2, $3, $4, $5, now())
 ON CONFLICT (store_id) DO UPDATE
 SET schedule_enabled = EXCLUDED.schedule_enabled,
     holiday_enabled = EXCLUDED.holiday_enabled,
@@ -1177,6 +1284,7 @@ RETURNING store_id, schedule_enabled, holiday_enabled, swap_enabled, leave_enabl
 `
 
 type UpsertWorkScheduleSettingsParams struct {
+	StoreID         int32
 	ScheduleEnabled bool
 	HolidayEnabled  bool
 	SwapEnabled     bool
@@ -1185,6 +1293,7 @@ type UpsertWorkScheduleSettingsParams struct {
 
 func (q *Queries) UpsertWorkScheduleSettings(ctx context.Context, arg UpsertWorkScheduleSettingsParams) (WorkScheduleSetting, error) {
 	row := q.db.QueryRow(ctx, upsertWorkScheduleSettings,
+		arg.StoreID,
 		arg.ScheduleEnabled,
 		arg.HolidayEnabled,
 		arg.SwapEnabled,

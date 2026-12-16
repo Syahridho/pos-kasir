@@ -25,7 +25,7 @@ func (s *Service) ListLeaveRequests(
 	if err != nil {
 		return nil, err
 	}
-	if err := requireFeature(ctx, s.q, FeatureLeave); err != nil {
+	if err := requireFeature(ctx, s.q, caller.StoreID, FeatureLeave); err != nil {
 		return nil, err
 	}
 
@@ -39,6 +39,7 @@ func (s *Service) ListLeaveRequests(
 	}
 
 	rows, err := s.q.ListLeaveRequests(ctx, db.ListLeaveRequestsParams{
+		StoreID:      caller.StoreID,
 		EmployeeID:   empFilter,
 		StatusFilter: stFilter,
 	})
@@ -61,7 +62,7 @@ func (s *Service) CreateLeaveRequest(
 	if err != nil {
 		return nil, err
 	}
-	if err := requireFeature(ctx, s.q, FeatureLeave); err != nil {
+	if err := requireFeature(ctx, s.q, caller.StoreID, FeatureLeave); err != nil {
 		return nil, err
 	}
 
@@ -119,10 +120,11 @@ func (s *Service) CreateLeaveRequest(
 	}
 
 	err = s.runTx(ctx, func(qtx Store) error {
-		if eErr := ensureAssignableCashier(ctx, qtx, targetEmpID); eErr != nil {
+		if eErr := ensureAssignableCashier(ctx, qtx, caller.StoreID, targetEmpID); eErr != nil {
 			return eErr
 		}
 		overlaps, oErr := qtx.ListOverlappingLeaveRequests(ctx, db.ListOverlappingLeaveRequestsParams{
+			StoreID:    caller.StoreID,
 			EmployeeID: targetEmpID,
 			StartDate:  pgDate(startT),
 			EndDate:    pgDate(endT),
@@ -135,6 +137,7 @@ func (s *Service) CreateLeaveRequest(
 		}
 
 		ins, iErr := qtx.InsertLeaveRequest(ctx, db.InsertLeaveRequestParams{
+			StoreID:       caller.StoreID,
 			EmployeeID:    targetEmpID,
 			Type:          leaveType,
 			StartDate:     pgDate(startT),
@@ -153,11 +156,11 @@ func (s *Service) CreateLeaveRequest(
 		created = ins
 
 		if status == "disetujui" {
-			if err := applyLeaveToSchedules(ctx, qtx, created.ID, targetEmpID, startT, endT, caller.ID); err != nil {
+			if err := applyLeaveToSchedules(ctx, qtx, caller.StoreID, created.ID, targetEmpID, startT, endT, caller.ID); err != nil {
 				return err
 			}
 		}
-		writeAudit(ctx, qtx, caller.ID, "create_leave_request", "leave_requests", created.ID, nil, created)
+		writeAudit(ctx, qtx, caller.StoreID, caller.ID, "create_leave_request", "leave_requests", created.ID, nil, created)
 		return nil
 	})
 	if err != nil {
@@ -177,7 +180,7 @@ func (s *Service) CancelLeaveRequest(
 	if err != nil {
 		return nil, err
 	}
-	if err := requireFeature(ctx, s.q, FeatureLeave); err != nil {
+	if err := requireFeature(ctx, s.q, caller.StoreID, FeatureLeave); err != nil {
 		return nil, err
 	}
 
@@ -189,7 +192,10 @@ func (s *Service) CancelLeaveRequest(
 	var updated db.LeaveRequest
 	var empName string
 	err = s.runTx(ctx, func(qtx Store) error {
-		row, gErr := qtx.GetLeaveRequestByIDForUpdate(ctx, id)
+		row, gErr := qtx.GetLeaveRequestByIDForUpdate(ctx, db.GetLeaveRequestByIDForUpdateParams{
+			ID:      id,
+			StoreID: caller.StoreID,
+		})
 		if errors.Is(gErr, pgx.ErrNoRows) {
 			return connect.NewError(connect.CodeNotFound, errors.New("pengajuan tidak ditemukan"))
 		}
@@ -207,13 +213,14 @@ func (s *Service) CancelLeaveRequest(
 			Status:     "dibatalkan",
 			ReviewedBy: pgtype.UUID{Bytes: caller.ID, Valid: true},
 			ReviewNote: "Dibatalkan",
+			StoreID:    caller.StoreID,
 		})
 		if uErr != nil {
 			return connect.NewError(connect.CodeInternal, uErr)
 		}
 		updated = up
 		empName = row.EmployeeName
-		writeAudit(ctx, qtx, caller.ID, "cancel_leave", "leave_requests", id, row, updated)
+		writeAudit(ctx, qtx, caller.StoreID, caller.ID, "cancel_leave", "leave_requests", id, row, updated)
 		return nil
 	})
 	if err != nil {
@@ -251,7 +258,7 @@ func (s *Service) reviewLeaveRequest(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
-	if err := requireFeature(ctx, s.q, FeatureLeave); err != nil {
+	if err := requireFeature(ctx, s.q, caller.StoreID, FeatureLeave); err != nil {
 		return nil, err
 	}
 
@@ -263,7 +270,10 @@ func (s *Service) reviewLeaveRequest(
 	var updated db.LeaveRequest
 	var empName string
 	err = s.runTx(ctx, func(qtx Store) error {
-		row, gErr := qtx.GetLeaveRequestByIDForUpdate(ctx, id)
+		row, gErr := qtx.GetLeaveRequestByIDForUpdate(ctx, db.GetLeaveRequestByIDForUpdateParams{
+			ID:      id,
+			StoreID: caller.StoreID,
+		})
 		if errors.Is(gErr, pgx.ErrNoRows) {
 			return connect.NewError(connect.CodeNotFound, errors.New("pengajuan tidak ditemukan"))
 		}
@@ -283,6 +293,7 @@ func (s *Service) reviewLeaveRequest(
 			Status:     nextStatus,
 			ReviewedBy: pgtype.UUID{Bytes: caller.ID, Valid: true},
 			ReviewNote: strings.TrimSpace(req.Msg.Note),
+			StoreID:    caller.StoreID,
 		})
 		if uErr != nil {
 			return connect.NewError(connect.CodeInternal, uErr)
@@ -291,11 +302,11 @@ func (s *Service) reviewLeaveRequest(
 		empName = row.EmployeeName
 
 		if approve {
-			if err := applyLeaveToSchedules(ctx, qtx, id, row.EmployeeID, row.StartDate.Time, row.EndDate.Time, caller.ID); err != nil {
+			if err := applyLeaveToSchedules(ctx, qtx, caller.StoreID, id, row.EmployeeID, row.StartDate.Time, row.EndDate.Time, caller.ID); err != nil {
 				return err
 			}
 		}
-		writeAudit(ctx, qtx, caller.ID, nextStatus+"_leave", "leave_requests", id, row, updated)
+		writeAudit(ctx, qtx, caller.StoreID, caller.ID, nextStatus+"_leave", "leave_requests", id, row, updated)
 		return nil
 	})
 	if err != nil {
@@ -307,11 +318,12 @@ func (s *Service) reviewLeaveRequest(
 	}), nil
 }
 
-func applyLeaveToSchedules(ctx context.Context, qtx Store, leaveID, empID uuid.UUID, startT, endT time.Time, actorID uuid.UUID) error {
+func applyLeaveToSchedules(ctx context.Context, qtx Store, storeID int32, leaveID, empID uuid.UUID, startT, endT time.Time, actorID uuid.UUID) error {
 	cur := time.Date(startT.Year(), startT.Month(), startT.Day(), 0, 0, 0, 0, wibZone)
 	end := time.Date(endT.Year(), endT.Month(), endT.Day(), 0, 0, 0, 0, wibZone)
 	for !cur.After(end) {
 		if _, err := qtx.UpsertWorkSchedule(ctx, db.UpsertWorkScheduleParams{
+			StoreID:        storeID,
 			EmployeeID:     empID,
 			Date:           pgDate(cur),
 			TemplateID:     pgtype.UUID{},
@@ -330,13 +342,14 @@ func (s *Service) GetLeaveSummary(
 	ctx context.Context,
 	req *connect.Request[posv1.GetLeaveSummaryRequest],
 ) (*connect.Response[posv1.GetLeaveSummaryResponse], error) {
-	if _, err := requireCaller(ctx); err != nil {
+	caller, err := requireCaller(ctx)
+	if err != nil {
 		return nil, err
 	}
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
-	if err := requireFeature(ctx, s.q, FeatureLeave); err != nil {
+	if err := requireFeature(ctx, s.q, caller.StoreID, FeatureLeave); err != nil {
 		return nil, err
 	}
 
@@ -355,6 +368,7 @@ func (s *Service) GetLeaveSummary(
 	}
 
 	rows, err := s.q.ListApprovedLeavesInYear(ctx, db.ListApprovedLeavesInYearParams{
+		StoreID:   caller.StoreID,
 		YearStart: pgDate(rangeStart),
 		YearEnd:   pgDate(rangeEnd),
 	})
@@ -411,7 +425,7 @@ func (s *Service) ListShiftSwapRequests(
 	if err != nil {
 		return nil, err
 	}
-	if err := requireFeature(ctx, s.q, FeatureSwap); err != nil {
+	if err := requireFeature(ctx, s.q, caller.StoreID, FeatureSwap); err != nil {
 		return nil, err
 	}
 
@@ -419,7 +433,10 @@ func (s *Service) ListShiftSwapRequests(
 	if caller.Role != "owner" {
 		invFilter = pgtype.UUID{Bytes: caller.ID, Valid: true}
 	}
-	rows, err := s.q.ListShiftSwapRequests(ctx, invFilter)
+	rows, err := s.q.ListShiftSwapRequests(ctx, db.ListShiftSwapRequestsParams{
+		StoreID:            caller.StoreID,
+		InvolvesEmployeeID: invFilter,
+	})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -438,7 +455,7 @@ func (s *Service) CreateShiftSwapRequest(
 	if err != nil {
 		return nil, err
 	}
-	if err := requireFeature(ctx, s.q, FeatureSwap); err != nil {
+	if err := requireFeature(ctx, s.q, caller.StoreID, FeatureSwap); err != nil {
 		return nil, err
 	}
 
@@ -449,10 +466,10 @@ func (s *Service) CreateShiftSwapRequest(
 	if targetID == caller.ID {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("tidak dapat tukar shift dengan diri sendiri"))
 	}
-	if eErr := ensureAssignableCashier(ctx, s.q, caller.ID); eErr != nil {
+	if eErr := ensureAssignableCashier(ctx, s.q, caller.StoreID, caller.ID); eErr != nil {
 		return nil, eErr
 	}
-	if eErr := ensureAssignableCashier(ctx, s.q, targetID); eErr != nil {
+	if eErr := ensureAssignableCashier(ctx, s.q, caller.StoreID, targetID); eErr != nil {
 		return nil, eErr
 	}
 	dt, err := parseDateWIB(req.Msg.Date)
@@ -470,6 +487,7 @@ func (s *Service) CreateShiftSwapRequest(
 	reqSched, err := s.q.GetWorkScheduleByEmployeeDate(ctx, db.GetWorkScheduleByEmployeeDateParams{
 		EmployeeID: caller.ID,
 		Date:       pgDate(dt),
+		StoreID:    caller.StoreID,
 	})
 	if errors.Is(err, pgx.ErrNoRows) || reqSched.Kind != "shift" || !reqSched.TemplateID.Valid {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("anda tidak memiliki shift kerja pada tanggal tersebut"))
@@ -481,6 +499,7 @@ func (s *Service) CreateShiftSwapRequest(
 	tgtSched, err := s.q.GetWorkScheduleByEmployeeDate(ctx, db.GetWorkScheduleByEmployeeDateParams{
 		EmployeeID: targetID,
 		Date:       pgDate(dt),
+		StoreID:    caller.StoreID,
 	})
 	if errors.Is(err, pgx.ErrNoRows) || tgtSched.Kind != "shift" || !tgtSched.TemplateID.Valid {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("rekan yang dipilih tidak memiliki shift kerja pada tanggal tersebut"))
@@ -490,6 +509,7 @@ func (s *Service) CreateShiftSwapRequest(
 	}
 
 	created, err := s.q.InsertShiftSwapRequest(ctx, db.InsertShiftSwapRequestParams{
+		StoreID:             caller.StoreID,
 		RequesterID:         caller.ID,
 		TargetID:            targetID,
 		Date:                pgDate(dt),
@@ -503,7 +523,7 @@ func (s *Service) CreateShiftSwapRequest(
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	writeAudit(ctx, s.q, caller.ID, "create_swap_request", "shift_swap_requests", created.ID, nil, created)
+	writeAudit(ctx, s.q, caller.StoreID, caller.ID, "create_swap_request", "shift_swap_requests", created.ID, nil, created)
 	return connect.NewResponse(&posv1.CreateShiftSwapRequestResponse{
 		Item: &posv1.ShiftSwapRequestItem{
 			Id:        created.ID.String(),
@@ -528,7 +548,7 @@ func (s *Service) targetSwapAction(ctx context.Context, req *connect.Request[pos
 	if err != nil {
 		return nil, err
 	}
-	if err := requireFeature(ctx, s.q, FeatureSwap); err != nil {
+	if err := requireFeature(ctx, s.q, caller.StoreID, FeatureSwap); err != nil {
 		return nil, err
 	}
 	id, err := uuid.Parse(strings.TrimSpace(req.Msg.Id))
@@ -538,7 +558,10 @@ func (s *Service) targetSwapAction(ctx context.Context, req *connect.Request[pos
 
 	var updated db.ShiftSwapRequest
 	err = s.runTx(ctx, func(qtx Store) error {
-		sr, gErr := qtx.GetShiftSwapRequestByIDForUpdate(ctx, id)
+		sr, gErr := qtx.GetShiftSwapRequestByIDForUpdate(ctx, db.GetShiftSwapRequestByIDForUpdateParams{
+			ID:      id,
+			StoreID: caller.StoreID,
+		})
 		if errors.Is(gErr, pgx.ErrNoRows) {
 			return connect.NewError(connect.CodeNotFound, errors.New("pengajuan tukar shift tidak ditemukan"))
 		}
@@ -560,12 +583,13 @@ func (s *Service) targetSwapAction(ctx context.Context, req *connect.Request[pos
 			Status:     next,
 			ReviewedBy: pgtype.UUID{Bytes: caller.ID, Valid: true},
 			ReviewNote: strings.TrimSpace(req.Msg.Note),
+			StoreID:    caller.StoreID,
 		})
 		if uErr != nil {
 			return connect.NewError(connect.CodeInternal, uErr)
 		}
 		updated = up
-		writeAudit(ctx, qtx, caller.ID, next+"_swap_target", "shift_swap_requests", id, sr, updated)
+		writeAudit(ctx, qtx, caller.StoreID, caller.ID, next+"_swap_target", "shift_swap_requests", id, sr, updated)
 		return nil
 	})
 	if err != nil {
@@ -584,7 +608,7 @@ func (s *Service) ApproveShiftSwapRequest(ctx context.Context, req *connect.Requ
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
-	if err := requireFeature(ctx, s.q, FeatureSwap); err != nil {
+	if err := requireFeature(ctx, s.q, caller.StoreID, FeatureSwap); err != nil {
 		return nil, err
 	}
 	id, err := uuid.Parse(strings.TrimSpace(req.Msg.Id))
@@ -594,7 +618,10 @@ func (s *Service) ApproveShiftSwapRequest(ctx context.Context, req *connect.Requ
 
 	var updated db.ShiftSwapRequest
 	err = s.runTx(ctx, func(qtx Store) error {
-		sr, gErr := qtx.GetShiftSwapRequestByIDForUpdate(ctx, id)
+		sr, gErr := qtx.GetShiftSwapRequestByIDForUpdate(ctx, db.GetShiftSwapRequestByIDForUpdateParams{
+			ID:      id,
+			StoreID: caller.StoreID,
+		})
 		if errors.Is(gErr, pgx.ErrNoRows) {
 			return connect.NewError(connect.CodeNotFound, errors.New("pengajuan tukar shift tidak ditemukan"))
 		}
@@ -605,8 +632,14 @@ func (s *Service) ApproveShiftSwapRequest(ctx context.Context, req *connect.Requ
 			return connect.NewError(connect.CodeFailedPrecondition, errors.New("pengajuan belum disetujui karyawan tujuan atau sudah selesai"))
 		}
 
-		reqSched, err1 := qtx.GetWorkScheduleByIDForUpdate(ctx, sr.RequesterScheduleID)
-		tgtSched, err2 := qtx.GetWorkScheduleByIDForUpdate(ctx, sr.TargetScheduleID)
+		reqSched, err1 := qtx.GetWorkScheduleByIDForUpdate(ctx, db.GetWorkScheduleByIDForUpdateParams{
+			ID:      sr.RequesterScheduleID,
+			StoreID: caller.StoreID,
+		})
+		tgtSched, err2 := qtx.GetWorkScheduleByIDForUpdate(ctx, db.GetWorkScheduleByIDForUpdateParams{
+			ID:      sr.TargetScheduleID,
+			StoreID: caller.StoreID,
+		})
 		if errors.Is(err1, pgx.ErrNoRows) || errors.Is(err2, pgx.ErrNoRows) {
 			return connect.NewError(connect.CodeFailedPrecondition, errors.New("jadwal telah berubah sejak pengajuan dibuat (konflik jadwal)"))
 		}
@@ -624,12 +657,14 @@ func (s *Service) ApproveShiftSwapRequest(ctx context.Context, req *connect.Requ
 		if _, err := qtx.UpdateWorkScheduleTemplate(ctx, db.UpdateWorkScheduleTemplateParams{
 			ID:         reqSched.ID,
 			TemplateID: sr.TargetTemplateID,
+			StoreID:    caller.StoreID,
 		}); err != nil {
 			return connect.NewError(connect.CodeInternal, err)
 		}
 		if _, err := qtx.UpdateWorkScheduleTemplate(ctx, db.UpdateWorkScheduleTemplateParams{
 			ID:         tgtSched.ID,
 			TemplateID: sr.RequesterTemplateID,
+			StoreID:    caller.StoreID,
 		}); err != nil {
 			return connect.NewError(connect.CodeInternal, err)
 		}
@@ -639,12 +674,13 @@ func (s *Service) ApproveShiftSwapRequest(ctx context.Context, req *connect.Requ
 			Status:     "disetujui",
 			ReviewedBy: pgtype.UUID{Bytes: caller.ID, Valid: true},
 			ReviewNote: strings.TrimSpace(req.Msg.Note),
+			StoreID:    caller.StoreID,
 		})
 		if uErr != nil {
 			return connect.NewError(connect.CodeInternal, uErr)
 		}
 		updated = up
-		writeAudit(ctx, qtx, caller.ID, "approve_swap", "shift_swap_requests", id, sr, updated)
+		writeAudit(ctx, qtx, caller.StoreID, caller.ID, "approve_swap", "shift_swap_requests", id, sr, updated)
 		return nil
 	})
 	if err != nil {
@@ -663,7 +699,7 @@ func (s *Service) RejectShiftSwapRequest(ctx context.Context, req *connect.Reque
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
-	if err := requireFeature(ctx, s.q, FeatureSwap); err != nil {
+	if err := requireFeature(ctx, s.q, caller.StoreID, FeatureSwap); err != nil {
 		return nil, err
 	}
 	id, err := uuid.Parse(strings.TrimSpace(req.Msg.Id))
@@ -672,7 +708,10 @@ func (s *Service) RejectShiftSwapRequest(ctx context.Context, req *connect.Reque
 	}
 	var updated db.ShiftSwapRequest
 	err = s.runTx(ctx, func(qtx Store) error {
-		sr, gErr := qtx.GetShiftSwapRequestByIDForUpdate(ctx, id)
+		sr, gErr := qtx.GetShiftSwapRequestByIDForUpdate(ctx, db.GetShiftSwapRequestByIDForUpdateParams{
+			ID:      id,
+			StoreID: caller.StoreID,
+		})
 		if errors.Is(gErr, pgx.ErrNoRows) {
 			return connect.NewError(connect.CodeNotFound, errors.New("pengajuan tidak ditemukan"))
 		}
@@ -687,12 +726,13 @@ func (s *Service) RejectShiftSwapRequest(ctx context.Context, req *connect.Reque
 			Status:     "ditolak",
 			ReviewedBy: pgtype.UUID{Bytes: caller.ID, Valid: true},
 			ReviewNote: strings.TrimSpace(req.Msg.Note),
+			StoreID:    caller.StoreID,
 		})
 		if uErr != nil {
 			return connect.NewError(connect.CodeInternal, uErr)
 		}
 		updated = up
-		writeAudit(ctx, qtx, caller.ID, "reject_swap", "shift_swap_requests", id, sr, updated)
+		writeAudit(ctx, qtx, caller.StoreID, caller.ID, "reject_swap", "shift_swap_requests", id, sr, updated)
 		return nil
 	})
 	if err != nil {
@@ -708,7 +748,7 @@ func (s *Service) CancelShiftSwapRequest(ctx context.Context, req *connect.Reque
 	if err != nil {
 		return nil, err
 	}
-	if err := requireFeature(ctx, s.q, FeatureSwap); err != nil {
+	if err := requireFeature(ctx, s.q, caller.StoreID, FeatureSwap); err != nil {
 		return nil, err
 	}
 	id, err := uuid.Parse(strings.TrimSpace(req.Msg.Id))
@@ -717,7 +757,10 @@ func (s *Service) CancelShiftSwapRequest(ctx context.Context, req *connect.Reque
 	}
 	var updated db.ShiftSwapRequest
 	err = s.runTx(ctx, func(qtx Store) error {
-		sr, gErr := qtx.GetShiftSwapRequestByIDForUpdate(ctx, id)
+		sr, gErr := qtx.GetShiftSwapRequestByIDForUpdate(ctx, db.GetShiftSwapRequestByIDForUpdateParams{
+			ID:      id,
+			StoreID: caller.StoreID,
+		})
 		if errors.Is(gErr, pgx.ErrNoRows) {
 			return connect.NewError(connect.CodeNotFound, errors.New("pengajuan tidak ditemukan"))
 		}
@@ -735,12 +778,13 @@ func (s *Service) CancelShiftSwapRequest(ctx context.Context, req *connect.Reque
 			Status:     "dibatalkan",
 			ReviewedBy: pgtype.UUID{Bytes: caller.ID, Valid: true},
 			ReviewNote: "Dibatalkan",
+			StoreID:    caller.StoreID,
 		})
 		if uErr != nil {
 			return connect.NewError(connect.CodeInternal, uErr)
 		}
 		updated = up
-		writeAudit(ctx, qtx, caller.ID, "cancel_swap", "shift_swap_requests", id, sr, updated)
+		writeAudit(ctx, qtx, caller.StoreID, caller.ID, "cancel_swap", "shift_swap_requests", id, sr, updated)
 		return nil
 	})
 	if err != nil {
@@ -759,7 +803,7 @@ func (s *Service) DirectSwapShifts(ctx context.Context, req *connect.Request[pos
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
-	if err := requireFeature(ctx, s.q, FeatureSwap); err != nil {
+	if err := requireFeature(ctx, s.q, caller.StoreID, FeatureSwap); err != nil {
 		return nil, err
 	}
 
@@ -780,24 +824,24 @@ func (s *Service) DirectSwapShifts(ctx context.Context, req *connect.Request[pos
 	}
 
 	err = s.runTx(ctx, func(qtx Store) error {
-		if eErr := ensureAssignableCashier(ctx, qtx, reqID); eErr != nil {
+		if eErr := ensureAssignableCashier(ctx, qtx, caller.StoreID, reqID); eErr != nil {
 			return eErr
 		}
-		if eErr := ensureAssignableCashier(ctx, qtx, tgtID); eErr != nil {
+		if eErr := ensureAssignableCashier(ctx, qtx, caller.StoreID, tgtID); eErr != nil {
 			return eErr
 		}
-		s1, e1 := qtx.GetWorkScheduleByEmployeeDate(ctx, db.GetWorkScheduleByEmployeeDateParams{EmployeeID: reqID, Date: pgDate(dt)})
-		s2, e2 := qtx.GetWorkScheduleByEmployeeDate(ctx, db.GetWorkScheduleByEmployeeDateParams{EmployeeID: tgtID, Date: pgDate(dt)})
+		s1, e1 := qtx.GetWorkScheduleByEmployeeDate(ctx, db.GetWorkScheduleByEmployeeDateParams{EmployeeID: reqID, Date: pgDate(dt), StoreID: caller.StoreID})
+		s2, e2 := qtx.GetWorkScheduleByEmployeeDate(ctx, db.GetWorkScheduleByEmployeeDateParams{EmployeeID: tgtID, Date: pgDate(dt), StoreID: caller.StoreID})
 		if e1 != nil || e2 != nil || s1.Kind != "shift" || s2.Kind != "shift" {
 			return connect.NewError(connect.CodeFailedPrecondition, errors.New("kedua karyawan harus memiliki shift kerja pada tanggal tersebut"))
 		}
-		if _, err := qtx.UpdateWorkScheduleTemplate(ctx, db.UpdateWorkScheduleTemplateParams{ID: s1.ID, TemplateID: s2.TemplateID}); err != nil {
+		if _, err := qtx.UpdateWorkScheduleTemplate(ctx, db.UpdateWorkScheduleTemplateParams{ID: s1.ID, TemplateID: s2.TemplateID, StoreID: caller.StoreID}); err != nil {
 			return connect.NewError(connect.CodeInternal, err)
 		}
-		if _, err := qtx.UpdateWorkScheduleTemplate(ctx, db.UpdateWorkScheduleTemplateParams{ID: s2.ID, TemplateID: s1.TemplateID}); err != nil {
+		if _, err := qtx.UpdateWorkScheduleTemplate(ctx, db.UpdateWorkScheduleTemplateParams{ID: s2.ID, TemplateID: s1.TemplateID, StoreID: caller.StoreID}); err != nil {
 			return connect.NewError(connect.CodeInternal, err)
 		}
-		writeAudit(ctx, qtx, caller.ID, "direct_swap", "work_schedules", s1.ID, map[string]any{"s1": s1, "s2": s2}, map[string]any{"reason": req.Msg.Reason})
+		writeAudit(ctx, qtx, caller.StoreID, caller.ID, "direct_swap", "work_schedules", s1.ID, map[string]any{"s1": s1, "s2": s2}, map[string]any{"reason": req.Msg.Reason})
 		return nil
 	})
 	if err != nil {

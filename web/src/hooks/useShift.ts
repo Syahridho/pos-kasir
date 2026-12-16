@@ -2,7 +2,11 @@ import { useCallback, useEffect, useState } from "react";
 
 import { shiftClient } from "@/api";
 import type { Shift, ShiftSummary } from "@/gen/pos/v1/shift_pb";
-import { offlineDb } from "@/lib/offlineDb";
+import {
+  clearShiftCache,
+  loadShiftCache,
+  saveShiftCache,
+} from "@/lib/offlineDb";
 import { errorText } from "@/lib/pos";
 
 export type ShiftData = {
@@ -61,7 +65,11 @@ export function toShiftSummaryData(sm: ShiftSummary): ShiftSummaryData {
   };
 }
 
-export function useShift(userId: string | null, isOffline: boolean) {
+export function useShift(
+  storeId: number | null,
+  userId: string | null,
+  isOffline: boolean,
+) {
   const [shift, setShift] = useState<ShiftData | null>(null);
   const [summary, setSummary] = useState<ShiftSummaryData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -69,7 +77,7 @@ export function useShift(userId: string | null, isOffline: boolean) {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    if (!userId) {
+    if (!storeId || !userId) {
       setShift(null);
       setSummary(null);
       setIsLoading(false);
@@ -79,8 +87,8 @@ export function useShift(userId: string | null, isOffline: boolean) {
     setError(null);
     if (isOffline) {
       try {
-        const cached = await offlineDb.currentShift.get("current");
-        if (cached && cached.userId === userId) {
+        const cached = await loadShiftCache(storeId, userId);
+        if (cached && cached.userId === userId && cached.storeId === storeId) {
           setShift({
             ...cached.shift,
             closedAt: "",
@@ -111,33 +119,30 @@ export function useShift(userId: string | null, isOffline: boolean) {
         const sm = toShiftSummaryData(res.summary);
         setShift(sh);
         setSummary(sm);
-        void offlineDb.currentShift
-          .put({
-            key: "current",
-            userId,
-            shift: {
-              id: sh.id,
-              cashierId: sh.cashierId,
-              cashierName: sh.cashierName,
-              openedAt: sh.openedAt,
-              openingCash: sh.openingCash,
-              noteOpen: sh.noteOpen,
-            },
-            summary: sm,
-            updatedAt: Date.now(),
-          })
-          .catch(() => {});
+        void saveShiftCache(
+          storeId,
+          userId,
+          {
+            id: sh.id,
+            cashierId: sh.cashierId,
+            cashierName: sh.cashierName,
+            openedAt: sh.openedAt,
+            openingCash: sh.openingCash,
+            noteOpen: sh.noteOpen,
+          },
+          sm,
+        ).catch(() => {});
       } else {
         setShift(null);
         setSummary(null);
-        void offlineDb.currentShift.delete("current").catch(() => {});
+        void clearShiftCache(storeId, userId).catch(() => {});
       }
     } catch (e) {
       setError(errorText(e));
     } finally {
       setIsLoading(false);
     }
-  }, [userId, isOffline]);
+  }, [storeId, userId, isOffline]);
 
   useEffect(() => {
     setIsLoading(true);
@@ -160,30 +165,27 @@ export function useShift(userId: string | null, isOffline: boolean) {
           const sm = toShiftSummaryData(res.summary);
           setShift(sh);
           setSummary(sm);
-          if (userId) {
-            void offlineDb.currentShift
-              .put({
-                key: "current",
-                userId,
-                shift: {
-                  id: sh.id,
-                  cashierId: sh.cashierId,
-                  cashierName: sh.cashierName,
-                  openedAt: sh.openedAt,
-                  openingCash: sh.openingCash,
-                  noteOpen: sh.noteOpen,
-                },
-                summary: sm,
-                updatedAt: Date.now(),
-              })
-              .catch(() => {});
+          if (storeId && userId) {
+            void saveShiftCache(
+              storeId,
+              userId,
+              {
+                id: sh.id,
+                cashierId: sh.cashierId,
+                cashierName: sh.cashierName,
+                openedAt: sh.openedAt,
+                openingCash: sh.openingCash,
+                noteOpen: sh.noteOpen,
+              },
+              sm,
+            ).catch(() => {});
           }
         }
       } finally {
         setIsMutating(false);
       }
     },
-    [isOffline, userId],
+    [isOffline, storeId, userId],
   );
 
   const closeShift = useCallback(
@@ -203,13 +205,15 @@ export function useShift(userId: string | null, isOffline: boolean) {
         });
         setShift(null);
         setSummary(null);
-        void offlineDb.currentShift.delete("current").catch(() => {});
+        if (storeId && userId) {
+          void clearShiftCache(storeId, userId).catch(() => {});
+        }
         return res.shift ? toShiftData(res.shift) : null;
       } finally {
         setIsMutating(false);
       }
     },
-    [isOffline, shift],
+    [isOffline, shift, storeId, userId],
   );
 
   const addCashMovement = useCallback(

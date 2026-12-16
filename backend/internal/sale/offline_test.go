@@ -10,7 +10,6 @@ import (
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	posv1 "github.com/syahridho/pos/gen/pos/v1"
 	"github.com/syahridho/pos/internal/auth"
@@ -25,18 +24,18 @@ type fakeOfflineStore struct {
 	moves        []db.InsertStockMovementParams
 }
 
-func (f *fakeOfflineStore) GetStockFeatureSetting(_ context.Context) (bool, error) {
+func (f *fakeOfflineStore) GetStockFeatureSetting(_ context.Context, _ int32) (bool, error) {
 	return f.stockEnabled, nil
 }
-func (f *fakeOfflineStore) GetOpenShiftByCashier(_ context.Context, _ uuid.UUID) (db.GetOpenShiftByCashierRow, error) {
+func (f *fakeOfflineStore) GetOpenShiftByCashier(_ context.Context, _ db.GetOpenShiftByCashierParams) (db.GetOpenShiftByCashierRow, error) {
 	return db.GetOpenShiftByCashierRow{}, pgx.ErrNoRows
 }
-func (f *fakeOfflineStore) GetShiftByID(_ context.Context, _ uuid.UUID) (db.GetShiftByIDRow, error) {
+func (f *fakeOfflineStore) GetShiftByID(_ context.Context, _ db.GetShiftByIDParams) (db.GetShiftByIDRow, error) {
 	return db.GetShiftByIDRow{}, pgx.ErrNoRows
 }
-func (f *fakeOfflineStore) GetSaleByClientSaleID(_ context.Context, cid pgtype.UUID) (db.GetSaleByClientSaleIDRow, error) {
-	s, ok := f.salesByCid[uuid.UUID(cid.Bytes)]
-	if !ok {
+func (f *fakeOfflineStore) GetSaleByClientSaleID(_ context.Context, arg db.GetSaleByClientSaleIDParams) (db.GetSaleByClientSaleIDRow, error) {
+	s, ok := f.salesByCid[uuid.UUID(arg.ClientSaleID.Bytes)]
+	if !ok || s.StoreID != arg.StoreID {
 		return db.GetSaleByClientSaleIDRow{}, pgx.ErrNoRows
 	}
 	return db.GetSaleByClientSaleIDRow{
@@ -47,9 +46,9 @@ func (f *fakeOfflineStore) GetSaleByClientSaleID(_ context.Context, cid pgtype.U
 		ReviewReason: s.ReviewReason,
 	}, nil
 }
-func (f *fakeOfflineStore) GetProductAnyStatusForUpdate(_ context.Context, id uuid.UUID) (db.Product, error) {
-	p, ok := f.products[id]
-	if !ok {
+func (f *fakeOfflineStore) GetProductAnyStatusForUpdate(_ context.Context, arg db.GetProductAnyStatusForUpdateParams) (db.Product, error) {
+	p, ok := f.products[arg.ID]
+	if !ok || (p.StoreID != 0 && p.StoreID != arg.StoreID) {
 		return db.Product{}, pgx.ErrNoRows
 	}
 	return p, nil
@@ -74,10 +73,10 @@ func (f *fakeOfflineStore) UpdateProductStockDelta(_ context.Context, arg db.Upd
 	f.products[arg.ID] = p
 	return p, nil
 }
-func (f *fakeOfflineStore) SetProductStockZero(_ context.Context, id uuid.UUID) (db.Product, error) {
-	p := f.products[id]
+func (f *fakeOfflineStore) SetProductStockZero(_ context.Context, arg db.SetProductStockZeroParams) (db.Product, error) {
+	p := f.products[arg.ID]
 	p.StockQuantity = 0
-	f.products[id] = p
+	f.products[arg.ID] = p
 	return p, nil
 }
 func (f *fakeOfflineStore) InsertStockMovement(_ context.Context, arg db.InsertStockMovementParams) (db.StockMovement, error) {
@@ -97,8 +96,8 @@ func TestSyncOfflineSalesRules(t *testing.T) {
 	ownerID := uuid.New()
 	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
 
-	cashierCtx := auth.WithEmployee(context.Background(), db.Employee{ID: cashierID, Role: "cashier", Name: "Kasir 1"})
-	ownerCtx := auth.WithEmployee(context.Background(), db.Employee{ID: ownerID, Role: "owner", Name: "Owner"})
+	cashierCtx := auth.WithEmployee(context.Background(), db.Employee{ID: cashierID, StoreID: 1, Role: "cashier", Name: "Kasir 1"})
+	ownerCtx := auth.WithEmployee(context.Background(), db.Employee{ID: ownerID, StoreID: 1, Role: "owner", Name: "Owner"})
 
 	t.Run("idempotent duplicate dan stok hanya berkurang sekali", func(t *testing.T) {
 		pid := uuid.New()

@@ -9,22 +9,32 @@ import {
   getOrCreateDeviceId,
   nextOfflineReceiptNo,
   offlineDb,
+  summarizeOtherStoresHeldQueue,
   toLocalIsoWithOffset,
   withSyncLock,
   type OfflineQueueItem,
+  type OtherStoresHeldSummary,
 } from "@/lib/offlineDb";
 import { errorText } from "@/lib/pos";
 
 const MAX_BATCH = 10;
 
 export function useOfflineQueue(params: {
+  storeId: number | null;
   userId: string | null;
   connection: ConnectionState;
   onSynced?: () => void;
 }) {
-  const { userId, connection, onSynced } = params;
+  const { storeId, userId, connection, onSynced } = params;
   const [queue, setQueue] = useState<OfflineQueueItem[]>([]);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [otherStoresHeld, setOtherStoresHeld] = useState<OtherStoresHeldSummary>(
+    {
+      count: 0,
+      oldestCreatedAtMs: null,
+      hasStaleOver7Days: false,
+    },
+  );
 
   const onSyncedRef = useRef(onSynced);
   onSyncedRef.current = onSynced;
@@ -32,16 +42,25 @@ export function useOfflineQueue(params: {
   connectionRef.current = connection;
 
   const refreshQueue = useCallback(async () => {
-    if (!userId) {
+    if (!storeId || !userId) {
       setQueue([]);
+      setOtherStoresHeld({
+        count: 0,
+        oldestCreatedAtMs: null,
+        hasStaleOver7Days: false,
+      });
       return;
     }
-    const rows = await offlineDb.salesQueue
-      .where("userId")
-      .equals(userId)
-      .sortBy("createdAtMs");
+    const [rows, held] = await Promise.all([
+      offlineDb.salesQueue
+        .where("[storeId+userId]")
+        .equals([storeId, userId])
+        .sortBy("createdAtMs"),
+      summarizeOtherStoresHeldQueue(storeId),
+    ]);
     setQueue(rows.reverse());
-  }, [userId]);
+    setOtherStoresHeld(held);
+  }, [storeId, userId]);
 
   useEffect(() => {
     void refreshQueue();
@@ -57,15 +76,16 @@ export function useOfflineQueue(params: {
       cashReceived: number;
       change: number;
     }): Promise<OfflineQueueItem> => {
-      if (!userId) throw new Error("Sesi tidak valid.");
+      if (!storeId || !userId) throw new Error("Sesi tidak valid.");
       const deviceId = await getOrCreateDeviceId();
       const now = new Date();
       const clientSaleId = input.clientSaleId || crypto.randomUUID();
       const clientReceiptNo =
-        input.clientReceiptNo || (await nextOfflineReceiptNo(now));
+        input.clientReceiptNo || (await nextOfflineReceiptNo(storeId, now));
 
       const record: OfflineQueueItem = {
         clientSaleId,
+        storeId,
         userId,
         deviceId,
         clientReceiptNo,
@@ -94,25 +114,29 @@ export function useOfflineQueue(params: {
       await refreshQueue();
       return record;
     },
-    [userId, refreshQueue],
+    [storeId, userId, refreshQueue],
   );
 
   const syncNow = useCallback(
     async (forceRetryFailed = false) => {
-      if (!userId || connectionRef.current !== "online") return;
+      if (!storeId || !userId || connectionRef.current !== "online") return;
       await withSyncLock(async () => {
         const nowMs = Date.now();
+        // Hanya sinkronkan antrean milik sesi (storeId + userId) yang sedang aktif.
+        // Antrean toko lain ditahan utuh sampai pemiliknya login lagi.
         const all = await offlineDb.salesQueue
-          .where("userId")
-          .equals(userId)
+          .where("[storeId+userId]")
+          .equals([storeId, userId])
           .sortBy("occurredAt");
 
         const batch = all
           .filter(
             (it) =>
-              it.status === "pending" ||
-              (it.status === "failed" &&
-                (forceRetryFailed || it.nextRetryAt <= nowMs)),
+              it.storeId === storeId &&
+              it.userId === userId &&
+              (it.status === "pending" ||
+                (it.status === "failed" &&
+                  (forceRetryFailed || it.nextRetryAt <= nowMs))),
           )
           .slice(0, MAX_BATCH);
 
@@ -226,18 +250,18 @@ export function useOfflineQueue(params: {
         }
       });
     },
-    [userId, refreshQueue],
+    [storeId, userId, refreshQueue],
   );
 
   // Auto-sync saat kembali online atau secara berkala bila ada item tertunda.
   useEffect(() => {
-    if (!userId || connection !== "online") return;
+    if (!storeId || !userId || connection !== "online") return;
     void syncNow(false);
     const id = setInterval(() => {
       void syncNow(false);
     }, 15000);
     return () => clearInterval(id);
-  }, [userId, connection, syncNow]);
+  }, [storeId, userId, connection, syncNow]);
 
   const pendingCount = queue.filter(
     (it) =>
@@ -258,6 +282,8 @@ export function useOfflineQueue(params: {
     queue,
     pendingCount,
     conflictCount,
+    otherStoresHeldCount: otherStoresHeld.count,
+    otherStoresHasStale: otherStoresHeld.hasStaleOver7Days,
     isSyncing,
     enqueueSale,
     syncNow,

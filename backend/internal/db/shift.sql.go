@@ -21,6 +21,7 @@ SET status = 'closed',
     difference = $4,
     note_close = $5
 WHERE id = $1
+  AND store_id = $6
   AND status = 'open'
 RETURNING id, store_id, cashier_id, opened_at, closed_at, opening_cash, closing_cash, expected_cash, difference, status, note_open, note_close
 `
@@ -31,6 +32,7 @@ type CloseShiftParams struct {
 	ExpectedCash pgtype.Int8
 	Difference   pgtype.Int8
 	NoteClose    string
+	StoreID      int32
 }
 
 func (q *Queries) CloseShift(ctx context.Context, arg CloseShiftParams) (Shift, error) {
@@ -40,6 +42,7 @@ func (q *Queries) CloseShift(ctx context.Context, arg CloseShiftParams) (Shift, 
 		arg.ExpectedCash,
 		arg.Difference,
 		arg.NoteClose,
+		arg.StoreID,
 	)
 	var i Shift
 	err := row.Scan(
@@ -65,11 +68,16 @@ SELECT
     COALESCE(NULLIF(btrim(e.name), ''), e.email, 'Kasir')::text AS cashier_name
 FROM shifts s
 JOIN employees e ON e.id = s.cashier_id
-WHERE s.store_id = 1
-  AND s.cashier_id = $1
+WHERE s.store_id = $1
+  AND s.cashier_id = $2
   AND s.status = 'open'
 LIMIT 1
 `
+
+type GetOpenShiftByCashierParams struct {
+	StoreID   int32
+	CashierID uuid.UUID
+}
 
 type GetOpenShiftByCashierRow struct {
 	ID           uuid.UUID
@@ -87,8 +95,8 @@ type GetOpenShiftByCashierRow struct {
 	CashierName  string
 }
 
-func (q *Queries) GetOpenShiftByCashier(ctx context.Context, cashierID uuid.UUID) (GetOpenShiftByCashierRow, error) {
-	row := q.db.QueryRow(ctx, getOpenShiftByCashier, cashierID)
+func (q *Queries) GetOpenShiftByCashier(ctx context.Context, arg GetOpenShiftByCashierParams) (GetOpenShiftByCashierRow, error) {
+	row := q.db.QueryRow(ctx, getOpenShiftByCashier, arg.StoreID, arg.CashierID)
 	var i GetOpenShiftByCashierRow
 	err := row.Scan(
 		&i.ID,
@@ -115,8 +123,13 @@ SELECT
 FROM shifts s
 JOIN employees e ON e.id = s.cashier_id
 WHERE s.id = $1
-  AND s.store_id = 1
+  AND s.store_id = $2
 `
+
+type GetShiftByIDParams struct {
+	ID      uuid.UUID
+	StoreID int32
+}
 
 type GetShiftByIDRow struct {
 	ID           uuid.UUID
@@ -134,8 +147,8 @@ type GetShiftByIDRow struct {
 	CashierName  string
 }
 
-func (q *Queries) GetShiftByID(ctx context.Context, id uuid.UUID) (GetShiftByIDRow, error) {
-	row := q.db.QueryRow(ctx, getShiftByID, id)
+func (q *Queries) GetShiftByID(ctx context.Context, arg GetShiftByIDParams) (GetShiftByIDRow, error) {
+	row := q.db.QueryRow(ctx, getShiftByID, arg.ID, arg.StoreID)
 	var i GetShiftByIDRow
 	err := row.Scan(
 		&i.ID,
@@ -162,9 +175,14 @@ SELECT
 FROM shifts s
 JOIN employees e ON e.id = s.cashier_id
 WHERE s.id = $1
-  AND s.store_id = 1
+  AND s.store_id = $2
 FOR UPDATE OF s
 `
+
+type GetShiftByIDForUpdateParams struct {
+	ID      uuid.UUID
+	StoreID int32
+}
 
 type GetShiftByIDForUpdateRow struct {
 	ID           uuid.UUID
@@ -182,8 +200,8 @@ type GetShiftByIDForUpdateRow struct {
 	CashierName  string
 }
 
-func (q *Queries) GetShiftByIDForUpdate(ctx context.Context, id uuid.UUID) (GetShiftByIDForUpdateRow, error) {
-	row := q.db.QueryRow(ctx, getShiftByIDForUpdate, id)
+func (q *Queries) GetShiftByIDForUpdate(ctx context.Context, arg GetShiftByIDForUpdateParams) (GetShiftByIDForUpdateRow, error) {
+	row := q.db.QueryRow(ctx, getShiftByIDForUpdate, arg.ID, arg.StoreID)
 	var i GetShiftByIDForUpdateRow
 	err := row.Scan(
 		&i.ID,
@@ -208,8 +226,9 @@ SELECT
     COALESCE((
         SELECT SUM(s.total)
         FROM sales s
-        JOIN payments p ON p.sale_id = s.id
+        JOIN payments p ON p.sale_id = s.id AND p.store_id = s.store_id
         WHERE s.shift_id = $1
+          AND s.store_id = $2
           AND s.payment_method = 'cash'
           AND s.status IN ('paid', 'voided')
     ), 0)::bigint AS cash_sales_total,
@@ -217,6 +236,7 @@ SELECT
         SELECT SUM(s.total)
         FROM sales s
         WHERE s.shift_id = $1
+          AND s.store_id = $2
           AND s.payment_method <> 'cash'
           AND s.status = 'paid'
     ), 0)::bigint AS non_cash_sales_total,
@@ -224,6 +244,7 @@ SELECT
         SELECT SUM(s.refund_amount)
         FROM sales s
         WHERE s.shift_id = $1
+          AND s.store_id = $2
           AND s.status = 'voided'
           AND s.refund_method = 'cash'
     ), 0)::bigint AS cash_refund_total,
@@ -231,21 +252,29 @@ SELECT
         SELECT COUNT(*)
         FROM sales s
         WHERE s.shift_id = $1
+          AND s.store_id = $2
           AND s.status = 'paid'
     ), 0)::bigint AS paid_sales_count,
     COALESCE((
         SELECT SUM(cm.amount)
         FROM cash_movements cm
         WHERE cm.shift_id = $1
+          AND cm.store_id = $2
           AND cm.type = 'in'
     ), 0)::bigint AS cash_in_total,
     COALESCE((
         SELECT SUM(cm.amount)
         FROM cash_movements cm
         WHERE cm.shift_id = $1
+          AND cm.store_id = $2
           AND cm.type = 'out'
     ), 0)::bigint AS cash_out_total
 `
+
+type GetShiftFinancialTotalsParams struct {
+	ShiftID pgtype.UUID
+	StoreID int32
+}
 
 type GetShiftFinancialTotalsRow struct {
 	CashSalesTotal    int64
@@ -256,8 +285,8 @@ type GetShiftFinancialTotalsRow struct {
 	CashOutTotal      int64
 }
 
-func (q *Queries) GetShiftFinancialTotals(ctx context.Context, shiftID pgtype.UUID) (GetShiftFinancialTotalsRow, error) {
-	row := q.db.QueryRow(ctx, getShiftFinancialTotals, shiftID)
+func (q *Queries) GetShiftFinancialTotals(ctx context.Context, arg GetShiftFinancialTotalsParams) (GetShiftFinancialTotalsRow, error) {
+	row := q.db.QueryRow(ctx, getShiftFinancialTotals, arg.ShiftID, arg.StoreID)
 	var i GetShiftFinancialTotalsRow
 	err := row.Scan(
 		&i.CashSalesTotal,
@@ -277,9 +306,9 @@ SELECT
     COALESCE((
         SELECT SUM(sa.total)
         FROM sales sa
-        JOIN payments p ON p.sale_id = sa.id
-        JOIN shifts sh ON sh.id = sa.shift_id
-        WHERE sh.store_id = 1
+        JOIN payments p ON p.sale_id = sa.id AND p.store_id = sa.store_id
+        JOIN shifts sh ON sh.id = sa.shift_id AND sh.store_id = sa.store_id
+        WHERE sh.store_id = $1
           AND sh.status = 'open'
           AND sa.payment_method = 'cash'
           AND sa.status IN ('paid', 'voided')
@@ -287,8 +316,8 @@ SELECT
     COALESCE((
         SELECT SUM(sa.refund_amount)
         FROM sales sa
-        JOIN shifts sh ON sh.id = sa.shift_id
-        WHERE sh.store_id = 1
+        JOIN shifts sh ON sh.id = sa.shift_id AND sh.store_id = sa.store_id
+        WHERE sh.store_id = $1
           AND sh.status = 'open'
           AND sa.status = 'voided'
           AND sa.refund_method = 'cash'
@@ -296,21 +325,21 @@ SELECT
     COALESCE((
         SELECT SUM(cm.amount)
         FROM cash_movements cm
-        JOIN shifts sh ON sh.id = cm.shift_id
-        WHERE sh.store_id = 1
+        JOIN shifts sh ON sh.id = cm.shift_id AND sh.store_id = cm.store_id
+        WHERE sh.store_id = $1
           AND sh.status = 'open'
           AND cm.type = 'in'
     ), 0)::bigint AS cash_in_total,
     COALESCE((
         SELECT SUM(cm.amount)
         FROM cash_movements cm
-        JOIN shifts sh ON sh.id = cm.shift_id
-        WHERE sh.store_id = 1
+        JOIN shifts sh ON sh.id = cm.shift_id AND sh.store_id = cm.store_id
+        WHERE sh.store_id = $1
           AND sh.status = 'open'
           AND cm.type = 'out'
     ), 0)::bigint AS cash_out_total
 FROM shifts s
-WHERE s.store_id = 1
+WHERE s.store_id = $1
   AND s.status = 'open'
 `
 
@@ -323,8 +352,8 @@ type GetStoreOpenShiftsTotalsRow struct {
 	CashOutTotal     int64
 }
 
-func (q *Queries) GetStoreOpenShiftsTotals(ctx context.Context) (GetStoreOpenShiftsTotalsRow, error) {
-	row := q.db.QueryRow(ctx, getStoreOpenShiftsTotals)
+func (q *Queries) GetStoreOpenShiftsTotals(ctx context.Context, storeID int32) (GetStoreOpenShiftsTotalsRow, error) {
+	row := q.db.QueryRow(ctx, getStoreOpenShiftsTotals, storeID)
 	var i GetStoreOpenShiftsTotalsRow
 	err := row.Scan(
 		&i.OpeningCashTotal,
@@ -338,12 +367,13 @@ func (q *Queries) GetStoreOpenShiftsTotals(ctx context.Context) (GetStoreOpenShi
 }
 
 const insertCashMovement = `-- name: InsertCashMovement :one
-INSERT INTO cash_movements (shift_id, type, amount, reason, created_by)
-VALUES ($1, $2, $3, $4, $5)
-RETURNING id, shift_id, type, amount, reason, created_by, created_at
+INSERT INTO cash_movements (store_id, shift_id, type, amount, reason, created_by)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id, shift_id, type, amount, reason, created_by, created_at, store_id
 `
 
 type InsertCashMovementParams struct {
+	StoreID   int32
 	ShiftID   uuid.UUID
 	Type      string
 	Amount    int64
@@ -353,6 +383,7 @@ type InsertCashMovementParams struct {
 
 func (q *Queries) InsertCashMovement(ctx context.Context, arg InsertCashMovementParams) (CashMovement, error) {
 	row := q.db.QueryRow(ctx, insertCashMovement,
+		arg.StoreID,
 		arg.ShiftID,
 		arg.Type,
 		arg.Amount,
@@ -368,24 +399,31 @@ func (q *Queries) InsertCashMovement(ctx context.Context, arg InsertCashMovement
 		&i.Reason,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.StoreID,
 	)
 	return i, err
 }
 
 const insertShift = `-- name: InsertShift :one
 INSERT INTO shifts (store_id, cashier_id, opening_cash, note_open, status)
-VALUES (1, $1, $2, $3, 'open')
+VALUES ($1, $2, $3, $4, 'open')
 RETURNING id, store_id, cashier_id, opened_at, closed_at, opening_cash, closing_cash, expected_cash, difference, status, note_open, note_close
 `
 
 type InsertShiftParams struct {
+	StoreID     int32
 	CashierID   uuid.UUID
 	OpeningCash int64
 	NoteOpen    string
 }
 
 func (q *Queries) InsertShift(ctx context.Context, arg InsertShiftParams) (Shift, error) {
-	row := q.db.QueryRow(ctx, insertShift, arg.CashierID, arg.OpeningCash, arg.NoteOpen)
+	row := q.db.QueryRow(ctx, insertShift,
+		arg.StoreID,
+		arg.CashierID,
+		arg.OpeningCash,
+		arg.NoteOpen,
+	)
 	var i Shift
 	err := row.Scan(
 		&i.ID,
@@ -406,13 +444,19 @@ func (q *Queries) InsertShift(ctx context.Context, arg InsertShiftParams) (Shift
 
 const listCashMovementsByShift = `-- name: ListCashMovementsByShift :many
 SELECT
-    cm.id, cm.shift_id, cm.type, cm.amount, cm.reason, cm.created_by, cm.created_at,
+    cm.id, cm.shift_id, cm.type, cm.amount, cm.reason, cm.created_by, cm.created_at, cm.store_id,
     COALESCE(NULLIF(btrim(e.name), ''), e.email, 'Kasir')::text AS created_by_name
 FROM cash_movements cm
 JOIN employees e ON e.id = cm.created_by
 WHERE cm.shift_id = $1
+  AND cm.store_id = $2
 ORDER BY cm.created_at ASC
 `
+
+type ListCashMovementsByShiftParams struct {
+	ShiftID uuid.UUID
+	StoreID int32
+}
 
 type ListCashMovementsByShiftRow struct {
 	ID            uuid.UUID
@@ -422,11 +466,12 @@ type ListCashMovementsByShiftRow struct {
 	Reason        string
 	CreatedBy     uuid.UUID
 	CreatedAt     pgtype.Timestamptz
+	StoreID       int32
 	CreatedByName string
 }
 
-func (q *Queries) ListCashMovementsByShift(ctx context.Context, shiftID uuid.UUID) ([]ListCashMovementsByShiftRow, error) {
-	rows, err := q.db.Query(ctx, listCashMovementsByShift, shiftID)
+func (q *Queries) ListCashMovementsByShift(ctx context.Context, arg ListCashMovementsByShiftParams) ([]ListCashMovementsByShiftRow, error) {
+	rows, err := q.db.Query(ctx, listCashMovementsByShift, arg.ShiftID, arg.StoreID)
 	if err != nil {
 		return nil, err
 	}
@@ -442,6 +487,7 @@ func (q *Queries) ListCashMovementsByShift(ctx context.Context, shiftID uuid.UUI
 			&i.Reason,
 			&i.CreatedBy,
 			&i.CreatedAt,
+			&i.StoreID,
 			&i.CreatedByName,
 		); err != nil {
 			return nil, err
@@ -466,8 +512,14 @@ SELECT
     s.refund_method
 FROM sales s
 WHERE s.shift_id = $1
+  AND s.store_id = $2
 ORDER BY s.occurred_at DESC
 `
+
+type ListShiftSalesParams struct {
+	ShiftID pgtype.UUID
+	StoreID int32
+}
 
 type ListShiftSalesRow struct {
 	ID            uuid.UUID
@@ -480,8 +532,8 @@ type ListShiftSalesRow struct {
 	RefundMethod  string
 }
 
-func (q *Queries) ListShiftSales(ctx context.Context, shiftID pgtype.UUID) ([]ListShiftSalesRow, error) {
-	rows, err := q.db.Query(ctx, listShiftSales, shiftID)
+func (q *Queries) ListShiftSales(ctx context.Context, arg ListShiftSalesParams) ([]ListShiftSalesRow, error) {
+	rows, err := q.db.Query(ctx, listShiftSales, arg.ShiftID, arg.StoreID)
 	if err != nil {
 		return nil, err
 	}
@@ -515,16 +567,17 @@ SELECT
     COALESCE(NULLIF(btrim(e.name), ''), e.email, 'Kasir')::text AS cashier_name
 FROM shifts s
 JOIN employees e ON e.id = s.cashier_id
-WHERE s.store_id = 1
-  AND ($1::timestamptz IS NULL OR s.opened_at >= $1::timestamptz)
-  AND ($2::timestamptz IS NULL OR s.opened_at < $2::timestamptz)
-  AND ($3::uuid IS NULL OR s.cashier_id = $3::uuid)
-  AND ($4::text IS NULL OR s.status = $4::text)
+WHERE s.store_id = $1
+  AND ($2::timestamptz IS NULL OR s.opened_at >= $2::timestamptz)
+  AND ($3::timestamptz IS NULL OR s.opened_at < $3::timestamptz)
+  AND ($4::uuid IS NULL OR s.cashier_id = $4::uuid)
+  AND ($5::text IS NULL OR s.status = $5::text)
 ORDER BY s.opened_at DESC
-LIMIT $5
+LIMIT $6
 `
 
 type ListShiftsParams struct {
+	StoreID      int32
 	FromTime     pgtype.Timestamptz
 	ToTime       pgtype.Timestamptz
 	CashierID    pgtype.UUID
@@ -550,6 +603,7 @@ type ListShiftsRow struct {
 
 func (q *Queries) ListShifts(ctx context.Context, arg ListShiftsParams) ([]ListShiftsRow, error) {
 	rows, err := q.db.Query(ctx, listShifts,
+		arg.StoreID,
 		arg.FromTime,
 		arg.ToTime,
 		arg.CashierID,

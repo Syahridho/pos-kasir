@@ -5,6 +5,7 @@ import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { DisplayControls } from "@/components/layout/DisplayControls";
 import { OfflineStatusBadge } from "@/components/molecules/OfflineStatusBadge";
 import { UserMenu } from "@/components/molecules/UserMenu";
+import { AccountPasswordDialog } from "@/components/organisms/AccountPasswordDialog";
 import { OfflineQueueSheet } from "@/components/organisms/OfflineQueueSheet";
 import { StoreReceiptSettingsDialog } from "@/components/organisms/StoreReceiptSettingsDialog";
 import {
@@ -27,7 +28,15 @@ import { useStockFeature } from "@/hooks/useStockFeature";
 import { useWorkScheduleSettings } from "@/hooks/useWorkScheduleSettings";
 
 export function AppLayout() {
-  const { status, employee, offlineExpired } = useAuth();
+  const {
+    status,
+    employee,
+    offlineExpired,
+    alreadyRegisteredNotice,
+    dismissAlreadyRegisteredNotice,
+    markPasswordConfigured,
+  } = useAuth();
+  const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
   const {
     stockFeatureEnabled,
     isStockFeatureLoading,
@@ -144,6 +153,7 @@ export function AppLayout() {
                   ? () => shell.setReceiptSettingsOpen(true)
                   : undefined
               }
+              onOpenPasswordSettings={() => setPasswordDialogOpen(true)}
               onSignOut={shell.requestSignOut}
             />
           </div>
@@ -151,6 +161,24 @@ export function AppLayout() {
       </header>
 
       <main className="pb-24 sm:pb-6">
+        {alreadyRegisteredNotice && (
+          <div className="mx-auto max-w-[1200px] px-3 pt-3 sm:px-6 lg:px-8">
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-primary/30 bg-accent px-4 py-2.5 text-sm text-foreground"
+            >
+              <span>{alreadyRegisteredNotice}</span>
+              <button
+                type="button"
+                onClick={dismissAlreadyRegisteredNotice}
+                className="shrink-0 text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        )}
         {shell.isOffline && offlineExpired ? (
           <div className="p-4 md:p-6">
             <div className="mx-auto max-w-md rounded-xl border bg-background p-6 text-center shadow-sm">
@@ -174,6 +202,8 @@ export function AppLayout() {
         connection={shell.connection}
         isSyncing={shell.isSyncing}
         queue={shell.queue}
+        otherStoresHeldCount={shell.otherStoresHeldCount}
+        otherStoresHasStale={shell.otherStoresHasStale}
         onOpenChange={shell.setQueueSheetOpen}
         onSyncNow={() => {
           void shell.syncNow(true);
@@ -181,6 +211,13 @@ export function AppLayout() {
         onClearSynced={() => {
           void shell.clearSyncedHistory();
         }}
+      />
+
+      <AccountPasswordDialog
+        open={passwordDialogOpen}
+        hasPassword={Boolean(employee.hasPassword)}
+        onOpenChange={setPasswordDialogOpen}
+        onSuccess={markPasswordConfigured}
       />
 
       {employee.role === "owner" && (
@@ -204,9 +241,10 @@ export function AppLayout() {
           <AlertDialogHeader>
             <AlertDialogTitle>Masih ada antrian offline</AlertDialogTitle>
             <AlertDialogDescription>
-              Ada {shell.pendingCount} transaksi yang belum tersinkron ke
-              server. Antrian tetap tersimpan di perangkat untuk akun ini, tetapi
-              sebaiknya sinkronkan dulu sebelum keluar.
+              Ada {shell.pendingCount + shell.conflictCount} transaksi offline
+              yang belum tersinkron ke server. Antrean tetap disimpan di
+              perangkat untuk toko ini dan tidak dihapus. Untuk perangkat
+              bersama, selesaikan sinkronisasi sebelum berganti akun toko.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

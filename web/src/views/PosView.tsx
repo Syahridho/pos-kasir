@@ -37,6 +37,10 @@ type PosViewProps = {
   isOffline: boolean;
   staleProductsWarning: string | null;
   onOpenProducts?: () => void;
+  showOnboarding?: boolean;
+  onDismissOnboarding?: () => void;
+  onOpenStoreSettings?: () => void;
+  onOpenEmployees?: () => void;
   stockFeatureEnabled: boolean;
   canManageProducts: boolean;
   shift: ShiftData | null;
@@ -124,6 +128,8 @@ export function PosView({
   isOffline,
   staleProductsWarning,
   onOpenProducts,
+  showOnboarding = false,
+  onDismissOnboarding,
   stockFeatureEnabled,
   canManageProducts,
   shift,
@@ -303,6 +309,22 @@ export function PosView({
       <PosLayout
         products={
           <div className="min-w-0 space-y-3">
+            {showOnboarding && onDismissOnboarding && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-primary/30 bg-accent px-4 py-2.5 text-sm text-foreground"
+              >
+                <span>Toko Anda sudah dibuat. Anda masuk sebagai pemilik.</span>
+                <button
+                  type="button"
+                  onClick={onDismissOnboarding}
+                  className="min-h-11 shrink-0 px-2 text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Tutup
+                </button>
+              </div>
+            )}
             {!isShiftLoading && (
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border bg-background px-3 py-2 text-xs">
                 {hasOpenShift && shift ? (

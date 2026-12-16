@@ -24,6 +24,18 @@ type AuditLog struct {
 	CreatedAt  pgtype.Timestamptz
 }
 
+type AuthToken struct {
+	ID         uuid.UUID
+	StoreID    pgtype.Int4
+	EmployeeID pgtype.UUID
+	Email      string
+	Kind       string
+	TokenHash  string
+	ExpiresAt  pgtype.Timestamptz
+	UsedAt     pgtype.Timestamptz
+	CreatedAt  pgtype.Timestamptz
+}
+
 type CashMovement struct {
 	ID        uuid.UUID
 	ShiftID   uuid.UUID
@@ -32,6 +44,7 @@ type CashMovement struct {
 	Reason    string
 	CreatedBy uuid.UUID
 	CreatedAt pgtype.Timestamptz
+	StoreID   int32
 }
 
 type Discount struct {
@@ -58,30 +71,36 @@ type Discount struct {
 	UpdatedAt         pgtype.Timestamptz
 	DeletedAt         pgtype.Timestamptz
 	ShowInPos         bool
+	StoreID           int32
 }
 
 type DiscountCategory struct {
 	DiscountID uuid.UUID
 	CategoryID uuid.UUID
+	StoreID    int32
 }
 
 type DiscountProduct struct {
 	DiscountID uuid.UUID
 	ProductID  uuid.UUID
+	StoreID    int32
 }
 
 type Employee struct {
-	ID        uuid.UUID
-	Name      string
-	Email     string
-	Phone     string
-	Role      string
-	IsActive  bool
-	CreatedAt pgtype.Timestamptz
-	Status    string
-	AvatarUrl string
-	InvitedBy pgtype.UUID
-	DeletedAt pgtype.Timestamptz
+	ID                uuid.UUID
+	Name              string
+	Email             string
+	Phone             string
+	Role              string
+	IsActive          bool
+	CreatedAt         pgtype.Timestamptz
+	Status            string
+	AvatarUrl         string
+	InvitedBy         pgtype.UUID
+	DeletedAt         pgtype.Timestamptz
+	StoreID           int32
+	PasswordHash      pgtype.Text
+	PasswordUpdatedAt pgtype.Timestamptz
 }
 
 type LeaveRequest struct {
@@ -111,6 +130,7 @@ type Payment struct {
 	Status           string
 	PaidAt           pgtype.Timestamptz
 	PaymentReference pgtype.Text
+	StoreID          int32
 }
 
 type PaymentProof struct {
@@ -128,6 +148,35 @@ type PaymentProof struct {
 	DeletedBy     pgtype.UUID
 }
 
+type PlatformAdmin struct {
+	ID           uuid.UUID
+	Email        string
+	Name         string
+	PasswordHash string
+	IsActive     bool
+	CreatedAt    pgtype.Timestamptz
+	UpdatedAt    pgtype.Timestamptz
+}
+
+type PlatformAuditLog struct {
+	ID            uuid.UUID
+	AdminID       uuid.UUID
+	Action        string
+	TargetStoreID pgtype.Int4
+	Reason        string
+	MetadataJson  []byte
+	Ip            string
+	CreatedAt     pgtype.Timestamptz
+}
+
+type PlatformSetting struct {
+	ID                    int32
+	RegistrationEnabled   bool
+	RegistrationAllowlist string
+	UpdatedAt             pgtype.Timestamptz
+	UpdatedBy             pgtype.UUID
+}
+
 type Product struct {
 	ID                uuid.UUID
 	Name              string
@@ -143,6 +192,7 @@ type Product struct {
 	ArchivedAt        pgtype.Timestamptz
 	ArchivedBy        pgtype.UUID
 	UpdatedBy         pgtype.UUID
+	StoreID           int32
 }
 
 type ProductCategory struct {
@@ -150,6 +200,13 @@ type ProductCategory struct {
 	Name      string
 	SortOrder int32
 	CreatedAt pgtype.Timestamptz
+	StoreID   int32
+}
+
+type ReceiptCounter struct {
+	StoreID int32
+	DayKey  pgtype.Date
+	LastSeq int32
 }
 
 type Sale struct {
@@ -182,6 +239,7 @@ type Sale struct {
 	ReviewedBy      pgtype.UUID
 	ReviewedAt      pgtype.Timestamptz
 	ShiftID         pgtype.UUID
+	StoreID         int32
 }
 
 type SaleItem struct {
@@ -192,6 +250,7 @@ type SaleItem struct {
 	PriceSnapshot int64
 	Qty           int64
 	Subtotal      int64
+	StoreID       int32
 }
 
 type Session struct {
@@ -245,10 +304,23 @@ type StockMovement struct {
 	ReferenceID   pgtype.UUID
 	CreatedBy     pgtype.UUID
 	CreatedAt     pgtype.Timestamptz
+	StoreID       int32
+}
+
+type Store struct {
+	ID              int32
+	Name            string
+	OwnerEmployeeID pgtype.UUID
+	Status          string
+	CreatedAt       pgtype.Timestamptz
+	UpdatedAt       pgtype.Timestamptz
+	DeletedAt       pgtype.Timestamptz
+	SuspendedAt     pgtype.Timestamptz
+	SuspendedReason string
 }
 
 type StoreSetting struct {
-	ID                        int32
+	StoreID                   int32
 	StoreName                 string
 	Address                   string
 	Phone                     string

@@ -30,8 +30,8 @@ type Store interface {
 	GetTodaySalesByCashier(ctx context.Context, arg db.GetTodaySalesByCashierParams) ([]db.GetTodaySalesByCashierRow, error)
 	GetTodayHourlySales(ctx context.Context, arg db.GetTodayHourlySalesParams) ([]db.GetTodayHourlySalesRow, error)
 	ListRecentSales(ctx context.Context, arg db.ListRecentSalesParams) ([]db.ListRecentSalesRow, error)
-	ListSaleItemsBySaleIDs(ctx context.Context, saleIds []uuid.UUID) ([]db.ListSaleItemsBySaleIDsRow, error)
-	GetStoreOpenShiftsTotals(ctx context.Context) (db.GetStoreOpenShiftsTotalsRow, error)
+	ListSaleItemsBySaleIDs(ctx context.Context, arg db.ListSaleItemsBySaleIDsParams) ([]db.ListSaleItemsBySaleIDsRow, error)
+	GetStoreOpenShiftsTotals(ctx context.Context, storeID int32) (db.GetStoreOpenShiftsTotalsRow, error)
 }
 
 type Service struct {
@@ -57,12 +57,16 @@ func (s *Service) GetTodaySummary(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return nil, err
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 
 	nowWIB := s.now().In(wibZone)
 	dateKey := nowWIB.Format("2006-01-02")
 	if s.broker != nil {
-		if cached, ok := s.broker.GetSummaryCache(ctx, dateKey); ok {
-			s.attachOpenShiftTotals(ctx, cached)
+		if cached, ok := s.broker.GetSummaryCache(ctx, storeID, dateKey); ok {
+			s.attachOpenShiftTotals(ctx, storeID, cached)
 			return connect.NewResponse(cached), nil
 		}
 	}
@@ -73,6 +77,7 @@ func (s *Service) GetTodaySummary(
 	pgEnd := pgtype.Timestamptz{Time: dayEnd, Valid: true}
 
 	totals, err := s.q.GetTodaySalesTotals(ctx, db.GetTodaySalesTotalsParams{
+		StoreID:  storeID,
 		DayStart: pgStart,
 		DayEnd:   pgEnd,
 	})
@@ -81,6 +86,7 @@ func (s *Service) GetTodaySummary(
 	}
 
 	topRows, err := s.q.GetTodayTopProducts(ctx, db.GetTodayTopProductsParams{
+		StoreID:  storeID,
 		DayStart: pgStart,
 		DayEnd:   pgEnd,
 	})
@@ -89,6 +95,7 @@ func (s *Service) GetTodaySummary(
 	}
 
 	cashierRows, err := s.q.GetTodaySalesByCashier(ctx, db.GetTodaySalesByCashierParams{
+		StoreID:  storeID,
 		DayStart: pgStart,
 		DayEnd:   pgEnd,
 	})
@@ -97,6 +104,7 @@ func (s *Service) GetTodaySummary(
 	}
 
 	hourlyRows, err := s.q.GetTodayHourlySales(ctx, db.GetTodayHourlySalesParams{
+		StoreID:  storeID,
 		DayStart: pgStart,
 		DayEnd:   pgEnd,
 	})
@@ -150,14 +158,14 @@ func (s *Service) GetTodaySummary(
 		TotalDiscount:     totals.TotalDiscount,
 	}
 	if s.broker != nil {
-		s.broker.SetSummaryCache(ctx, dateKey, res)
+		s.broker.SetSummaryCache(ctx, storeID, dateKey, res)
 	}
-	s.attachOpenShiftTotals(ctx, res)
+	s.attachOpenShiftTotals(ctx, storeID, res)
 	return connect.NewResponse(res), nil
 }
 
-func (s *Service) attachOpenShiftTotals(ctx context.Context, res *posv1.GetTodaySummaryResponse) {
-	sh, err := s.q.GetStoreOpenShiftsTotals(ctx)
+func (s *Service) attachOpenShiftTotals(ctx context.Context, storeID int32, res *posv1.GetTodaySummaryResponse) {
+	sh, err := s.q.GetStoreOpenShiftsTotals(ctx, storeID)
 	if err != nil {
 		return
 	}
@@ -171,6 +179,10 @@ func (s *Service) ListRecentSales(
 	req *connect.Request[posv1.ListRecentSalesRequest],
 ) (*connect.Response[posv1.ListRecentSalesResponse], error) {
 	if err := auth.RequireOwner(ctx); err != nil {
+		return nil, err
+	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
 		return nil, err
 	}
 
@@ -196,6 +208,7 @@ func (s *Service) ListRecentSales(
 	}
 
 	rows, err := s.q.ListRecentSales(ctx, db.ListRecentSalesParams{
+		StoreID:   storeID,
 		SinceTime: pgtype.Timestamptz{Time: since, Valid: true},
 		MaxRows:   limit,
 	})
@@ -211,7 +224,10 @@ func (s *Service) ListRecentSales(
 	for _, r := range rows {
 		ids = append(ids, r.ID)
 	}
-	itemRows, err := s.q.ListSaleItemsBySaleIDs(ctx, ids)
+	itemRows, err := s.q.ListSaleItemsBySaleIDs(ctx, db.ListSaleItemsBySaleIDsParams{
+		StoreID: storeID,
+		SaleIds: ids,
+	})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -268,6 +284,10 @@ func (s *Service) StreamSales(
 	if err := auth.RequireOwner(ctx); err != nil {
 		return err
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return err
+	}
 	caller, _ := auth.FromContext(ctx)
 
 	release, ok := s.tracker.Acquire(caller.ID)
@@ -280,7 +300,7 @@ func (s *Service) StreamSales(
 		return connect.NewError(connect.CodeInternal, errors.New("broker stream belum tersedia"))
 	}
 
-	events, cleanup, err := s.broker.SubscribeSales(ctx)
+	events, cleanup, err := s.broker.SubscribeSales(ctx, storeID)
 	if err != nil {
 		return connect.NewError(connect.CodeInternal, err)
 	}

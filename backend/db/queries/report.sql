@@ -20,8 +20,9 @@ SELECT
     COALESCE(pp.id::text, '')::text AS proof_id
 FROM sales s
 LEFT JOIN employees e ON e.id = s.cashier_id
-LEFT JOIN payment_proofs pp ON pp.transaction_id = s.id AND pp.deleted_at IS NULL
-WHERE s.status IN ('paid', 'voided')
+LEFT JOIN payment_proofs pp ON pp.transaction_id = s.id AND pp.store_id = s.store_id AND pp.deleted_at IS NULL
+WHERE s.store_id = sqlc.arg(store_id)
+  AND s.status IN ('paid', 'voided')
   AND s.occurred_at >= sqlc.arg(from_ts)::timestamptz
   AND s.occurred_at < sqlc.arg(to_ts)::timestamptz
   AND (sqlc.narg(cashier_id)::uuid IS NULL OR s.cashier_id = sqlc.narg(cashier_id)::uuid)
@@ -45,7 +46,8 @@ SELECT
     COUNT(*) FILTER (WHERE status = 'voided')::bigint AS voided_count,
     COALESCE(SUM(CASE WHEN status = 'voided' THEN total ELSE 0 END), 0)::bigint AS voided_amount
 FROM sales
-WHERE status IN ('paid', 'voided')
+WHERE store_id = sqlc.arg(store_id)
+  AND status IN ('paid', 'voided')
   AND occurred_at >= sqlc.arg(from_ts)::timestamptz
   AND occurred_at < sqlc.arg(to_ts)::timestamptz;
 
@@ -56,7 +58,8 @@ SELECT
     COALESCE(SUM(total), 0)::bigint AS net_revenue,
     COALESCE(SUM(discount_amount), 0)::bigint AS total_discount
 FROM sales
-WHERE status = 'paid'
+WHERE store_id = sqlc.arg(store_id)
+  AND status = 'paid'
   AND occurred_at >= sqlc.arg(from_ts)::timestamptz
   AND occurred_at < sqlc.arg(to_ts)::timestamptz
 GROUP BY bucket
@@ -69,7 +72,8 @@ SELECT
     COALESCE(SUM(total), 0)::bigint AS net_revenue,
     COALESCE(SUM(discount_amount), 0)::bigint AS total_discount
 FROM sales
-WHERE status = 'paid'
+WHERE store_id = sqlc.arg(store_id)
+  AND status = 'paid'
   AND occurred_at >= sqlc.arg(from_ts)::timestamptz
   AND occurred_at < sqlc.arg(to_ts)::timestamptz
 GROUP BY hour
@@ -81,7 +85,8 @@ SELECT
     COUNT(*)::bigint AS transaction_count,
     COALESCE(SUM(total), 0)::bigint AS net_revenue
 FROM sales
-WHERE status = 'paid'
+WHERE store_id = sqlc.arg(store_id)
+  AND status = 'paid'
   AND occurred_at >= sqlc.arg(from_ts)::timestamptz
   AND occurred_at < sqlc.arg(to_ts)::timestamptz
 GROUP BY payment_method
@@ -96,7 +101,8 @@ SELECT
     COALESCE(SUM(s.discount_amount), 0)::bigint AS total_discount
 FROM sales s
 LEFT JOIN employees e ON e.id = s.cashier_id
-WHERE s.status = 'paid'
+WHERE s.store_id = sqlc.arg(store_id)
+  AND s.status = 'paid'
   AND s.occurred_at >= sqlc.arg(from_ts)::timestamptz
   AND s.occurred_at < sqlc.arg(to_ts)::timestamptz
 GROUP BY s.cashier_id, e.name, e.email
@@ -109,8 +115,10 @@ SELECT
     COALESCE(SUM(si.qty), 0)::bigint AS total_qty,
     COALESCE(SUM(si.subtotal), 0)::bigint AS total_revenue
 FROM sale_items si
-JOIN sales s ON s.id = si.sale_id
-WHERE s.status = 'paid'
+JOIN sales s ON s.id = si.sale_id AND s.store_id = si.store_id
+WHERE si.store_id = sqlc.arg(store_id)
+  AND s.store_id = sqlc.arg(store_id)
+  AND s.status = 'paid'
   AND s.occurred_at >= sqlc.arg(from_ts)::timestamptz
   AND s.occurred_at < sqlc.arg(to_ts)::timestamptz
 GROUP BY si.product_id, si.name_snapshot
@@ -123,10 +131,12 @@ SELECT
     COALESCE(SUM(si.qty), 0)::bigint AS total_qty,
     COALESCE(SUM(si.subtotal), 0)::bigint AS total_revenue
 FROM sale_items si
-JOIN sales s ON s.id = si.sale_id
-JOIN products p ON p.id = si.product_id
-LEFT JOIN product_categories pc ON pc.id = p.category_id
-WHERE s.status = 'paid'
+JOIN sales s ON s.id = si.sale_id AND s.store_id = si.store_id
+JOIN products p ON p.id = si.product_id AND p.store_id = s.store_id
+LEFT JOIN product_categories pc ON pc.id = p.category_id AND pc.store_id = s.store_id
+WHERE si.store_id = sqlc.arg(store_id)
+  AND s.store_id = sqlc.arg(store_id)
+  AND s.status = 'paid'
   AND s.occurred_at >= sqlc.arg(from_ts)::timestamptz
   AND s.occurred_at < sqlc.arg(to_ts)::timestamptz
 GROUP BY COALESCE(pc.name, 'Tanpa kategori')
@@ -148,7 +158,8 @@ SELECT
     s.void_note
 FROM sales s
 LEFT JOIN employees e ON e.id = s.cashier_id
-WHERE s.status IN ('paid', 'voided')
+WHERE s.store_id = sqlc.arg(store_id)
+  AND s.status IN ('paid', 'voided')
   AND s.occurred_at >= sqlc.arg(from_ts)::timestamptz
   AND s.occurred_at < sqlc.arg(to_ts)::timestamptz
 ORDER BY s.occurred_at DESC, s.id DESC
@@ -165,10 +176,12 @@ SELECT
     si.qty,
     si.subtotal
 FROM sale_items si
-JOIN sales s ON s.id = si.sale_id
-JOIN products p ON p.id = si.product_id
-LEFT JOIN product_categories pc ON pc.id = p.category_id
-WHERE s.status IN ('paid', 'voided')
+JOIN sales s ON s.id = si.sale_id AND s.store_id = si.store_id
+JOIN products p ON p.id = si.product_id AND p.store_id = s.store_id
+LEFT JOIN product_categories pc ON pc.id = p.category_id AND pc.store_id = s.store_id
+WHERE si.store_id = sqlc.arg(store_id)
+  AND s.store_id = sqlc.arg(store_id)
+  AND s.status IN ('paid', 'voided')
   AND s.occurred_at >= sqlc.arg(from_ts)::timestamptz
   AND s.occurred_at < sqlc.arg(to_ts)::timestamptz
 ORDER BY s.occurred_at DESC, si.id ASC

@@ -30,7 +30,15 @@ export function buildReceiptPdf(receipt: ReceiptData): jsPDF {
   if (receipt.status === "voided") {
     lines.push({ text: "*** DIBATALKAN ***", bold: true, center: true });
   } else if (receipt.status === "offline_pending") {
-    lines.push({ text: "*** BELUM TERSINKRON ***", bold: true, center: true });
+    lines.push({
+      text: "** STRUK SEMENTARA (OFFLINE) **",
+      bold: true,
+      center: true,
+    });
+    lines.push({
+      text: "Nomor resmi muncul saat sinkron",
+      center: true,
+    });
   }
   lines.push({ text: divider });
 

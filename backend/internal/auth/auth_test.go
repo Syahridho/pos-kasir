@@ -107,12 +107,26 @@ func (f *fakeStore) GetEmployee(_ context.Context, id uuid.UUID) (db.Employee, e
 	return e, nil
 }
 
-func (f *fakeStore) GetEmployeeByEmail(_ context.Context, email string) (db.Employee, error) {
+func (f *fakeStore) GetEmployeeWithStoreByEmail(_ context.Context, email string) (db.GetEmployeeWithStoreByEmailRow, error) {
 	e, ok := f.byEmail[strings.ToLower(email)]
-	if !ok {
-		return db.Employee{}, pgx.ErrNoRows
+	if !ok || e.DeletedAt.Valid {
+		return db.GetEmployeeWithStoreByEmailRow{}, pgx.ErrNoRows
 	}
-	return e, nil
+	return db.GetEmployeeWithStoreByEmailRow{
+		ID:          e.ID,
+		StoreID:     e.StoreID,
+		Name:        e.Name,
+		Email:       e.Email,
+		Phone:       e.Phone,
+		Role:        e.Role,
+		IsActive:    e.IsActive,
+		Status:      e.Status,
+		AvatarUrl:   e.AvatarUrl,
+		InvitedBy:   e.InvitedBy,
+		CreatedAt:   e.CreatedAt,
+		DeletedAt:   e.DeletedAt,
+		StoreStatus: "active",
+	}, nil
 }
 
 func (f *fakeStore) ActivateEmployeeFromGoogle(_ context.Context, arg db.ActivateEmployeeFromGoogleParams) (db.Employee, error) {
@@ -136,6 +150,7 @@ func (f *fakeStore) ActivateEmployeeFromGoogle(_ context.Context, arg db.Activat
 func activeEmployee() db.Employee {
 	return db.Employee{
 		ID:       uuid.New(),
+		StoreID:  1,
 		Name:     "Sari",
 		Email:    "sari@example.com",
 		Phone:    "0812",

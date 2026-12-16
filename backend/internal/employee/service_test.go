@@ -30,11 +30,15 @@ type fakeStore struct {
 	deleted []uuid.UUID
 }
 
-func (f *fakeStore) GetEmployee(_ context.Context, _ uuid.UUID) (db.Employee, error) {
+func (f *fakeStore) GetEmployeeByIDInStore(_ context.Context, _ db.GetEmployeeByIDInStoreParams) (db.Employee, error) {
 	return f.getResult, f.getErr
 }
 
-func (f *fakeStore) ListEmployees(_ context.Context) ([]db.Employee, error) {
+func (f *fakeStore) GetEmployeeByEmail(_ context.Context, _ string) (db.Employee, error) {
+	return db.Employee{}, pgx.ErrNoRows
+}
+
+func (f *fakeStore) ListEmployees(_ context.Context, _ int32) ([]db.Employee, error) {
 	return nil, nil
 }
 
@@ -85,11 +89,11 @@ func ownerContext() context.Context {
 }
 
 func ownerContextWithID(id uuid.UUID) context.Context {
-	return auth.WithEmployee(context.Background(), db.Employee{ID: id, Role: "owner", IsActive: true, Status: "active"})
+	return auth.WithEmployee(context.Background(), db.Employee{ID: id, StoreID: 1, Role: "owner", IsActive: true, Status: "active"})
 }
 
 func cashierContext() context.Context {
-	return auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), Role: "cashier", IsActive: true, Status: "active"})
+	return auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), StoreID: 1, Role: "cashier", IsActive: true, Status: "active"})
 }
 
 func codeOf(t *testing.T, err error) connect.Code {

@@ -21,16 +21,16 @@ import (
 )
 
 type offlineStore interface {
-	GetStockFeatureSetting(ctx context.Context) (bool, error)
-	GetSaleByClientSaleID(ctx context.Context, clientSaleID pgtype.UUID) (db.GetSaleByClientSaleIDRow, error)
-	GetOpenShiftByCashier(ctx context.Context, cashierID uuid.UUID) (db.GetOpenShiftByCashierRow, error)
-	GetShiftByID(ctx context.Context, id uuid.UUID) (db.GetShiftByIDRow, error)
-	GetProductAnyStatusForUpdate(ctx context.Context, id uuid.UUID) (db.Product, error)
+	GetStockFeatureSetting(ctx context.Context, storeID int32) (bool, error)
+	GetSaleByClientSaleID(ctx context.Context, arg db.GetSaleByClientSaleIDParams) (db.GetSaleByClientSaleIDRow, error)
+	GetOpenShiftByCashier(ctx context.Context, arg db.GetOpenShiftByCashierParams) (db.GetOpenShiftByCashierRow, error)
+	GetShiftByID(ctx context.Context, arg db.GetShiftByIDParams) (db.GetShiftByIDRow, error)
+	GetProductAnyStatusForUpdate(ctx context.Context, arg db.GetProductAnyStatusForUpdateParams) (db.Product, error)
 	InsertOfflineSale(ctx context.Context, arg db.InsertOfflineSaleParams) error
 	InsertSaleItem(ctx context.Context, arg db.InsertSaleItemParams) error
 	InsertPayment(ctx context.Context, arg db.InsertPaymentParams) error
 	UpdateProductStockDelta(ctx context.Context, arg db.UpdateProductStockDeltaParams) (db.Product, error)
-	SetProductStockZero(ctx context.Context, id uuid.UUID) (db.Product, error)
+	SetProductStockZero(ctx context.Context, arg db.SetProductStockZeroParams) (db.Product, error)
 	InsertStockMovement(ctx context.Context, arg db.InsertStockMovementParams) (db.StockMovement, error)
 	InsertAuditLog(ctx context.Context, arg db.InsertAuditLogParams) (uuid.UUID, error)
 	MarkSaleReviewed(ctx context.Context, arg db.MarkSaleReviewedParams) (db.MarkSaleReviewedRow, error)
@@ -72,6 +72,10 @@ func (s *Service) MarkSaleReviewed(
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sesi tidak valid, silakan login kembali"))
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	saleID, err := uuid.Parse(strings.TrimSpace(req.Msg.SaleId))
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("sale_id bukan UUID valid"))
@@ -79,6 +83,7 @@ func (s *Service) MarkSaleReviewed(
 	row, err := s.offlineQueries().MarkSaleReviewed(ctx, db.MarkSaleReviewedParams{
 		ID:         saleID,
 		ReviewedBy: pgtype.UUID{Bytes: caller.ID, Valid: true},
+		StoreID:    storeID,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("transaksi tidak ditemukan"))
@@ -100,6 +105,11 @@ func (s *Service) SyncOfflineSales(
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sesi tidak valid, silakan login kembali"))
 	}
+	storeID, err := auth.StoreIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	caller.StoreID = storeID
 
 	results := make([]*posv1.OfflineSyncItemResult, 0, len(req.Msg.Sales))
 	for _, item := range req.Msg.Sales {
@@ -143,7 +153,10 @@ func (s *Service) syncOneOfflineSale(
 	}
 
 	oq := s.offlineQueries()
-	if existing, gErr := oq.GetSaleByClientSaleID(ctx, pgtype.UUID{Bytes: clientSaleID, Valid: true}); gErr == nil {
+	if existing, gErr := oq.GetSaleByClientSaleID(ctx, db.GetSaleByClientSaleIDParams{
+		StoreID:      caller.StoreID,
+		ClientSaleID: pgtype.UUID{Bytes: clientSaleID, Valid: true},
+	}); gErr == nil {
 		return &posv1.OfflineSyncItemResult{
 			ClientSaleId: clientSaleID.String(),
 			Status:       "duplicate",
@@ -187,7 +200,7 @@ func (s *Service) syncOneOfflineSale(
 	var eventItems []*posv1.SaleEventItem
 
 	txErr := s.runOfflineTx(ctx, func(qtx offlineStore) error {
-		stockEnabled, sErr := qtx.GetStockFeatureSetting(ctx)
+		stockEnabled, sErr := qtx.GetStockFeatureSetting(ctx, caller.StoreID)
 		if errors.Is(sErr, pgx.ErrNoRows) {
 			stockEnabled = false
 		} else if sErr != nil {
@@ -209,7 +222,10 @@ func (s *Service) syncOneOfflineSale(
 				conflictMsg = "product_id tidak valid"
 				return errOfflineConflict
 			}
-			p, gErr := qtx.GetProductAnyStatusForUpdate(ctx, pid)
+			p, gErr := qtx.GetProductAnyStatusForUpdate(ctx, db.GetProductAnyStatusForUpdateParams{
+				ID:      pid,
+				StoreID: caller.StoreID,
+			})
 			if errors.Is(gErr, pgx.ErrNoRows) || !p.IsActive {
 				conflictMsg = fmt.Sprintf("Produk %q tidak ditemukan atau diarsipkan", it.ProductName)
 				return errOfflineConflict
@@ -230,14 +246,20 @@ func (s *Service) syncOneOfflineSale(
 		var shiftID pgtype.UUID
 		if rawShift := strings.TrimSpace(in.ShiftId); rawShift != "" {
 			if parsedShift, sParseErr := uuid.Parse(rawShift); sParseErr == nil {
-				if sh, shErr := qtx.GetShiftByID(ctx, parsedShift); shErr == nil && sh.CashierID == caller.ID {
+				if sh, shErr := qtx.GetShiftByID(ctx, db.GetShiftByIDParams{
+					ID:      parsedShift,
+					StoreID: caller.StoreID,
+				}); shErr == nil && sh.CashierID == caller.ID {
 					shiftID = pgtype.UUID{Bytes: sh.ID, Valid: true}
 					if sh.Status != "open" {
 						addReason("shift_sudah_tutup")
 					}
 				}
 			}
-		} else if openSh, shErr := qtx.GetOpenShiftByCashier(ctx, caller.ID); shErr == nil {
+		} else if openSh, shErr := qtx.GetOpenShiftByCashier(ctx, db.GetOpenShiftByCashierParams{
+			StoreID:   caller.StoreID,
+			CashierID: caller.ID,
+		}); shErr == nil {
 			shiftID = pgtype.UUID{Bytes: openSh.ID, Valid: true}
 		}
 
@@ -251,6 +273,7 @@ func (s *Service) syncOneOfflineSale(
 		}
 
 		if err := qtx.InsertOfflineSale(ctx, db.InsertOfflineSaleParams{
+			StoreID:         caller.StoreID,
 			ID:              saleID,
 			ReceiptNo:       serverReceiptNo,
 			Total:           serverTotal,
@@ -271,6 +294,7 @@ func (s *Service) syncOneOfflineSale(
 		for _, l := range locked {
 			sub := l.product.Price * l.qty
 			if err := qtx.InsertSaleItem(ctx, db.InsertSaleItemParams{
+				StoreID:       caller.StoreID,
 				SaleID:        saleID,
 				ProductID:     l.product.ID,
 				NameSnapshot:  l.product.Name,
@@ -291,13 +315,15 @@ func (s *Service) syncOneOfflineSale(
 			if shouldDeductStock(stockEnabled, l.product.TrackStock) {
 				if int64(l.product.StockQuantity) >= l.qty {
 					updated, uErr := qtx.UpdateProductStockDelta(ctx, db.UpdateProductStockDeltaParams{
-						ID:    l.product.ID,
-						Delta: -int32(l.qty),
+						ID:      l.product.ID,
+						StoreID: caller.StoreID,
+						Delta:   -int32(l.qty),
 					})
 					if uErr != nil {
 						return connect.NewError(connect.CodeInternal, uErr)
 					}
 					if _, mErr := qtx.InsertStockMovement(ctx, db.InsertStockMovementParams{
+						StoreID:       caller.StoreID,
 						ProductID:     l.product.ID,
 						Type:          "sale",
 						QuantityDelta: -int32(l.qty),
@@ -311,11 +337,15 @@ func (s *Service) syncOneOfflineSale(
 				} else {
 					addReason("stok_kurang")
 					avail := l.product.StockQuantity
-					if _, uErr := qtx.SetProductStockZero(ctx, l.product.ID); uErr != nil {
+					if _, uErr := qtx.SetProductStockZero(ctx, db.SetProductStockZeroParams{
+						ID:      l.product.ID,
+						StoreID: caller.StoreID,
+					}); uErr != nil {
 						return connect.NewError(connect.CodeInternal, uErr)
 					}
 					if avail > 0 {
 						if _, mErr := qtx.InsertStockMovement(ctx, db.InsertStockMovementParams{
+							StoreID:       caller.StoreID,
 							ProductID:     l.product.ID,
 							Type:          "sale",
 							QuantityDelta: -avail,
@@ -328,6 +358,7 @@ func (s *Service) syncOneOfflineSale(
 						}
 					}
 					if _, mErr := qtx.InsertStockMovement(ctx, db.InsertStockMovementParams{
+						StoreID:       caller.StoreID,
 						ProductID:     l.product.ID,
 						Type:          "adjustment",
 						QuantityDelta: 0,
@@ -353,6 +384,7 @@ func (s *Service) syncOneOfflineSale(
 		}
 
 		if err := qtx.InsertPayment(ctx, db.InsertPaymentParams{
+			StoreID:      caller.StoreID,
 			SaleID:       saleID,
 			Method:       "cash",
 			Amount:       serverTotal,
@@ -370,7 +402,7 @@ func (s *Service) syncOneOfflineSale(
 			"review_reason":  strings.Join(reasons, ","),
 		})
 		if _, aErr := qtx.InsertAuditLog(ctx, db.InsertAuditLogParams{
-			StoreID:    1,
+			StoreID:    caller.StoreID,
 			ActorID:    caller.ID,
 			ActorRole:  caller.Role,
 			Action:     "offline_sync",
@@ -391,7 +423,10 @@ func (s *Service) syncOneOfflineSale(
 		}, nil
 	}
 	if isPgUniqueViolation(txErr) {
-		existing, gErr := oq.GetSaleByClientSaleID(ctx, pgtype.UUID{Bytes: clientSaleID, Valid: true})
+		existing, gErr := oq.GetSaleByClientSaleID(ctx, db.GetSaleByClientSaleIDParams{
+			StoreID:      caller.StoreID,
+			ClientSaleID: pgtype.UUID{Bytes: clientSaleID, Valid: true},
+		})
 		if gErr == nil {
 			return &posv1.OfflineSyncItemResult{
 				ClientSaleId: clientSaleID.String(),
@@ -422,7 +457,7 @@ func (s *Service) syncOneOfflineSale(
 			Subtotal:      serverTotal,
 			Source:        "offline",
 		}
-		if pubErr := s.pub.PublishSale(ctx, ev); pubErr != nil {
+		if pubErr := s.pub.PublishSale(ctx, caller.StoreID, ev); pubErr != nil {
 			log.Printf("gagal publish event offline %s: %v", serverReceiptNo, pubErr)
 		}
 	}

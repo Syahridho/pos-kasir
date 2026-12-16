@@ -1,13 +1,13 @@
 -- name: GetWorkScheduleSettings :one
 SELECT *
 FROM work_schedule_settings
-WHERE store_id = 1;
+WHERE store_id = $1;
 
 -- name: UpsertWorkScheduleSettings :one
 INSERT INTO work_schedule_settings (
     store_id, schedule_enabled, holiday_enabled, swap_enabled, leave_enabled, updated_at
 )
-VALUES (1, $1, $2, $3, $4, now())
+VALUES ($1, $2, $3, $4, $5, now())
 ON CONFLICT (store_id) DO UPDATE
 SET schedule_enabled = EXCLUDED.schedule_enabled,
     holiday_enabled = EXCLUDED.holiday_enabled,
@@ -19,18 +19,18 @@ RETURNING *;
 -- name: ListWorkShiftTemplates :many
 SELECT *
 FROM work_shift_templates
-WHERE store_id = 1
+WHERE store_id = sqlc.arg(store_id)
   AND (sqlc.arg(only_active)::boolean = false OR is_active = true)
 ORDER BY is_active DESC, start_time ASC, name ASC;
 
 -- name: GetWorkShiftTemplate :one
 SELECT *
 FROM work_shift_templates
-WHERE id = $1 AND store_id = 1;
+WHERE id = $1 AND store_id = $2;
 
 -- name: InsertWorkShiftTemplate :one
 INSERT INTO work_shift_templates (store_id, name, start_time, end_time, color, is_active)
-VALUES (1, $1, $2, $3, $4, true)
+VALUES ($1, $2, $3, $4, $5, true)
 RETURNING *;
 
 -- name: UpdateWorkShiftTemplate :one
@@ -40,13 +40,15 @@ SET name = $2,
     end_time = $4,
     color = $5,
     is_active = $6
-WHERE id = $1 AND store_id = 1
+WHERE id = $1 AND store_id = $7
 RETURNING *;
 
 -- name: ListWorkEmployees :many
 SELECT id, name, email, role, status
 FROM employees
-WHERE role = 'cashier'
+WHERE store_id = $1
+  AND role = 'cashier'
+  AND deleted_at IS NULL
 ORDER BY
     CASE WHEN status = 'active' THEN 0 ELSE 1 END,
     name ASC,
@@ -55,7 +57,9 @@ ORDER BY
 -- name: GetEmployeeRoleByID :one
 SELECT id, role, status
 FROM employees
-WHERE id = $1;
+WHERE id = $1
+  AND store_id = $2
+  AND deleted_at IS NULL;
 
 -- name: ListWorkSchedules :many
 SELECT
@@ -68,10 +72,10 @@ SELECT
     COALESCE(to_char(t.end_time, 'HH24:MI'), '')::text AS template_end_time,
     COALESCE(lr.type, '')::text AS leave_type
 FROM work_schedules ws
-JOIN employees e ON e.id = ws.employee_id
-LEFT JOIN work_shift_templates t ON t.id = ws.template_id
-LEFT JOIN leave_requests lr ON lr.id = ws.leave_request_id
-WHERE ws.store_id = 1
+JOIN employees e ON e.id = ws.employee_id AND e.store_id = ws.store_id
+LEFT JOIN work_shift_templates t ON t.id = ws.template_id AND t.store_id = ws.store_id
+LEFT JOIN leave_requests lr ON lr.id = ws.leave_request_id AND lr.store_id = ws.store_id
+WHERE ws.store_id = sqlc.arg(store_id)
   AND e.role = 'cashier'
   AND ws.date >= sqlc.arg(from_date)::date
   AND ws.date <= sqlc.arg(to_date)::date
@@ -80,19 +84,19 @@ ORDER BY ws.date ASC, employee_name ASC;
 -- name: GetWorkScheduleByEmployeeDate :one
 SELECT *
 FROM work_schedules
-WHERE employee_id = $1 AND date = $2 AND store_id = 1;
+WHERE employee_id = $1 AND date = $2 AND store_id = $3;
 
 -- name: GetWorkScheduleByIDForUpdate :one
 SELECT *
 FROM work_schedules
-WHERE id = $1 AND store_id = 1
+WHERE id = $1 AND store_id = $2
 FOR UPDATE;
 
 -- name: UpsertWorkSchedule :one
 INSERT INTO work_schedules (
     store_id, employee_id, date, template_id, kind, leave_request_id, created_by, updated_at
 )
-VALUES (1, $1, $2, $3, $4, $5, $6, now())
+VALUES ($1, $2, $3, $4, $5, $6, $7, now())
 ON CONFLICT (employee_id, date) DO UPDATE
 SET template_id = EXCLUDED.template_id,
     kind = EXCLUDED.kind,
@@ -103,25 +107,25 @@ RETURNING *;
 
 -- name: DeleteWorkScheduleByEmployeeDate :exec
 DELETE FROM work_schedules
-WHERE employee_id = $1 AND date = $2 AND store_id = 1;
+WHERE employee_id = $1 AND date = $2 AND store_id = $3;
 
 -- name: UpdateWorkScheduleTemplate :one
 UPDATE work_schedules
 SET template_id = $2,
     kind = 'shift',
     updated_at = now()
-WHERE id = $1 AND store_id = 1
+WHERE id = $1 AND store_id = $3
 RETURNING *;
 
 -- name: ListWorkHolidays :many
 SELECT *
 FROM work_holidays
-WHERE store_id = 1
+WHERE store_id = $1
 ORDER BY date ASC, name ASC;
 
 -- name: InsertWorkHoliday :one
 INSERT INTO work_holidays (store_id, date, name, note, repeat_yearly)
-VALUES (1, $1, $2, $3, $4)
+VALUES ($1, $2, $3, $4, $5)
 RETURNING *;
 
 -- name: UpdateWorkHoliday :one
@@ -130,18 +134,18 @@ SET date = $2,
     name = $3,
     note = $4,
     repeat_yearly = $5
-WHERE id = $1 AND store_id = 1
+WHERE id = $1 AND store_id = $6
 RETURNING *;
 
 -- name: DeleteWorkHoliday :execrows
 DELETE FROM work_holidays
-WHERE id = $1 AND store_id = 1;
+WHERE id = $1 AND store_id = $2;
 
 -- name: ListOverlappingLeaveRequests :many
 SELECT id, start_date, end_date, type, status
 FROM leave_requests
-WHERE store_id = 1
-  AND employee_id = $1
+WHERE store_id = sqlc.arg(store_id)
+  AND employee_id = sqlc.arg(employee_id)
   AND status IN ('menunggu', 'disetujui')
   AND start_date <= sqlc.arg(end_date)::date
   AND end_date >= sqlc.arg(start_date)::date;
@@ -151,7 +155,7 @@ INSERT INTO leave_requests (
     store_id, employee_id, type, start_date, end_date, reason, attachment_url,
     status, created_by, reviewed_by, review_note, reviewed_at
 )
-VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 RETURNING *;
 
 -- name: GetLeaveRequestByIDForUpdate :one
@@ -160,8 +164,14 @@ SELECT
     COALESCE(NULLIF(btrim(e.name), ''), e.email, 'Karyawan')::text AS employee_name
 FROM leave_requests lr
 JOIN employees e ON e.id = lr.employee_id
-WHERE lr.id = $1 AND lr.store_id = 1
+WHERE lr.id = $1 AND lr.store_id = $2
 FOR UPDATE OF lr;
+
+-- name: GetLeaveRequestByAttachmentURL :one
+SELECT id, store_id, employee_id, attachment_url
+FROM leave_requests
+WHERE store_id = $1 AND attachment_url = $2
+LIMIT 1;
 
 -- name: UpdateLeaveRequestStatus :one
 UPDATE leave_requests
@@ -169,7 +179,7 @@ SET status = $2,
     reviewed_by = $3,
     review_note = $4,
     reviewed_at = now()
-WHERE id = $1 AND store_id = 1
+WHERE id = $1 AND store_id = $5
 RETURNING *;
 
 -- name: ListLeaveRequests :many
@@ -180,7 +190,7 @@ SELECT
 FROM leave_requests lr
 JOIN employees e ON e.id = lr.employee_id
 LEFT JOIN employees rev ON rev.id = lr.reviewed_by
-WHERE lr.store_id = 1
+WHERE lr.store_id = sqlc.arg(store_id)
   AND (sqlc.narg(employee_id)::uuid IS NULL OR lr.employee_id = sqlc.narg(employee_id)::uuid)
   AND (sqlc.narg(status_filter)::text IS NULL OR lr.status = sqlc.narg(status_filter)::text)
 ORDER BY
@@ -197,7 +207,7 @@ SELECT
     lr.end_date
 FROM leave_requests lr
 JOIN employees e ON e.id = lr.employee_id
-WHERE lr.store_id = 1
+WHERE lr.store_id = sqlc.arg(store_id)
   AND e.role = 'cashier'
   AND lr.status = 'disetujui'
   AND lr.start_date <= sqlc.arg(year_end)::date
@@ -211,13 +221,13 @@ INSERT INTO shift_swap_requests (
     requester_template_id, target_template_id,
     reason, status, reviewed_by, review_note
 )
-VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 RETURNING *;
 
 -- name: GetShiftSwapRequestByIDForUpdate :one
 SELECT *
 FROM shift_swap_requests
-WHERE id = $1 AND store_id = 1
+WHERE id = $1 AND store_id = $2
 FOR UPDATE;
 
 -- name: UpdateShiftSwapRequestStatus :one
@@ -225,7 +235,7 @@ UPDATE shift_swap_requests
 SET status = $2,
     reviewed_by = $3,
     review_note = $4
-WHERE id = $1 AND store_id = 1
+WHERE id = $1 AND store_id = $5
 RETURNING *;
 
 -- name: ListShiftSwapRequests :many
@@ -242,7 +252,7 @@ JOIN employees req ON req.id = sr.requester_id
 JOIN employees tgt ON tgt.id = sr.target_id
 LEFT JOIN work_shift_templates rt ON rt.id = sr.requester_template_id
 LEFT JOIN work_shift_templates tt ON tt.id = sr.target_template_id
-WHERE sr.store_id = 1
+WHERE sr.store_id = sqlc.arg(store_id)
   AND (sqlc.narg(involves_employee_id)::uuid IS NULL
        OR sr.requester_id = sqlc.narg(involves_employee_id)::uuid
        OR sr.target_id = sqlc.narg(involves_employee_id)::uuid)
@@ -253,5 +263,5 @@ LIMIT 100;
 INSERT INTO work_audit_logs (
     store_id, actor_id, action, entity, entity_id, before_json, after_json
 )
-VALUES (1, $1, $2, $3, $4, $5, $6)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 RETURNING id;

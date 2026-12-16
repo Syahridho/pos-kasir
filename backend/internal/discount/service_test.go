@@ -24,15 +24,27 @@ type fakeStore struct {
 	createErr error
 }
 
-func (f *fakeStore) ListDiscounts(_ context.Context) ([]db.Discount, error) {
-	return f.discounts, nil
-}
-func (f *fakeStore) ListActiveDiscounts(_ context.Context) ([]db.Discount, error) {
-	return f.discounts, nil
-}
-func (f *fakeStore) GetDiscount(_ context.Context, id uuid.UUID) (db.Discount, error) {
+func (f *fakeStore) ListDiscounts(_ context.Context, storeID int32) ([]db.Discount, error) {
+	var out []db.Discount
 	for _, d := range f.discounts {
-		if d.ID == id {
+		if d.StoreID == 0 || d.StoreID == storeID {
+			out = append(out, d)
+		}
+	}
+	return out, nil
+}
+func (f *fakeStore) ListActiveDiscounts(_ context.Context, storeID int32) ([]db.Discount, error) {
+	var out []db.Discount
+	for _, d := range f.discounts {
+		if (d.StoreID == 0 || d.StoreID == storeID) && d.IsActive {
+			out = append(out, d)
+		}
+	}
+	return out, nil
+}
+func (f *fakeStore) GetDiscount(_ context.Context, arg db.GetDiscountParams) (db.Discount, error) {
+	for _, d := range f.discounts {
+		if d.ID == arg.ID && (d.StoreID == 0 || d.StoreID == arg.StoreID) {
 			return d, nil
 		}
 	}
@@ -44,6 +56,7 @@ func (f *fakeStore) CreateDiscount(_ context.Context, arg db.CreateDiscountParam
 	}
 	d := db.Discount{
 		ID:                uuid.New(),
+		StoreID:           arg.StoreID,
 		Name:              arg.Name,
 		Description:       arg.Description,
 		IsActive:          arg.IsActive,
@@ -67,61 +80,71 @@ func (f *fakeStore) CreateDiscount(_ context.Context, arg db.CreateDiscountParam
 	return d, nil
 }
 func (f *fakeStore) UpdateDiscount(_ context.Context, arg db.UpdateDiscountParams) (db.Discount, error) {
-	return db.Discount{ID: arg.ID, Name: arg.Name}, nil
+	for i, d := range f.discounts {
+		if d.ID == arg.ID && (d.StoreID == 0 || d.StoreID == arg.StoreID) {
+			f.discounts[i].Name = arg.Name
+			return f.discounts[i], nil
+		}
+	}
+	return db.Discount{}, pgx.ErrNoRows
 }
 func (f *fakeStore) SetDiscountActive(_ context.Context, arg db.SetDiscountActiveParams) (db.Discount, error) {
 	for i, d := range f.discounts {
-		if d.ID == arg.ID {
+		if d.ID == arg.ID && (d.StoreID == 0 || d.StoreID == arg.StoreID) {
 			f.discounts[i].IsActive = arg.IsActive
 			return f.discounts[i], nil
 		}
 	}
 	return db.Discount{}, pgx.ErrNoRows
 }
-func (f *fakeStore) SoftDeleteDiscount(_ context.Context, id uuid.UUID) (db.Discount, error) {
+func (f *fakeStore) SoftDeleteDiscount(_ context.Context, arg db.SoftDeleteDiscountParams) (db.Discount, error) {
 	for _, d := range f.discounts {
-		if d.ID == id {
+		if d.ID == arg.ID && (d.StoreID == 0 || d.StoreID == arg.StoreID) {
 			return d, nil
 		}
 	}
 	return db.Discount{}, pgx.ErrNoRows
 }
-func (f *fakeStore) ListDiscountCategoryIDs(_ context.Context, _ uuid.UUID) ([]uuid.UUID, error) {
+func (f *fakeStore) ListDiscountCategoryIDs(_ context.Context, _ db.ListDiscountCategoryIDsParams) ([]uuid.UUID, error) {
 	return nil, nil
 }
-func (f *fakeStore) ListAllDiscountCategories(_ context.Context) ([]db.DiscountCategory, error) {
+func (f *fakeStore) ListAllDiscountCategories(_ context.Context, _ int32) ([]db.DiscountCategory, error) {
 	return nil, nil
 }
-func (f *fakeStore) ClearDiscountCategories(_ context.Context, _ uuid.UUID) error { return nil }
+func (f *fakeStore) ClearDiscountCategories(_ context.Context, _ db.ClearDiscountCategoriesParams) error {
+	return nil
+}
 func (f *fakeStore) AddDiscountCategory(_ context.Context, _ db.AddDiscountCategoryParams) error {
 	return nil
 }
-func (f *fakeStore) ListDiscountProductIDs(_ context.Context, _ uuid.UUID) ([]uuid.UUID, error) {
+func (f *fakeStore) ListDiscountProductIDs(_ context.Context, _ db.ListDiscountProductIDsParams) ([]uuid.UUID, error) {
 	return nil, nil
 }
-func (f *fakeStore) ListAllDiscountProducts(_ context.Context) ([]db.DiscountProduct, error) {
+func (f *fakeStore) ListAllDiscountProducts(_ context.Context, _ int32) ([]db.DiscountProduct, error) {
 	return nil, nil
 }
-func (f *fakeStore) ClearDiscountProducts(_ context.Context, _ uuid.UUID) error { return nil }
+func (f *fakeStore) ClearDiscountProducts(_ context.Context, _ db.ClearDiscountProductsParams) error {
+	return nil
+}
 func (f *fakeStore) AddDiscountProduct(_ context.Context, _ db.AddDiscountProductParams) error {
 	return nil
 }
-func (f *fakeStore) GetProduct(_ context.Context, id uuid.UUID) (db.Product, error) {
-	if p, ok := f.products[id]; ok {
+func (f *fakeStore) GetProductAnyStatus(_ context.Context, arg db.GetProductAnyStatusParams) (db.Product, error) {
+	if p, ok := f.products[arg.ID]; ok && (p.StoreID == 0 || p.StoreID == arg.StoreID) {
 		return p, nil
 	}
 	return db.Product{}, pgx.ErrNoRows
 }
-func (f *fakeStore) GetProductCategory(_ context.Context, id uuid.UUID) (db.ProductCategory, error) {
-	if c, ok := f.cats[id]; ok {
+func (f *fakeStore) GetProductCategory(_ context.Context, arg db.GetProductCategoryParams) (db.ProductCategory, error) {
+	if c, ok := f.cats[arg.ID]; ok && (c.StoreID == 0 || c.StoreID == arg.StoreID) {
 		return c, nil
 	}
 	return db.ProductCategory{}, pgx.ErrNoRows
 }
 
 func TestDiscountServiceRBACAndValidation(t *testing.T) {
-	cashierCtx := auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), Role: "cashier"})
-	ownerCtx := auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), Role: "owner"})
+	cashierCtx := auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), StoreID: 1, Role: "cashier"})
+	ownerCtx := auth.WithEmployee(context.Background(), db.Employee{ID: uuid.New(), StoreID: 1, Role: "owner"})
 	pid := uuid.New()
 
 	store := &fakeStore{

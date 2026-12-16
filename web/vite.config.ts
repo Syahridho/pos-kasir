@@ -5,6 +5,8 @@ import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
+  // Satu sumber konfigurasi di root proyek (../.env). Hanya variabel berawalan VITE_ yang diteruskan ke browser.
+  envDir: path.resolve(__dirname, ".."),
   plugins: [
     react(),
     tailwindcss(),
@@ -16,7 +18,7 @@ export default defineConfig({
         short_name: "POS Kasir",
         description: "Aplikasi kasir POS dengan dukungan mode offline",
         lang: "id",
-        start_url: "/",
+        start_url: "/masuk",
         display: "standalone",
         theme_color: "#09090b",
         background_color: "#ffffff",
@@ -48,6 +50,7 @@ export default defineConfig({
         navigateFallbackDenylist: [
           /^\/pos\.v1\./,
           /^\/auth/,
+          /^\/api\/admin/,
           /^\/healthz/,
           /^\/upload/,
           /^\/proofs/,
@@ -85,6 +88,7 @@ export default defineConfig({
       },
       "/pos.v1.": "http://localhost:8080",
       "/auth": "http://localhost:8080",
+      "/api/admin": "http://localhost:8080",
       "/upload": "http://localhost:8080",
       "/uploads": "http://localhost:8080",
       "/proofs": "http://localhost:8080",

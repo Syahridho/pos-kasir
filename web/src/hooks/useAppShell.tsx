@@ -13,7 +13,11 @@ import { useConnectionStatus, type ConnectionState } from "@/hooks/useConnection
 import { useOfflineQueue } from "@/hooks/useOfflineQueue";
 import { usePwaInstall } from "@/hooks/usePwaInstall";
 import { useStockFeature } from "@/hooks/useStockFeature";
-import { offlineDb, type OfflineQueueItem } from "@/lib/offlineDb";
+import {
+  loadStoreSettingsCache,
+  saveStoreSettingsCache,
+  type OfflineQueueItem,
+} from "@/lib/offlineDb";
 import type { StoreReceiptSettingsData } from "@/lib/receiptEscPos";
 
 const defaultStoreSettings: StoreReceiptSettingsData = {
@@ -33,6 +37,8 @@ type AppShellContextValue = {
   queue: OfflineQueueItem[];
   pendingCount: number;
   conflictCount: number;
+  otherStoresHeldCount: number;
+  otherStoresHasStale: boolean;
   isSyncing: boolean;
   enqueueSale: ReturnType<typeof useOfflineQueue>["enqueueSale"];
   syncNow: (forceRetryFailed?: boolean) => Promise<void>;
@@ -62,32 +68,29 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
   const [receiptSettingsOpen, setReceiptSettingsOpen] = useState(false);
   const [logoutWarnOpen, setLogoutWarnOpen] = useState(false);
 
+  const storeId = employee?.storeId ?? null;
   const offlineQueue = useOfflineQueue({
+    storeId,
     userId: employee?.id ?? null,
     connection,
   });
 
   const refreshStoreSettings = useCallback(async () => {
+    if (!storeId) return;
     try {
       const s = await getStoreReceiptSettings();
       setStoreSettings(s);
-      void offlineDb.storeSettings
-        .put({
-          key: "current",
-          settings: s,
-          stockFeatureEnabled,
-          updatedAt: Date.now(),
-        })
-        .catch(() => {});
+      void saveStoreSettingsCache(storeId, s, stockFeatureEnabled).catch(
+        () => {},
+      );
     } catch {
       // Abaikan jika gagal; pakai nilai cache/default.
     }
-  }, [stockFeatureEnabled]);
+  }, [storeId, stockFeatureEnabled]);
 
   useEffect(() => {
-    if (!employee) return;
-    offlineDb.storeSettings
-      .get("current")
+    if (!employee || !storeId) return;
+    loadStoreSettingsCache(storeId)
       .then((cached) => {
         if (cached) setStoreSettings(cached.settings);
       })
@@ -95,15 +98,15 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
     void refreshStoreSettings();
     // Hanya fetch sekali saat sesi karyawan tersedia; perubahan berikutnya lewat refreshStoreSettings().
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [employee?.id]);
+  }, [employee?.id, storeId]);
 
   const requestSignOut = useCallback(() => {
-    if (offlineQueue.pendingCount > 0) {
+    if (offlineQueue.pendingCount + offlineQueue.conflictCount > 0) {
       setLogoutWarnOpen(true);
       return;
     }
     void signOut();
-  }, [offlineQueue.pendingCount, signOut]);
+  }, [offlineQueue.pendingCount, offlineQueue.conflictCount, signOut]);
 
   const confirmSignOut = useCallback(() => {
     setLogoutWarnOpen(false);
@@ -122,6 +125,8 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
         queue: offlineQueue.queue,
         pendingCount: offlineQueue.pendingCount,
         conflictCount: offlineQueue.conflictCount,
+        otherStoresHeldCount: offlineQueue.otherStoresHeldCount,
+        otherStoresHasStale: offlineQueue.otherStoresHasStale,
         isSyncing: offlineQueue.isSyncing,
         enqueueSale: offlineQueue.enqueueSale,
         syncNow: offlineQueue.syncNow,

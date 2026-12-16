@@ -1,0 +1,41 @@
+{$STAGING_DOMAIN} {
+	encode zstd gzip
+
+	# Header keamanan (mengizinkan Google Identity Services & PWA Service Worker)
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		Content-Security-Policy "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://*.googleusercontent.com; font-src 'self' data:; connect-src 'self' https://accounts.google.com/gsi/; frame-src 'self' https://accounts.google.com/gsi/; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		-Server
+	}
+
+	# Streaming pantau penjualan real-time: flush segera tanpa buffer
+	handle /pos.v1.SalesMonitorService/StreamSales {
+		reverse_proxy backend:8080 {
+			flush_interval -1
+		}
+	}
+
+	# Endpoint backend (ConnectRPC, Auth, Upload, Bukti QRIS, Health)
+	@backend {
+		path /pos.v1.* /auth/* /api/admin/* /upload /uploads/* /proofs/* /work/upload-attachment /healthz
+	}
+	handle @backend {
+		reverse_proxy backend:8080
+	}
+
+	# Pastikan Service Worker & index.html tidak di-cache agresif agar pembaruan PWA cepat diterima
+	@nocache {
+		path /index.html /sw.js /manifest.webmanifest
+	}
+	header @nocache Cache-Control "no-cache, no-store, must-revalidate"
+
+	# Aset statis frontend SPA + PWA
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

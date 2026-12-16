@@ -30,6 +30,15 @@ func FromContext(ctx context.Context) (db.Employee, bool) {
 	return emp, ok
 }
 
+// StoreIDFromContext mengembalikan store_id milik pengguna yang sedang login dari sesi server.
+func StoreIDFromContext(ctx context.Context) (int32, error) {
+	emp, ok := FromContext(ctx)
+	if !ok || emp.StoreID <= 0 {
+		return 0, connect.NewError(connect.CodeUnauthenticated, errors.New("sesi tidak valid, silakan login kembali"))
+	}
+	return emp.StoreID, nil
+}
+
 // RequireOwner dipakai service untuk RPC khusus pemilik.
 func RequireOwner(ctx context.Context) error {
 	emp, ok := FromContext(ctx)
@@ -56,7 +65,7 @@ func RequireSession(store Store, sessions SessionManager, next http.Handler) htt
 			return
 		}
 		emp, err := store.GetEmployee(r.Context(), empID)
-		if err != nil || !emp.IsActive || emp.Status == "inactive" || emp.DeletedAt.Valid {
+		if err != nil || !emp.IsActive || emp.Status == "inactive" || emp.DeletedAt.Valid || emp.StoreID <= 0 {
 			unauthenticated(w)
 			return
 		}
@@ -133,22 +142,48 @@ func (l *loginLimiter) allow(ip string, now time.Time) bool {
 	return true
 }
 
-// BootstrapOwner membuat karyawan owner pertama bila tabel masih kosong.
-func BootstrapOwner(ctx context.Context, q *db.Queries, ownerEmail string) error {
-	n, err := q.CountEmployees(ctx)
+// BootstrapStore adalah subset query yang dibutuhkan BootstrapOwner agar mudah diuji.
+type BootstrapStore interface {
+	CountEmployees(ctx context.Context) (int64, error)
+	CountStores(ctx context.Context) (int64, error)
+	CreateInitialStore(ctx context.Context, name string) (int32, error)
+	CreateOwner(ctx context.Context, arg db.CreateOwnerParams) error
+}
+
+// BootstrapOwner membuat toko pertama dan owner pertama HANYA jika tabel employees
+// DAN stores sama-sama kosong. Tidak pernah menempelkan owner ke toko yang sudah ada.
+func BootstrapOwner(ctx context.Context, q BootstrapStore, ownerEmail string) error {
+	empCount, err := q.CountEmployees(ctx)
 	if err != nil {
 		return err
 	}
-	if n > 0 {
+	storeCount, err := q.CountStores(ctx)
+	if err != nil {
+		return err
+	}
+	if empCount > 0 {
+		return nil
+	}
+	if storeCount > 0 {
+		log.Println("PERINGATAN: tabel employees kosong tetapi tabel stores sudah berisi data. " +
+			"BootstrapOwner dilewati agar tidak menempelkan owner ke toko orang lain.")
 		return nil
 	}
 	email := strings.ToLower(strings.TrimSpace(ownerEmail))
 	if email == "" {
-		log.Println("PERINGATAN: tabel employees kosong dan OWNER_EMAIL belum diisi. " +
-			"Login tidak bisa dipakai sampai ada karyawan owner.")
+		log.Println("PERINGATAN: tabel employees dan stores kosong serta OWNER_EMAIL belum diisi. " +
+			"Login tidak bisa dipakai sampai ada toko dan karyawan owner.")
 		return nil
 	}
-	return q.CreateOwner(ctx, db.CreateOwnerParams{Name: "Owner", Email: email})
+	storeID, err := q.CreateInitialStore(ctx, "Toko POS")
+	if err != nil {
+		return err
+	}
+	return q.CreateOwner(ctx, db.CreateOwnerParams{
+		StoreID: storeID,
+		Name:    "Owner",
+		Email:   email,
+	})
 }
 
 func unauthenticated(w http.ResponseWriter) {
