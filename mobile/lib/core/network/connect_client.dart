@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:typed_data';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:protobuf/protobuf.dart';
 import 'package:pos_kasir/core/config/app_config.dart';
@@ -22,6 +22,8 @@ final dioProvider = Provider<Dio>((ref) {
       connectTimeout: const Duration(seconds: 10),
       receiveTimeout: const Duration(seconds: 20),
       sendTimeout: const Duration(seconds: 20),
+      // Di Flutter Web, browser mengelola cookie HttpOnly lewat withCredentials.
+      extra: kIsWeb ? const {'withCredentials': true} : const {},
     ),
   );
 
@@ -51,9 +53,13 @@ class _SessionCookieInterceptor extends Interceptor {
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
-    final token = await storage.readToken();
-    if (token != null && token.isNotEmpty) {
-      options.headers['Cookie'] = 'pos_session=$token';
+    if (!kIsWeb) {
+      final token = await storage.readToken();
+      if (token != null && token.isNotEmpty) {
+        options.headers['Cookie'] = 'pos_session=$token';
+      }
+      // Klien native Android/iOS mengirim Origin sesuai baseUrl agar lolos cek CSRF backend.
+      options.headers.putIfAbsent('Origin', () => AppConfig.baseUrl);
     }
     handler.next(options);
   }
@@ -63,14 +69,16 @@ class _SessionCookieInterceptor extends Interceptor {
     Response<dynamic> response,
     ResponseInterceptorHandler handler,
   ) async {
-    final setCookies = response.headers['set-cookie'];
-    if (setCookies != null) {
-      for (final raw in setCookies) {
-        final match = _cookieRegex.firstMatch(raw);
-        if (match != null) {
-          final value = match.group(1) ?? '';
-          if (value.isNotEmpty) {
-            await storage.writeToken(value);
+    if (!kIsWeb) {
+      final setCookies = response.headers['set-cookie'];
+      if (setCookies != null) {
+        for (final raw in setCookies) {
+          final match = _cookieRegex.firstMatch(raw);
+          if (match != null) {
+            final value = match.group(1) ?? '';
+            if (value.isNotEmpty) {
+              await storage.writeToken(value);
+            }
           }
         }
       }
@@ -84,9 +92,16 @@ class _SessionCookieInterceptor extends Interceptor {
     ErrorInterceptorHandler handler,
   ) async {
     final mapped = AppErrorMapper.fromDio(err);
-    if (mapped is AuthError &&
-        !err.requestOptions.path.startsWith('/auth/google')) {
-      await storage.clearToken();
+    final path = err.requestOptions.path;
+    final isAuthEndpoint =
+        path.startsWith('/auth/google') ||
+        path.startsWith('/auth/login') ||
+        path.startsWith('/auth/me') ||
+        path.startsWith('/auth/register');
+    if (mapped is AuthError && !isAuthEndpoint) {
+      if (!kIsWeb) {
+        await storage.clearToken();
+      }
       await onUnauthenticated();
     }
     handler.next(err);

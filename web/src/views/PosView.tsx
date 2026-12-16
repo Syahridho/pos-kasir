@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Printer, ShoppingCart } from "lucide-react";
+import { ShoppingCart } from "lucide-react";
 
 import { CartBadge } from "@/components/atoms/CartBadge";
-import { NoticeAlert } from "@/components/molecules/NoticeAlert";
 import { CartPanel } from "@/components/organisms/CartPanel";
 import { PaymentMethodDialog } from "@/components/organisms/PaymentMethodDialog";
 import type { PrintReceiptProps } from "@/components/organisms/PrintReceiptSection";
@@ -15,6 +14,7 @@ import {
   CloseShiftDialog,
   OpenShiftDialog,
 } from "@/components/organisms/ShiftDialogs";
+import { TransactionSuccessDialog } from "@/components/organisms/TransactionSuccessDialog";
 import { ProductCategoryFilter } from "@/components/molecules/ProductCategoryFilter";
 import { ProductGrid } from "@/components/organisms/ProductGrid";
 import { ProductGridSkeleton } from "@/components/organisms/ProductGridSkeleton";
@@ -31,6 +31,7 @@ import type { CartItem } from "@/lib/cart";
 import { formatRupiah } from "@/lib/format";
 import type { Notice } from "@/lib/pos";
 import type { ReceiptData } from "@/lib/receiptEscPos";
+import type { TransactionSuccessData } from "@/lib/transactionSuccess";
 import { cn } from "@/lib/utils";
 
 type PosViewProps = {
@@ -113,6 +114,9 @@ type PosViewProps = {
   canReprint: boolean;
   onReprint: () => void;
   notice: Notice | null;
+  successTransaction: TransactionSuccessData | null;
+  successDialogOpen: boolean;
+  onCloseSuccessDialog: () => void;
   onChangeQty: (productId: string, delta: number) => void;
   onCashChange: (value: string) => void;
   onSetCash: (value: string) => void;
@@ -193,6 +197,9 @@ export function PosView({
   canReprint,
   onReprint,
   notice,
+  successTransaction,
+  successDialogOpen,
+  onCloseSuccessDialog,
   onChangeQty,
   onCashChange,
   onSetCash,
@@ -391,24 +398,6 @@ export function PosView({
             {isShiftLoading && (
               <div className="flex justify-end">{cartButton}</div>
             )}
-            {notice && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-background px-3 py-2">
-                <div className="min-w-0 flex-1">
-                  <NoticeAlert notice={notice} />
-                </div>
-                {canReprint && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="xs"
-                    onClick={onReprint}
-                  >
-                    <Printer className="size-3.5" />
-                    Cetak ulang struk
-                  </Button>
-                )}
-              </div>
-            )}
           {staleProductsWarning && (
             <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
               {staleProductsWarning}
@@ -557,6 +546,13 @@ export function PosView({
         isOffline={isOffline}
         onOpenChange={onCloseShiftDialogChange}
         onConfirm={onCloseShiftConfirm}
+      />
+      <TransactionSuccessDialog
+        open={successDialogOpen}
+        data={successTransaction}
+        canPrint={canReprint}
+        onPrint={onReprint}
+        onClose={onCloseSuccessDialog}
       />
     </>
   );

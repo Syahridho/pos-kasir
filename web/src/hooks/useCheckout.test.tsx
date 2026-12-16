@@ -107,6 +107,10 @@ describe("useCheckout server receiptNo and UUID idempotency", () => {
       5000,
       "cash",
       0,
+      expect.objectContaining({
+        cashReceived: 20000,
+        total: 15000,
+      }),
     );
   });
 

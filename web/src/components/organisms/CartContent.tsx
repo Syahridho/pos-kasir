@@ -481,7 +481,7 @@ export function CartContent({
           Kosongkan
         </Button>
 
-        {notice && <NoticeAlert notice={notice} />}
+        {notice && notice.type === "error" && <NoticeAlert notice={notice} />}
         {canReprint && onReprint && (
           <Button
             type="button"
@@ -491,7 +491,7 @@ export function CartContent({
             onClick={onReprint}
           >
             <Printer className="size-3.5" />
-            Cetak ulang struk
+            Cetak ulang struk terakhir
           </Button>
         )}
       </div>

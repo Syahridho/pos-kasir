@@ -14,6 +14,7 @@ import { useProducts } from "@/hooks/useProducts";
 import { useReceiptPrinter } from "@/hooks/useReceiptPrinter";
 import { useShift } from "@/hooks/useShift";
 import { useStockFeature } from "@/hooks/useStockFeature";
+import { employeeInitials } from "@/lib/auth";
 import { cartTotal } from "@/lib/cart";
 import { formatRupiah } from "@/lib/format";
 import type { Notice } from "@/lib/pos";
@@ -28,6 +29,7 @@ import {
   saveActiveCategory,
 } from "@/lib/productFilter";
 import type { ReceiptData } from "@/lib/receiptEscPos";
+import type { TransactionSuccessData } from "@/lib/transactionSuccess";
 import { PosView } from "@/views/PosView";
 
 export function PosPage() {
@@ -48,6 +50,9 @@ export function PosPage() {
   const [lastLocalReceipt, setLastLocalReceipt] = useState<ReceiptData | null>(
     null,
   );
+  const [successTransaction, setSuccessTransaction] =
+    useState<TransactionSuccessData | null>(null);
+  const [successDialogOpen, setSuccessDialogOpen] = useState(false);
 
   const shift = useShift(
     employee?.storeId ?? null,
@@ -169,18 +174,21 @@ export function PosPage() {
     onOfflineSaved: (clientReceiptNo, change, cashReceived, itemsSnap, totalAmt) => {
       setPaymentDialogOpen(false);
       setLastSaleId(null);
+      const createdAt = new Date().toISOString();
+      const cashierName = employee?.name || employee?.email || "Kasir";
+      const mappedItems = itemsSnap.map((it) => ({
+        name: it.product.name,
+        price: Number(it.product.price),
+        qty: it.qty,
+        subtotal: Number(it.product.price) * it.qty,
+      }));
       const localRec: ReceiptData = {
         transactionId: clientReceiptNo,
         receiptNo: clientReceiptNo,
-        createdAt: new Date().toISOString(),
-        cashierName: employee?.name || employee?.email || "Kasir",
+        createdAt,
+        cashierName,
         paymentMethod: "cash",
-        items: itemsSnap.map((it) => ({
-          name: it.product.name,
-          price: Number(it.product.price),
-          qty: it.qty,
-          subtotal: Number(it.product.price) * it.qty,
-        })),
+        items: mappedItems,
         total: totalAmt,
         cashReceived,
         change,
@@ -188,10 +196,26 @@ export function PosPage() {
         store: storeSettings,
       };
       setLastLocalReceipt(localRec);
-      setNotice({
-        type: "ok",
-        text: `Tersimpan offline (${clientReceiptNo}). Akan disinkronkan saat online. Kembalian ${formatRupiah(change)}`,
+      setNotice(null);
+      setSuccessTransaction({
+        receiptNo: clientReceiptNo,
+        createdAt,
+        cashierName,
+        cashierRole: employee?.role ?? "cashier",
+        cashierInitials: employeeInitials(
+          employee?.name ?? "",
+          employee?.email ?? "",
+        ),
+        paymentMethod: "cash",
+        transactionType: "Penjualan Offline",
+        items: mappedItems,
+        subtotal: totalAmt,
+        discountAmount: 0,
+        total: totalAmt,
+        cashReceived,
+        change,
       });
+      setSuccessDialogOpen(true);
       if (printer.printEnabled) {
         void printer.printReceipt(localRec).catch(() => {
           toast.error("Struk gagal dicetak");
@@ -203,19 +227,46 @@ export function PosPage() {
       setCouponCode("");
       setSelectedDiscountId("");
     },
-    onPaid: (saleId, receiptNo, change, method, discountAmount) => {
+    onPaid: (saleId, receiptNo, change, method, discountAmount, snapshot) => {
       setPaymentDialogOpen(false);
       setLastSaleId(saleId);
       setLastLocalReceipt(null);
-      const discText =
-        discountAmount > 0 ? ` (Diskon ${formatRupiah(discountAmount)})` : "";
-      setNotice({
-        type: "ok",
-        text:
-          method === "qris"
-            ? `${receiptNo} berhasil (QRIS)${discText}.`
-            : `${receiptNo} berhasil (Cash)${discText}. Kembalian ${formatRupiah(change)}`,
+      setNotice(null);
+      const createdAt = new Date().toISOString();
+      const cashierName = employee?.name || employee?.email || "Kasir";
+      const snapItems = (snapshot?.items ?? []).map((it) => ({
+        name: it.product.name,
+        price: Number(it.product.price),
+        qty: it.qty,
+        subtotal: Number(it.product.price) * it.qty,
+      }));
+      const snapSubtotal = snapItems.reduce((sum, it) => sum + it.subtotal, 0);
+      const snapTotal =
+        snapshot?.total ?? Math.max(0, snapSubtotal - discountAmount);
+      setSuccessTransaction({
+        receiptNo,
+        createdAt,
+        cashierName,
+        cashierRole: employee?.role ?? "cashier",
+        cashierInitials: employeeInitials(
+          employee?.name ?? "",
+          employee?.email ?? "",
+        ),
+        paymentMethod: method,
+        transactionType: "Penjualan Kasir",
+        items: snapItems,
+        subtotal: snapSubtotal || snapTotal + discountAmount,
+        discountAmount,
+        discountName: preview.appliedDiscount?.name,
+        total: snapTotal,
+        ...(method === "cash"
+          ? {
+              cashReceived: snapshot?.cashReceived ?? snapTotal + change,
+              change,
+            }
+          : {}),
       });
+      setSuccessDialogOpen(true);
       if (printer.printEnabled) {
         void executePrint(saleId);
       }
@@ -412,6 +463,9 @@ export function PosPage() {
         }
       }}
       notice={notice}
+      successTransaction={successTransaction}
+      successDialogOpen={successDialogOpen}
+      onCloseSuccessDialog={() => setSuccessDialogOpen(false)}
       onChangeQty={changeQty}
       onCashChange={checkout.changeCash}
       onSetCash={checkout.fillCash}

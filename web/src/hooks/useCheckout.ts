@@ -8,6 +8,12 @@ import { errorText } from "@/lib/pos";
 
 export type SelectedPaymentMethod = "cash" | "qris";
 
+export type PaidTransactionSnapshot = {
+  items: CartItem[];
+  cashReceived: number;
+  total: number;
+};
+
 export type DynamicQrisSession = {
   transactionId: string;
   receiptNo: string;
@@ -45,6 +51,7 @@ type Params = {
     change: number,
     method: SelectedPaymentMethod,
     discountAmount: number,
+    snapshot?: PaidTransactionSnapshot,
   ) => void;
   onError: (message: string) => void;
 };
@@ -169,11 +176,12 @@ export function useCheckout({
     }
 
     try {
+      const itemsSnapshot = [...cart];
       const res = await saleClient.createSale({
         id: clientSaleId,
         // Kosongkan agar server menghasilkan nomor struk atomik per toko.
         receiptNo: "",
-        items: cart.map((item) => ({
+        items: itemsSnapshot.map((item) => ({
           productId: item.product.id,
           qty: BigInt(item.qty),
         })),
@@ -191,6 +199,11 @@ export function useCheckout({
         Number(res.change),
         "cash",
         Number(res.discountAmount || 0),
+        {
+          items: itemsSnapshot,
+          cashReceived: cashNum,
+          total: Number(res.total || total),
+        },
       );
     } catch (e) {
       if (isUncertainNetworkError(e) && onEnqueueOffline) {
@@ -253,6 +266,7 @@ export function useCheckout({
     if (isSubmitting) return;
     setIsSubmitting(true);
     try {
+      const itemsSnapshot = [...cart];
       const res = await saleClient.confirmQrisPayment({
         transactionId,
         proofId: proofId ?? "",
@@ -265,6 +279,11 @@ export function useCheckout({
         0,
         "qris",
         Number(res.discountAmount || 0),
+        {
+          items: itemsSnapshot,
+          cashReceived: Number(res.total || total),
+          total: Number(res.total || total),
+        },
       );
     } catch (e) {
       if (isAlreadyExistsError(e)) {
