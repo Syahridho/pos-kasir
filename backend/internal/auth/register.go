@@ -27,6 +27,7 @@ type RegisterStoreInput struct {
 	Email        string
 	Phone        string // opsional: nomor telepon toko di store_settings
 	AvatarURL    string
+	GoogleID     string // opsional: terisi saat daftar lewat Google
 	PasswordHash string // opsional: terisi saat daftar lewat jalur email+password (K5)
 	IP           string
 	UserAgent    string
@@ -95,12 +96,17 @@ func (r *PGStoreRegistrar) RegisterStore(ctx context.Context, in RegisterStoreIn
 	if in.PasswordHash != "" {
 		pwHash = pgtype.Text{String: in.PasswordHash, Valid: true}
 	}
+	var googleID pgtype.Text
+	if in.GoogleID != "" {
+		googleID = pgtype.Text{String: in.GoogleID, Valid: true}
+	}
 	emp, err := qtx.CreateStoreOwner(ctx, db.CreateStoreOwnerParams{
 		StoreID:      storeID,
 		Name:         in.OwnerName,
 		Email:        in.Email,
 		AvatarUrl:    in.AvatarURL,
 		PasswordHash: pwHash,
+		GoogleID:     googleID,
 	})
 	if err != nil {
 		var pgErr *pgconn.PgError
@@ -298,6 +304,7 @@ func (h *Handlers) RegisterStore(w http.ResponseWriter, r *http.Request) {
 		Email:        regData.Email, // selalu dari token terverifikasi, bukan body request
 		Phone:        phone,
 		AvatarURL:    regData.AvatarURL,
+		GoogleID:     regData.Subject,
 		PasswordHash: passwordHash,
 		IP:           clientIP,
 		UserAgent:    r.UserAgent(),

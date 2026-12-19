@@ -58,6 +58,31 @@ func BuildVerificationEmail(appBaseURL, to, token string) Message {
 	}
 }
 
+// BuildGoogleInviteEmail membuat email undangan karyawan metode Google tanpa tautan password.
+func BuildGoogleInviteEmail(appBaseURL, to string) Message {
+	loginLink := buildPlainLink(appBaseURL, "/masuk")
+	subject := "Undangan bergabung ke POS Kasir"
+	text := fmt.Sprintf(
+		"Halo,\n\nAnda telah diundang untuk menggunakan POS Kasir.\nSilakan masuk menggunakan akun Google Anda di:\n%s\n\nAkun Anda akan otomatis aktif setelah login Google pertama kali.\n",
+		loginLink,
+	)
+	escapedLogin := html.EscapeString(loginLink)
+	bodyHTML := fmt.Sprintf(
+		`<p>Anda telah diundang untuk menggunakan POS Kasir.</p>
+  <p>Silakan masuk langsung memakai akun Google Anda:</p>
+  <p style="margin:20px 0;"><a href="%s" style="display:inline-block;background:#16a34a;color:#ffffff;text-decoration:none;padding:10px 16px;border-radius:8px;font-weight:600;">Masuk dengan Google</a></p>
+  <p style="font-size:13px;color:#4b5563;">Akun Anda akan aktif secara otomatis saat login Google pertama kali.</p>`,
+		escapedLogin,
+	)
+	return Message{
+		Kind:     "invite_google",
+		To:       to,
+		Subject:  subject,
+		TextBody: text,
+		HTMLBody: wrapMinimalHTML("Undangan POS Kasir", bodyHTML),
+	}
+}
+
 // BuildInviteEmail membuat email undangan karyawan dengan tautan atur password (token 72 jam di #token=...).
 func BuildInviteEmail(appBaseURL, to, token string) Message {
 	link := buildFragmentLink(appBaseURL, "/atur-password", token)

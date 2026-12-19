@@ -23,7 +23,7 @@ import type {
 } from "@/gen/pos/v1/work_schedule_pb";
 import type { ScheduleAssignInput } from "@/hooks/useWorkSchedule";
 import type { WorkScheduleSettingsState } from "@/hooks/useWorkScheduleSettings";
-import type { Employee } from "@/lib/auth";
+import type { Employee, LoginMethod } from "@/lib/auth";
 
 type EmployeesViewProps = {
   isOwner: boolean;
@@ -36,10 +36,18 @@ type EmployeesViewProps = {
   isSubmitting: boolean;
   removingId: string | null;
   resendingId?: string | null;
+  resettingPinId?: string | null;
   onDialogOpenChange: (open: boolean) => void;
-  onAddEmployee: (email: string, name?: string) => Promise<void>;
+  onAddEmployee: (
+    email: string,
+    name?: string,
+    loginMethod?: LoginMethod,
+    password?: string,
+  ) => Promise<void>;
   onRemoveEmployee: (target: Employee) => void;
   onResendInvite?: (target: Employee) => void;
+  onResetPin?: (target: Employee) => void;
+  onResetPassword?: (target: Employee, newPassword: string) => Promise<void>;
   onRetryLoad: () => void;
 
   workSettings: WorkScheduleSettingsState;
@@ -86,10 +94,13 @@ export function EmployeesView({
   isSubmitting,
   removingId,
   resendingId = null,
+  resettingPinId = null,
   onDialogOpenChange,
   onAddEmployee,
   onRemoveEmployee,
   onResendInvite,
+  onResetPin,
+  onResetPassword,
   onRetryLoad,
   workSettings,
   pendingRequestsCount,
@@ -154,8 +165,11 @@ export function EmployeesView({
       currentEmployeeId={currentEmployeeId}
       removingId={removingId}
       resendingId={resendingId}
+      resettingPinId={resettingPinId}
       onRemove={onRemoveEmployee}
       onResendInvite={onResendInvite}
+      onResetPin={onResetPin}
+      onResetPassword={onResetPassword}
     />
   );
 

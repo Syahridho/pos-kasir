@@ -78,6 +78,16 @@
   --radius-2xl: calc(var(--radius-xl) + 4px);
 
   --animate-badge-pop: badge-pop 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  --animate-check-draw: check-draw 260ms ease-out 1 both;
+}
+
+@keyframes check-draw {
+  0% {
+    stroke-dashoffset: 20;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
 }
 
 @keyframes badge-pop {

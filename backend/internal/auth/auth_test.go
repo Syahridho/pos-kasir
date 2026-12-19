@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/syahridho/pos/internal/db"
 )
@@ -139,6 +140,10 @@ func (f *fakeStore) ActivateEmployeeFromGoogle(_ context.Context, arg db.Activat
 	}
 	if arg.AvatarUrl != "" {
 		e.AvatarUrl = arg.AvatarUrl
+	}
+	if arg.GoogleID != "" && (!e.GoogleID.Valid || e.GoogleID.String == "") {
+		e.GoogleID = pgtype.Text{String: arg.GoogleID, Valid: true}
+		e.GoogleLinkedAt = pgtype.Timestamptz{Time: time.Now(), Valid: true}
 	}
 	e.Status = "active"
 	e.IsActive = true

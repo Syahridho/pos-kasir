@@ -2,6 +2,8 @@ export type EmployeeRole = "owner" | "cashier";
 
 export type EmployeeStatus = "pending" | "active" | "inactive";
 
+export type LoginMethod = "email" | "google";
+
 export type Employee = {
   id: string;
   storeId: number;
@@ -12,6 +14,11 @@ export type Employee = {
   status: EmployeeStatus;
   avatarUrl: string;
   hasPassword?: boolean;
+  hasPin?: boolean;
+  pinVerified?: boolean;
+  mustChangePassword?: boolean;
+  loginMethods?: LoginMethod[];
+  inviteMethod?: LoginMethod;
   createdAt?: string;
 };
 
@@ -33,6 +40,7 @@ export type RegistrationFieldErrors = {
 };
 
 export const PASSWORD_MIN_LENGTH = 10;
+export const INITIAL_PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_LENGTH = 128;
 
 export function validateEmailInput(email: string): string | null {
@@ -53,6 +61,57 @@ export function validatePasswordInput(password: string): string | null {
     return `Password maksimal ${PASSWORD_MAX_LENGTH} karakter.`;
   }
   return null;
+}
+
+export function validateInitialPasswordInput(password: string): string | null {
+  const len = Array.from(password).length;
+  if (len < INITIAL_PASSWORD_MIN_LENGTH) {
+    return `Password minimal ${INITIAL_PASSWORD_MIN_LENGTH} karakter.`;
+  }
+  if (len > PASSWORD_MAX_LENGTH) {
+    return `Password maksimal ${PASSWORD_MAX_LENGTH} karakter.`;
+  }
+  return null;
+}
+
+function randomInt(max: number): number {
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    const buf = new Uint32Array(1);
+    const limit = Math.floor(0x100000000 / max) * max;
+    let val: number;
+    do {
+      crypto.getRandomValues(buf);
+      val = buf[0] ?? 0;
+    } while (val >= limit);
+    return val % max;
+  }
+  return Math.floor(Math.random() * max);
+}
+
+/**
+ * Membuat password acak kuat (>= 10 karakter) yang memuat huruf besar, huruf kecil,
+ * dan angka agar mudah dibagikan owner ke karyawan.
+ */
+export function generateStrongPassword(length = 12): string {
+  const targetLen = Math.max(10, length);
+  const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const lower = "abcdefghijkmnpqrstuvwxyz";
+  const digits = "23456789";
+  const all = upper + lower + digits;
+
+  const chars = [
+    upper[randomInt(upper.length)],
+    lower[randomInt(lower.length)],
+    digits[randomInt(digits.length)],
+  ];
+  while (chars.length < targetLen) {
+    chars.push(all[randomInt(all.length)]);
+  }
+  for (let i = chars.length - 1; i > 0; i -= 1) {
+    const j = randomInt(i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join("");
 }
 
 /**

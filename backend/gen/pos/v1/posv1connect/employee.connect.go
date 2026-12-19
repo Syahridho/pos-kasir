@@ -47,6 +47,21 @@ const (
 	// EmployeeServiceRemoveEmployeeProcedure is the fully-qualified name of the EmployeeService's
 	// RemoveEmployee RPC.
 	EmployeeServiceRemoveEmployeeProcedure = "/pos.v1.EmployeeService/RemoveEmployee"
+	// EmployeeServiceCreatePinProcedure is the fully-qualified name of the EmployeeService's CreatePin
+	// RPC.
+	EmployeeServiceCreatePinProcedure = "/pos.v1.EmployeeService/CreatePin"
+	// EmployeeServiceVerifyPinProcedure is the fully-qualified name of the EmployeeService's VerifyPin
+	// RPC.
+	EmployeeServiceVerifyPinProcedure = "/pos.v1.EmployeeService/VerifyPin"
+	// EmployeeServiceResetEmployeePinProcedure is the fully-qualified name of the EmployeeService's
+	// ResetEmployeePin RPC.
+	EmployeeServiceResetEmployeePinProcedure = "/pos.v1.EmployeeService/ResetEmployeePin"
+	// EmployeeServiceResetOwnPinProcedure is the fully-qualified name of the EmployeeService's
+	// ResetOwnPin RPC.
+	EmployeeServiceResetOwnPinProcedure = "/pos.v1.EmployeeService/ResetOwnPin"
+	// EmployeeServiceResetEmployeePasswordProcedure is the fully-qualified name of the
+	// EmployeeService's ResetEmployeePassword RPC.
+	EmployeeServiceResetEmployeePasswordProcedure = "/pos.v1.EmployeeService/ResetEmployeePassword"
 )
 
 // EmployeeServiceClient is a client for the pos.v1.EmployeeService service.
@@ -56,6 +71,11 @@ type EmployeeServiceClient interface {
 	CreateEmployee(context.Context, *connect.Request[v1.CreateEmployeeRequest]) (*connect.Response[v1.CreateEmployeeResponse], error)
 	UpdateEmployee(context.Context, *connect.Request[v1.UpdateEmployeeRequest]) (*connect.Response[v1.UpdateEmployeeResponse], error)
 	RemoveEmployee(context.Context, *connect.Request[v1.RemoveEmployeeRequest]) (*connect.Response[v1.RemoveEmployeeResponse], error)
+	CreatePin(context.Context, *connect.Request[v1.CreatePinRequest]) (*connect.Response[v1.CreatePinResponse], error)
+	VerifyPin(context.Context, *connect.Request[v1.VerifyPinRequest]) (*connect.Response[v1.VerifyPinResponse], error)
+	ResetEmployeePin(context.Context, *connect.Request[v1.ResetEmployeePinRequest]) (*connect.Response[v1.ResetEmployeePinResponse], error)
+	ResetOwnPin(context.Context, *connect.Request[v1.ResetOwnPinRequest]) (*connect.Response[v1.ResetOwnPinResponse], error)
+	ResetEmployeePassword(context.Context, *connect.Request[v1.ResetEmployeePasswordRequest]) (*connect.Response[v1.ResetEmployeePasswordResponse], error)
 }
 
 // NewEmployeeServiceClient constructs a client for the pos.v1.EmployeeService service. By default,
@@ -99,16 +119,51 @@ func NewEmployeeServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(employeeServiceMethods.ByName("RemoveEmployee")),
 			connect.WithClientOptions(opts...),
 		),
+		createPin: connect.NewClient[v1.CreatePinRequest, v1.CreatePinResponse](
+			httpClient,
+			baseURL+EmployeeServiceCreatePinProcedure,
+			connect.WithSchema(employeeServiceMethods.ByName("CreatePin")),
+			connect.WithClientOptions(opts...),
+		),
+		verifyPin: connect.NewClient[v1.VerifyPinRequest, v1.VerifyPinResponse](
+			httpClient,
+			baseURL+EmployeeServiceVerifyPinProcedure,
+			connect.WithSchema(employeeServiceMethods.ByName("VerifyPin")),
+			connect.WithClientOptions(opts...),
+		),
+		resetEmployeePin: connect.NewClient[v1.ResetEmployeePinRequest, v1.ResetEmployeePinResponse](
+			httpClient,
+			baseURL+EmployeeServiceResetEmployeePinProcedure,
+			connect.WithSchema(employeeServiceMethods.ByName("ResetEmployeePin")),
+			connect.WithClientOptions(opts...),
+		),
+		resetOwnPin: connect.NewClient[v1.ResetOwnPinRequest, v1.ResetOwnPinResponse](
+			httpClient,
+			baseURL+EmployeeServiceResetOwnPinProcedure,
+			connect.WithSchema(employeeServiceMethods.ByName("ResetOwnPin")),
+			connect.WithClientOptions(opts...),
+		),
+		resetEmployeePassword: connect.NewClient[v1.ResetEmployeePasswordRequest, v1.ResetEmployeePasswordResponse](
+			httpClient,
+			baseURL+EmployeeServiceResetEmployeePasswordProcedure,
+			connect.WithSchema(employeeServiceMethods.ByName("ResetEmployeePassword")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // employeeServiceClient implements EmployeeServiceClient.
 type employeeServiceClient struct {
-	getMe          *connect.Client[v1.GetMeRequest, v1.GetMeResponse]
-	listEmployees  *connect.Client[v1.ListEmployeesRequest, v1.ListEmployeesResponse]
-	createEmployee *connect.Client[v1.CreateEmployeeRequest, v1.CreateEmployeeResponse]
-	updateEmployee *connect.Client[v1.UpdateEmployeeRequest, v1.UpdateEmployeeResponse]
-	removeEmployee *connect.Client[v1.RemoveEmployeeRequest, v1.RemoveEmployeeResponse]
+	getMe                 *connect.Client[v1.GetMeRequest, v1.GetMeResponse]
+	listEmployees         *connect.Client[v1.ListEmployeesRequest, v1.ListEmployeesResponse]
+	createEmployee        *connect.Client[v1.CreateEmployeeRequest, v1.CreateEmployeeResponse]
+	updateEmployee        *connect.Client[v1.UpdateEmployeeRequest, v1.UpdateEmployeeResponse]
+	removeEmployee        *connect.Client[v1.RemoveEmployeeRequest, v1.RemoveEmployeeResponse]
+	createPin             *connect.Client[v1.CreatePinRequest, v1.CreatePinResponse]
+	verifyPin             *connect.Client[v1.VerifyPinRequest, v1.VerifyPinResponse]
+	resetEmployeePin      *connect.Client[v1.ResetEmployeePinRequest, v1.ResetEmployeePinResponse]
+	resetOwnPin           *connect.Client[v1.ResetOwnPinRequest, v1.ResetOwnPinResponse]
+	resetEmployeePassword *connect.Client[v1.ResetEmployeePasswordRequest, v1.ResetEmployeePasswordResponse]
 }
 
 // GetMe calls pos.v1.EmployeeService.GetMe.
@@ -136,6 +191,31 @@ func (c *employeeServiceClient) RemoveEmployee(ctx context.Context, req *connect
 	return c.removeEmployee.CallUnary(ctx, req)
 }
 
+// CreatePin calls pos.v1.EmployeeService.CreatePin.
+func (c *employeeServiceClient) CreatePin(ctx context.Context, req *connect.Request[v1.CreatePinRequest]) (*connect.Response[v1.CreatePinResponse], error) {
+	return c.createPin.CallUnary(ctx, req)
+}
+
+// VerifyPin calls pos.v1.EmployeeService.VerifyPin.
+func (c *employeeServiceClient) VerifyPin(ctx context.Context, req *connect.Request[v1.VerifyPinRequest]) (*connect.Response[v1.VerifyPinResponse], error) {
+	return c.verifyPin.CallUnary(ctx, req)
+}
+
+// ResetEmployeePin calls pos.v1.EmployeeService.ResetEmployeePin.
+func (c *employeeServiceClient) ResetEmployeePin(ctx context.Context, req *connect.Request[v1.ResetEmployeePinRequest]) (*connect.Response[v1.ResetEmployeePinResponse], error) {
+	return c.resetEmployeePin.CallUnary(ctx, req)
+}
+
+// ResetOwnPin calls pos.v1.EmployeeService.ResetOwnPin.
+func (c *employeeServiceClient) ResetOwnPin(ctx context.Context, req *connect.Request[v1.ResetOwnPinRequest]) (*connect.Response[v1.ResetOwnPinResponse], error) {
+	return c.resetOwnPin.CallUnary(ctx, req)
+}
+
+// ResetEmployeePassword calls pos.v1.EmployeeService.ResetEmployeePassword.
+func (c *employeeServiceClient) ResetEmployeePassword(ctx context.Context, req *connect.Request[v1.ResetEmployeePasswordRequest]) (*connect.Response[v1.ResetEmployeePasswordResponse], error) {
+	return c.resetEmployeePassword.CallUnary(ctx, req)
+}
+
 // EmployeeServiceHandler is an implementation of the pos.v1.EmployeeService service.
 type EmployeeServiceHandler interface {
 	GetMe(context.Context, *connect.Request[v1.GetMeRequest]) (*connect.Response[v1.GetMeResponse], error)
@@ -143,6 +223,11 @@ type EmployeeServiceHandler interface {
 	CreateEmployee(context.Context, *connect.Request[v1.CreateEmployeeRequest]) (*connect.Response[v1.CreateEmployeeResponse], error)
 	UpdateEmployee(context.Context, *connect.Request[v1.UpdateEmployeeRequest]) (*connect.Response[v1.UpdateEmployeeResponse], error)
 	RemoveEmployee(context.Context, *connect.Request[v1.RemoveEmployeeRequest]) (*connect.Response[v1.RemoveEmployeeResponse], error)
+	CreatePin(context.Context, *connect.Request[v1.CreatePinRequest]) (*connect.Response[v1.CreatePinResponse], error)
+	VerifyPin(context.Context, *connect.Request[v1.VerifyPinRequest]) (*connect.Response[v1.VerifyPinResponse], error)
+	ResetEmployeePin(context.Context, *connect.Request[v1.ResetEmployeePinRequest]) (*connect.Response[v1.ResetEmployeePinResponse], error)
+	ResetOwnPin(context.Context, *connect.Request[v1.ResetOwnPinRequest]) (*connect.Response[v1.ResetOwnPinResponse], error)
+	ResetEmployeePassword(context.Context, *connect.Request[v1.ResetEmployeePasswordRequest]) (*connect.Response[v1.ResetEmployeePasswordResponse], error)
 }
 
 // NewEmployeeServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -182,6 +267,36 @@ func NewEmployeeServiceHandler(svc EmployeeServiceHandler, opts ...connect.Handl
 		connect.WithSchema(employeeServiceMethods.ByName("RemoveEmployee")),
 		connect.WithHandlerOptions(opts...),
 	)
+	employeeServiceCreatePinHandler := connect.NewUnaryHandler(
+		EmployeeServiceCreatePinProcedure,
+		svc.CreatePin,
+		connect.WithSchema(employeeServiceMethods.ByName("CreatePin")),
+		connect.WithHandlerOptions(opts...),
+	)
+	employeeServiceVerifyPinHandler := connect.NewUnaryHandler(
+		EmployeeServiceVerifyPinProcedure,
+		svc.VerifyPin,
+		connect.WithSchema(employeeServiceMethods.ByName("VerifyPin")),
+		connect.WithHandlerOptions(opts...),
+	)
+	employeeServiceResetEmployeePinHandler := connect.NewUnaryHandler(
+		EmployeeServiceResetEmployeePinProcedure,
+		svc.ResetEmployeePin,
+		connect.WithSchema(employeeServiceMethods.ByName("ResetEmployeePin")),
+		connect.WithHandlerOptions(opts...),
+	)
+	employeeServiceResetOwnPinHandler := connect.NewUnaryHandler(
+		EmployeeServiceResetOwnPinProcedure,
+		svc.ResetOwnPin,
+		connect.WithSchema(employeeServiceMethods.ByName("ResetOwnPin")),
+		connect.WithHandlerOptions(opts...),
+	)
+	employeeServiceResetEmployeePasswordHandler := connect.NewUnaryHandler(
+		EmployeeServiceResetEmployeePasswordProcedure,
+		svc.ResetEmployeePassword,
+		connect.WithSchema(employeeServiceMethods.ByName("ResetEmployeePassword")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/pos.v1.EmployeeService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case EmployeeServiceGetMeProcedure:
@@ -194,6 +309,16 @@ func NewEmployeeServiceHandler(svc EmployeeServiceHandler, opts ...connect.Handl
 			employeeServiceUpdateEmployeeHandler.ServeHTTP(w, r)
 		case EmployeeServiceRemoveEmployeeProcedure:
 			employeeServiceRemoveEmployeeHandler.ServeHTTP(w, r)
+		case EmployeeServiceCreatePinProcedure:
+			employeeServiceCreatePinHandler.ServeHTTP(w, r)
+		case EmployeeServiceVerifyPinProcedure:
+			employeeServiceVerifyPinHandler.ServeHTTP(w, r)
+		case EmployeeServiceResetEmployeePinProcedure:
+			employeeServiceResetEmployeePinHandler.ServeHTTP(w, r)
+		case EmployeeServiceResetOwnPinProcedure:
+			employeeServiceResetOwnPinHandler.ServeHTTP(w, r)
+		case EmployeeServiceResetEmployeePasswordProcedure:
+			employeeServiceResetEmployeePasswordHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -221,4 +346,24 @@ func (UnimplementedEmployeeServiceHandler) UpdateEmployee(context.Context, *conn
 
 func (UnimplementedEmployeeServiceHandler) RemoveEmployee(context.Context, *connect.Request[v1.RemoveEmployeeRequest]) (*connect.Response[v1.RemoveEmployeeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.EmployeeService.RemoveEmployee is not implemented"))
+}
+
+func (UnimplementedEmployeeServiceHandler) CreatePin(context.Context, *connect.Request[v1.CreatePinRequest]) (*connect.Response[v1.CreatePinResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.EmployeeService.CreatePin is not implemented"))
+}
+
+func (UnimplementedEmployeeServiceHandler) VerifyPin(context.Context, *connect.Request[v1.VerifyPinRequest]) (*connect.Response[v1.VerifyPinResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.EmployeeService.VerifyPin is not implemented"))
+}
+
+func (UnimplementedEmployeeServiceHandler) ResetEmployeePin(context.Context, *connect.Request[v1.ResetEmployeePinRequest]) (*connect.Response[v1.ResetEmployeePinResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.EmployeeService.ResetEmployeePin is not implemented"))
+}
+
+func (UnimplementedEmployeeServiceHandler) ResetOwnPin(context.Context, *connect.Request[v1.ResetOwnPinRequest]) (*connect.Response[v1.ResetOwnPinResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.EmployeeService.ResetOwnPin is not implemented"))
+}
+
+func (UnimplementedEmployeeServiceHandler) ResetEmployeePassword(context.Context, *connect.Request[v1.ResetEmployeePasswordRequest]) (*connect.Response[v1.ResetEmployeePasswordResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pos.v1.EmployeeService.ResetEmployeePassword is not implemented"))
 }

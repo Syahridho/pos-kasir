@@ -26,6 +26,8 @@ import { EmployeesPage } from "@/pages/EmployeesPage";
 import { ForgotPasswordPage } from "@/pages/ForgotPasswordPage";
 import { LandingPage } from "@/pages/LandingPage";
 import { LoginPage } from "@/pages/LoginPage";
+import { ForceChangePasswordPage } from "@/pages/ForceChangePasswordPage";
+import { PinVerifyPage } from "@/pages/PinVerifyPage";
 import { PosPage } from "@/pages/PosPage";
 import { PrivacyPage } from "@/pages/PrivacyPage";
 import { ProductsPage } from "@/pages/ProductsPage";
@@ -184,6 +186,12 @@ export function RootPage() {
   }
 
   if (status === "siap" && employee) {
+    if (employee.hasPin && employee.pinVerified === false) {
+      return <PinVerifyPage />;
+    }
+    if (employee.mustChangePassword) {
+      return <ForceChangePasswordPage />;
+    }
     return (
       <WorkScheduleSettingsProvider>
         <AuthenticatedApp />

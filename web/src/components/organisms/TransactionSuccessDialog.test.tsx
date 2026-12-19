@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TransactionSuccessDialog } from "@/components/organisms/TransactionSuccessDialog";
@@ -38,9 +45,14 @@ describe("TransactionSuccessDialog", () => {
     );
   });
 
-  it("renders Cash transaction ticket, toggles detail with discount/cash/change, and triggers print & close", () => {
+  it("renders store-style Cash confirmation, copies receiptNo, expands accordion items, and focuses Transaksi Baru", async () => {
     const onPrint = vi.fn();
     const onClose = vi.fn();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
 
     render(
       <TransactionSuccessDialog
@@ -52,37 +64,65 @@ describe("TransactionSuccessDialog", () => {
       />,
     );
 
-    expect(screen.getByText("Transaksi Berhasil")).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByText("Transaksi berhasil")).toHaveClass("sr-only");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Transaksi berhasil, total Rp45.000",
+    );
+
+    expect(screen.getByText("Lunas")).toBeInTheDocument();
     expect(screen.getByText("16 Desember 2026, 13:24 WIB")).toBeInTheDocument();
+    expect(screen.getByText("Total dibayar")).toBeInTheDocument();
     expect(screen.getByText("Rp45.000")).toBeInTheDocument();
+    expect(screen.getByText("Uang diterima")).toBeInTheDocument();
+    expect(screen.getByText("Rp50.000")).toBeInTheDocument();
+    expect(screen.getByText("Kembalian")).toBeInTheDocument();
+    expect(screen.getByText("Rp5.000")).toBeInTheDocument();
+
     expect(screen.getByText("KSR1-20261216-0001")).toBeInTheDocument();
     expect(screen.getByText("Rina Sari")).toBeInTheDocument();
+    expect(screen.getAllByText("Kasir")).toHaveLength(2);
     expect(screen.getByText("Tunai (Cash)")).toBeInTheDocument();
     expect(screen.getByText("Penjualan Kasir")).toBeInTheDocument();
 
-    // Detail awalnya tertutup
+    // Fokus awal pada "Transaksi Baru"
+    const newTxBtn = screen.getByRole("button", { name: "Transaksi Baru" });
+    await waitFor(() => {
+      expect(newTxBtn).toHaveFocus();
+    });
+
+    // Salin nomor transaksi
+    const copyBtn = screen.getByRole("button", {
+      name: "Salin nomor transaksi",
+    });
+    await act(async () => {
+      fireEvent.click(copyBtn);
+    });
+    expect(writeText).toHaveBeenCalledWith("KSR1-20261216-0001");
+    expect(screen.getByText("Tersalin")).toBeInTheDocument();
+
+    // Accordion Rincian item awalnya tertutup
     expect(screen.queryByText("Kopi Susu")).toBeNull();
 
-    // Buka detail transaksi
+    // Buka accordion Rincian item (2)
     fireEvent.click(
-      screen.getByRole("button", { name: /Lihat Detail Transaksi/i }),
+      screen.getByRole("button", { name: /Rincian item \(2\)/i }),
     );
     expect(screen.getByText("Kopi Susu")).toBeInTheDocument();
     expect(screen.getByText("2 x Rp18.000")).toBeInTheDocument();
     expect(screen.getByText("Diskon (Promo Pagi)")).toBeInTheDocument();
     expect(screen.getByText("-Rp5.000")).toBeInTheDocument();
-    expect(screen.getByText("Uang diterima")).toBeInTheDocument();
-    expect(screen.getByText("Kembalian")).toBeInTheDocument();
 
     // Tombol Cetak Struk & Transaksi Baru
     fireEvent.click(screen.getByRole("button", { name: /Cetak Struk/i }));
     expect(onPrint).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole("button", { name: "Transaksi Baru" }));
+    fireEvent.click(newTxBtn);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("renders QRIS transaction without cashReceived/change rows when detail expanded", () => {
+  it("renders non-cash QRIS transaction without cashReceived/change rows and supports close button X", () => {
+    const onClose = vi.fn();
     const qrisData: TransactionSuccessData = {
       ...cashData,
       paymentMethod: "qris",
@@ -100,18 +140,21 @@ describe("TransactionSuccessDialog", () => {
         data={qrisData}
         canPrint
         onPrint={vi.fn()}
-        onClose={vi.fn()}
+        onClose={onClose}
       />,
     );
 
     expect(screen.getByText("QRIS")).toBeInTheDocument();
     expect(screen.getByText("Rp19.980")).toBeInTheDocument();
-
-    fireEvent.click(
-      screen.getByRole("button", { name: /Lihat Detail Transaksi/i }),
-    );
     expect(screen.queryByText("Uang diterima")).toBeNull();
     expect(screen.queryByText("Kembalian")).toBeNull();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Rincian item \(2\)/i }),
+    );
     expect(screen.queryByText(/Diskon/)).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Tutup" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

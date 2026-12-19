@@ -90,6 +90,14 @@ func TestEmailTemplatesUseFragmentTokens(t *testing.T) {
 	if !strings.Contains(alr.TextBody, "https://kasir.example.com/masuk") {
 		t.Fatalf("email sudah terdaftar harus memuat tautan /masuk, dapat:\n%s", alr.TextBody)
 	}
+
+	gInv := BuildGoogleInviteEmail("https://kasir.example.com", "g@example.com")
+	if !strings.Contains(gInv.TextBody, "https://kasir.example.com/masuk") {
+		t.Fatalf("email undangan google harus memuat tautan /masuk, dapat:\n%s", gInv.TextBody)
+	}
+	if strings.Contains(gInv.TextBody, "/atur-password") || strings.Contains(gInv.HTMLBody, "/atur-password") || strings.Contains(gInv.TextBody, "#token=") {
+		t.Fatalf("email undangan google tidak boleh berisi link atur-password")
+	}
 }
 
 type slowMockMailer struct {

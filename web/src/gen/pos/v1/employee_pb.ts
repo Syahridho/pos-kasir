@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file pos/v1/employee.proto.
  */
 export const file_pos_v1_employee: GenFile = /*@__PURE__*/
-  fileDesc("ChVwb3MvdjEvZW1wbG95ZWUucHJvdG8SBnBvcy52MSKbAQoIRW1wbG95ZWUSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVlbWFpbBgDIAEoCRINCgVwaG9uZRgEIAEoCRIMCgRyb2xlGAUgASgJEhEKCWlzX2FjdGl2ZRgGIAEoCBIOCgZzdGF0dXMYByABKAkSEgoKYXZhdGFyX3VybBgIIAEoCRISCgpjcmVhdGVkX2F0GAkgASgJIg4KDEdldE1lUmVxdWVzdCIzCg1HZXRNZVJlc3BvbnNlEiIKCGVtcGxveWVlGAEgASgLMhAucG9zLnYxLkVtcGxveWVlIhYKFExpc3RFbXBsb3llZXNSZXF1ZXN0IjwKFUxpc3RFbXBsb3llZXNSZXNwb25zZRIjCgllbXBsb3llZXMYASADKAsyEC5wb3MudjEuRW1wbG95ZWUiUQoVQ3JlYXRlRW1wbG95ZWVSZXF1ZXN0EgwKBG5hbWUYASABKAkSDQoFZW1haWwYAiABKAkSDQoFcGhvbmUYAyABKAkSDAoEcm9sZRgEIAEoCSI8ChZDcmVhdGVFbXBsb3llZVJlc3BvbnNlEiIKCGVtcGxveWVlGAEgASgLMhAucG9zLnYxLkVtcGxveWVlImEKFVVwZGF0ZUVtcGxveWVlUmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBXBob25lGAMgASgJEgwKBHJvbGUYBCABKAkSEQoJaXNfYWN0aXZlGAUgASgIIjwKFlVwZGF0ZUVtcGxveWVlUmVzcG9uc2USIgoIZW1wbG95ZWUYASABKAsyEC5wb3MudjEuRW1wbG95ZWUiIwoVUmVtb3ZlRW1wbG95ZWVSZXF1ZXN0EgoKAmlkGAEgASgJIjwKFlJlbW92ZUVtcGxveWVlUmVzcG9uc2USIgoIZW1wbG95ZWUYASABKAsyEC5wb3MudjEuRW1wbG95ZWUyiAMKD0VtcGxveWVlU2VydmljZRI0CgVHZXRNZRIULnBvcy52MS5HZXRNZVJlcXVlc3QaFS5wb3MudjEuR2V0TWVSZXNwb25zZRJMCg1MaXN0RW1wbG95ZWVzEhwucG9zLnYxLkxpc3RFbXBsb3llZXNSZXF1ZXN0Gh0ucG9zLnYxLkxpc3RFbXBsb3llZXNSZXNwb25zZRJPCg5DcmVhdGVFbXBsb3llZRIdLnBvcy52MS5DcmVhdGVFbXBsb3llZVJlcXVlc3QaHi5wb3MudjEuQ3JlYXRlRW1wbG95ZWVSZXNwb25zZRJPCg5VcGRhdGVFbXBsb3llZRIdLnBvcy52MS5VcGRhdGVFbXBsb3llZVJlcXVlc3QaHi5wb3MudjEuVXBkYXRlRW1wbG95ZWVSZXNwb25zZRJPCg5SZW1vdmVFbXBsb3llZRIdLnBvcy52MS5SZW1vdmVFbXBsb3llZVJlcXVlc3QaHi5wb3MudjEuUmVtb3ZlRW1wbG95ZWVSZXNwb25zZUJ/Cgpjb20ucG9zLnYxQg1FbXBsb3llZVByb3RvUAFaKWdpdGh1Yi5jb20vc3lhaHJpZGhvL3Bvcy9nZW4vcG9zL3YxO3Bvc3YxogIDUFhYqgIGUG9zLlYxygIGUG9zXFYx4gISUG9zXFYxXEdQQk1ldGFkYXRh6gIHUG9zOjpWMWIGcHJvdG8z");
+  fileDesc("ChVwb3MvdjEvZW1wbG95ZWUucHJvdG8SBnBvcy52MSL4AQoIRW1wbG95ZWUSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVlbWFpbBgDIAEoCRINCgVwaG9uZRgEIAEoCRIMCgRyb2xlGAUgASgJEhEKCWlzX2FjdGl2ZRgGIAEoCBIOCgZzdGF0dXMYByABKAkSEgoKYXZhdGFyX3VybBgIIAEoCRISCgpjcmVhdGVkX2F0GAkgASgJEg8KB2hhc19waW4YCiABKAgSFQoNbG9naW5fbWV0aG9kcxgLIAMoCRIVCg1pbnZpdGVfbWV0aG9kGAwgASgJEhwKFG11c3RfY2hhbmdlX3Bhc3N3b3JkGA0gASgIIg4KDEdldE1lUmVxdWVzdCIzCg1HZXRNZVJlc3BvbnNlEiIKCGVtcGxveWVlGAEgASgLMhAucG9zLnYxLkVtcGxveWVlIhYKFExpc3RFbXBsb3llZXNSZXF1ZXN0IjwKFUxpc3RFbXBsb3llZXNSZXNwb25zZRIjCgllbXBsb3llZXMYASADKAsyEC5wb3MudjEuRW1wbG95ZWUieQoVQ3JlYXRlRW1wbG95ZWVSZXF1ZXN0EgwKBG5hbWUYASABKAkSDQoFZW1haWwYAiABKAkSDQoFcGhvbmUYAyABKAkSDAoEcm9sZRgEIAEoCRIUCgxsb2dpbl9tZXRob2QYBSABKAkSEAoIcGFzc3dvcmQYBiABKAkiPAoWQ3JlYXRlRW1wbG95ZWVSZXNwb25zZRIiCghlbXBsb3llZRgBIAEoCzIQLnBvcy52MS5FbXBsb3llZSJhChVVcGRhdGVFbXBsb3llZVJlcXVlc3QSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVwaG9uZRgDIAEoCRIMCgRyb2xlGAQgASgJEhEKCWlzX2FjdGl2ZRgFIAEoCCI8ChZVcGRhdGVFbXBsb3llZVJlc3BvbnNlEiIKCGVtcGxveWVlGAEgASgLMhAucG9zLnYxLkVtcGxveWVlIiMKFVJlbW92ZUVtcGxveWVlUmVxdWVzdBIKCgJpZBgBIAEoCSI8ChZSZW1vdmVFbXBsb3llZVJlc3BvbnNlEiIKCGVtcGxveWVlGAEgASgLMhAucG9zLnYxLkVtcGxveWVlIh8KEENyZWF0ZVBpblJlcXVlc3QSCwoDcGluGAEgASgJIh8KEUNyZWF0ZVBpblJlc3BvbnNlEgoKAm9rGAEgASgIIh8KEFZlcmlmeVBpblJlcXVlc3QSCwoDcGluGAEgASgJIiUKEVZlcmlmeVBpblJlc3BvbnNlEhAKCHZlcmlmaWVkGAEgASgIIi4KF1Jlc2V0RW1wbG95ZWVQaW5SZXF1ZXN0EhMKC2VtcGxveWVlX2lkGAEgASgJIiYKGFJlc2V0RW1wbG95ZWVQaW5SZXNwb25zZRIKCgJvaxgBIAEoCCJaChJSZXNldE93blBpblJlcXVlc3QSGAoQY3VycmVudF9wYXNzd29yZBgBIAEoCRIZChFnb29nbGVfY3JlZGVudGlhbBgCIAEoCRIPCgduZXdfcGluGAMgASgJIiEKE1Jlc2V0T3duUGluUmVzcG9uc2USCgoCb2sYASABKAgiSQocUmVzZXRFbXBsb3llZVBhc3N3b3JkUmVxdWVzdBITCgtlbXBsb3llZV9pZBgBIAEoCRIUCgxuZXdfcGFzc3dvcmQYAiABKAkiQwodUmVzZXRFbXBsb3llZVBhc3N3b3JkUmVzcG9uc2USIgoIZW1wbG95ZWUYASABKAsyEC5wb3MudjEuRW1wbG95ZWUykQYKD0VtcGxveWVlU2VydmljZRI0CgVHZXRNZRIULnBvcy52MS5HZXRNZVJlcXVlc3QaFS5wb3MudjEuR2V0TWVSZXNwb25zZRJMCg1MaXN0RW1wbG95ZWVzEhwucG9zLnYxLkxpc3RFbXBsb3llZXNSZXF1ZXN0Gh0ucG9zLnYxLkxpc3RFbXBsb3llZXNSZXNwb25zZRJPCg5DcmVhdGVFbXBsb3llZRIdLnBvcy52MS5DcmVhdGVFbXBsb3llZVJlcXVlc3QaHi5wb3MudjEuQ3JlYXRlRW1wbG95ZWVSZXNwb25zZRJPCg5VcGRhdGVFbXBsb3llZRIdLnBvcy52MS5VcGRhdGVFbXBsb3llZVJlcXVlc3QaHi5wb3MudjEuVXBkYXRlRW1wbG95ZWVSZXNwb25zZRJPCg5SZW1vdmVFbXBsb3llZRIdLnBvcy52MS5SZW1vdmVFbXBsb3llZVJlcXVlc3QaHi5wb3MudjEuUmVtb3ZlRW1wbG95ZWVSZXNwb25zZRJACglDcmVhdGVQaW4SGC5wb3MudjEuQ3JlYXRlUGluUmVxdWVzdBoZLnBvcy52MS5DcmVhdGVQaW5SZXNwb25zZRJACglWZXJpZnlQaW4SGC5wb3MudjEuVmVyaWZ5UGluUmVxdWVzdBoZLnBvcy52MS5WZXJpZnlQaW5SZXNwb25zZRJVChBSZXNldEVtcGxveWVlUGluEh8ucG9zLnYxLlJlc2V0RW1wbG95ZWVQaW5SZXF1ZXN0GiAucG9zLnYxLlJlc2V0RW1wbG95ZWVQaW5SZXNwb25zZRJGCgtSZXNldE93blBpbhIaLnBvcy52MS5SZXNldE93blBpblJlcXVlc3QaGy5wb3MudjEuUmVzZXRPd25QaW5SZXNwb25zZRJkChVSZXNldEVtcGxveWVlUGFzc3dvcmQSJC5wb3MudjEuUmVzZXRFbXBsb3llZVBhc3N3b3JkUmVxdWVzdBolLnBvcy52MS5SZXNldEVtcGxveWVlUGFzc3dvcmRSZXNwb25zZUJ/Cgpjb20ucG9zLnYxQg1FbXBsb3llZVByb3RvUAFaKWdpdGh1Yi5jb20vc3lhaHJpZGhvL3Bvcy9nZW4vcG9zL3YxO3Bvc3YxogIDUFhYqgIGUG9zLlYxygIGUG9zXFYx4gISUG9zXFYxXEdQQk1ldGFkYXRh6gIHUG9zOjpWMWIGcHJvdG8z");
 
 /**
  * @generated from message pos.v1.Employee
@@ -64,6 +64,32 @@ export type Employee = Message<"pos.v1.Employee"> & {
    * @generated from field: string created_at = 9;
    */
   createdAt: string;
+
+  /**
+   * @generated from field: bool has_pin = 10;
+   */
+  hasPin: boolean;
+
+  /**
+   * metode login aktif yang terhubung ("email", "google")
+   *
+   * @generated from field: repeated string login_methods = 11;
+   */
+  loginMethods: string[];
+
+  /**
+   * metode pilihan saat undangan ("google" atau "email")
+   *
+   * @generated from field: string invite_method = 12;
+   */
+  inviteMethod: string;
+
+  /**
+   * wajib ganti password saat login pertama
+   *
+   * @generated from field: bool must_change_password = 13;
+   */
+  mustChangePassword: boolean;
 };
 
 /**
@@ -156,6 +182,20 @@ export type CreateEmployeeRequest = Message<"pos.v1.CreateEmployeeRequest"> & {
    * @generated from field: string role = 4;
    */
   role: string;
+
+  /**
+   * "google" (default) atau "email"
+   *
+   * @generated from field: string login_method = 5;
+   */
+  loginMethod: string;
+
+  /**
+   * wajib saat login_method == "email"
+   *
+   * @generated from field: string password = 6;
+   */
+  password: string;
 };
 
 /**
@@ -271,6 +311,191 @@ export const RemoveEmployeeResponseSchema: GenMessage<RemoveEmployeeResponse> = 
   messageDesc(file_pos_v1_employee, 10);
 
 /**
+ * @generated from message pos.v1.CreatePinRequest
+ */
+export type CreatePinRequest = Message<"pos.v1.CreatePinRequest"> & {
+  /**
+   * @generated from field: string pin = 1;
+   */
+  pin: string;
+};
+
+/**
+ * Describes the message pos.v1.CreatePinRequest.
+ * Use `create(CreatePinRequestSchema)` to create a new message.
+ */
+export const CreatePinRequestSchema: GenMessage<CreatePinRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_employee, 11);
+
+/**
+ * @generated from message pos.v1.CreatePinResponse
+ */
+export type CreatePinResponse = Message<"pos.v1.CreatePinResponse"> & {
+  /**
+   * @generated from field: bool ok = 1;
+   */
+  ok: boolean;
+};
+
+/**
+ * Describes the message pos.v1.CreatePinResponse.
+ * Use `create(CreatePinResponseSchema)` to create a new message.
+ */
+export const CreatePinResponseSchema: GenMessage<CreatePinResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_employee, 12);
+
+/**
+ * @generated from message pos.v1.VerifyPinRequest
+ */
+export type VerifyPinRequest = Message<"pos.v1.VerifyPinRequest"> & {
+  /**
+   * @generated from field: string pin = 1;
+   */
+  pin: string;
+};
+
+/**
+ * Describes the message pos.v1.VerifyPinRequest.
+ * Use `create(VerifyPinRequestSchema)` to create a new message.
+ */
+export const VerifyPinRequestSchema: GenMessage<VerifyPinRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_employee, 13);
+
+/**
+ * @generated from message pos.v1.VerifyPinResponse
+ */
+export type VerifyPinResponse = Message<"pos.v1.VerifyPinResponse"> & {
+  /**
+   * @generated from field: bool verified = 1;
+   */
+  verified: boolean;
+};
+
+/**
+ * Describes the message pos.v1.VerifyPinResponse.
+ * Use `create(VerifyPinResponseSchema)` to create a new message.
+ */
+export const VerifyPinResponseSchema: GenMessage<VerifyPinResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_employee, 14);
+
+/**
+ * @generated from message pos.v1.ResetEmployeePinRequest
+ */
+export type ResetEmployeePinRequest = Message<"pos.v1.ResetEmployeePinRequest"> & {
+  /**
+   * @generated from field: string employee_id = 1;
+   */
+  employeeId: string;
+};
+
+/**
+ * Describes the message pos.v1.ResetEmployeePinRequest.
+ * Use `create(ResetEmployeePinRequestSchema)` to create a new message.
+ */
+export const ResetEmployeePinRequestSchema: GenMessage<ResetEmployeePinRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_employee, 15);
+
+/**
+ * @generated from message pos.v1.ResetEmployeePinResponse
+ */
+export type ResetEmployeePinResponse = Message<"pos.v1.ResetEmployeePinResponse"> & {
+  /**
+   * @generated from field: bool ok = 1;
+   */
+  ok: boolean;
+};
+
+/**
+ * Describes the message pos.v1.ResetEmployeePinResponse.
+ * Use `create(ResetEmployeePinResponseSchema)` to create a new message.
+ */
+export const ResetEmployeePinResponseSchema: GenMessage<ResetEmployeePinResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_employee, 16);
+
+/**
+ * @generated from message pos.v1.ResetOwnPinRequest
+ */
+export type ResetOwnPinRequest = Message<"pos.v1.ResetOwnPinRequest"> & {
+  /**
+   * @generated from field: string current_password = 1;
+   */
+  currentPassword: string;
+
+  /**
+   * @generated from field: string google_credential = 2;
+   */
+  googleCredential: string;
+
+  /**
+   * @generated from field: string new_pin = 3;
+   */
+  newPin: string;
+};
+
+/**
+ * Describes the message pos.v1.ResetOwnPinRequest.
+ * Use `create(ResetOwnPinRequestSchema)` to create a new message.
+ */
+export const ResetOwnPinRequestSchema: GenMessage<ResetOwnPinRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_employee, 17);
+
+/**
+ * @generated from message pos.v1.ResetOwnPinResponse
+ */
+export type ResetOwnPinResponse = Message<"pos.v1.ResetOwnPinResponse"> & {
+  /**
+   * @generated from field: bool ok = 1;
+   */
+  ok: boolean;
+};
+
+/**
+ * Describes the message pos.v1.ResetOwnPinResponse.
+ * Use `create(ResetOwnPinResponseSchema)` to create a new message.
+ */
+export const ResetOwnPinResponseSchema: GenMessage<ResetOwnPinResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_employee, 18);
+
+/**
+ * @generated from message pos.v1.ResetEmployeePasswordRequest
+ */
+export type ResetEmployeePasswordRequest = Message<"pos.v1.ResetEmployeePasswordRequest"> & {
+  /**
+   * @generated from field: string employee_id = 1;
+   */
+  employeeId: string;
+
+  /**
+   * @generated from field: string new_password = 2;
+   */
+  newPassword: string;
+};
+
+/**
+ * Describes the message pos.v1.ResetEmployeePasswordRequest.
+ * Use `create(ResetEmployeePasswordRequestSchema)` to create a new message.
+ */
+export const ResetEmployeePasswordRequestSchema: GenMessage<ResetEmployeePasswordRequest> = /*@__PURE__*/
+  messageDesc(file_pos_v1_employee, 19);
+
+/**
+ * @generated from message pos.v1.ResetEmployeePasswordResponse
+ */
+export type ResetEmployeePasswordResponse = Message<"pos.v1.ResetEmployeePasswordResponse"> & {
+  /**
+   * @generated from field: pos.v1.Employee employee = 1;
+   */
+  employee?: Employee | undefined;
+};
+
+/**
+ * Describes the message pos.v1.ResetEmployeePasswordResponse.
+ * Use `create(ResetEmployeePasswordResponseSchema)` to create a new message.
+ */
+export const ResetEmployeePasswordResponseSchema: GenMessage<ResetEmployeePasswordResponse> = /*@__PURE__*/
+  messageDesc(file_pos_v1_employee, 20);
+
+/**
  * @generated from service pos.v1.EmployeeService
  */
 export const EmployeeService: GenService<{
@@ -313,6 +538,46 @@ export const EmployeeService: GenService<{
     methodKind: "unary";
     input: typeof RemoveEmployeeRequestSchema;
     output: typeof RemoveEmployeeResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.EmployeeService.CreatePin
+   */
+  createPin: {
+    methodKind: "unary";
+    input: typeof CreatePinRequestSchema;
+    output: typeof CreatePinResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.EmployeeService.VerifyPin
+   */
+  verifyPin: {
+    methodKind: "unary";
+    input: typeof VerifyPinRequestSchema;
+    output: typeof VerifyPinResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.EmployeeService.ResetEmployeePin
+   */
+  resetEmployeePin: {
+    methodKind: "unary";
+    input: typeof ResetEmployeePinRequestSchema;
+    output: typeof ResetEmployeePinResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.EmployeeService.ResetOwnPin
+   */
+  resetOwnPin: {
+    methodKind: "unary";
+    input: typeof ResetOwnPinRequestSchema;
+    output: typeof ResetOwnPinResponseSchema;
+  },
+  /**
+   * @generated from rpc pos.v1.EmployeeService.ResetEmployeePassword
+   */
+  resetEmployeePassword: {
+    methodKind: "unary";
+    input: typeof ResetEmployeePasswordRequestSchema;
+    output: typeof ResetEmployeePasswordResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_pos_v1_employee, 0);

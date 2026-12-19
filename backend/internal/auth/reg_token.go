@@ -22,6 +22,7 @@ type RegTokenData struct {
 	Email      string `json:"email"`
 	Name       string `json:"name"`
 	AvatarURL  string `json:"avatar_url"`
+	Subject    string `json:"subject,omitempty"`     // Google sub ID saat daftar dengan Google
 	AuthMethod string `json:"auth_method,omitempty"` // "google" atau "email"
 }
 

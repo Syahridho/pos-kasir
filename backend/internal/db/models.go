@@ -87,20 +87,28 @@ type DiscountProduct struct {
 }
 
 type Employee struct {
-	ID                uuid.UUID
-	Name              string
-	Email             string
-	Phone             string
-	Role              string
-	IsActive          bool
-	CreatedAt         pgtype.Timestamptz
-	Status            string
-	AvatarUrl         string
-	InvitedBy         pgtype.UUID
-	DeletedAt         pgtype.Timestamptz
-	StoreID           int32
-	PasswordHash      pgtype.Text
-	PasswordUpdatedAt pgtype.Timestamptz
+	ID                 uuid.UUID
+	Name               string
+	Email              string
+	Phone              string
+	Role               string
+	IsActive           bool
+	CreatedAt          pgtype.Timestamptz
+	Status             string
+	AvatarUrl          string
+	InvitedBy          pgtype.UUID
+	DeletedAt          pgtype.Timestamptz
+	StoreID            int32
+	PasswordHash       pgtype.Text
+	PasswordUpdatedAt  pgtype.Timestamptz
+	PinHash            pgtype.Text
+	PinUpdatedAt       pgtype.Timestamptz
+	PinResetAt         pgtype.Timestamptz
+	PinResetBy         pgtype.UUID
+	GoogleID           pgtype.Text
+	GoogleLinkedAt     pgtype.Timestamptz
+	InviteMethod       string
+	MustChangePassword bool
 }
 
 type LeaveRequest struct {

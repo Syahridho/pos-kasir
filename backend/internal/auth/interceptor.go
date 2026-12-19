@@ -2,15 +2,25 @@ package auth
 
 import (
 	"context"
+	"errors"
 
 	"connectrpc.com/connect"
 )
+
+// pinPendingAllowedProcedures adalah satu-satunya RPC yang boleh dipanggil saat sesi belum verifikasi PIN.
+var pinPendingAllowedProcedures = map[string]bool{
+	"/pos.v1.EmployeeService/VerifyPin":   true,
+	"/pos.v1.EmployeeService/ResetOwnPin": true,
+}
 
 var ownerOnlyProcedures = map[string]bool{
 	"/pos.v1.EmployeeService/ListEmployees":          true,
 	"/pos.v1.EmployeeService/CreateEmployee":         true,
 	"/pos.v1.EmployeeService/UpdateEmployee":         true,
 	"/pos.v1.EmployeeService/RemoveEmployee":         true,
+	"/pos.v1.EmployeeService/ResetEmployeePin":       true,
+	"/pos.v1.EmployeeService/ResetEmployeePassword":  true,
+	"/pos.v1.EmployeeService/ResetOwnPin":            true,
 	"/pos.v1.ProductService/CreateProduct":                  true,
 	"/pos.v1.ProductService/UpdateProduct":                  true,
 	"/pos.v1.ProductService/ArchiveProduct":                 true,
@@ -68,7 +78,11 @@ func NewRBACInterceptor() connect.Interceptor {
 
 func (i *rbacInterceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-		if ownerOnlyProcedures[req.Spec().Procedure] {
+		proc := req.Spec().Procedure
+		if IsPinPending(ctx) && !pinPendingAllowedProcedures[proc] {
+			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("verifikasi PIN diperlukan sebelum melanjutkan"))
+		}
+		if ownerOnlyProcedures[proc] {
 			if err := RequireOwner(ctx); err != nil {
 				return nil, err
 			}
@@ -83,7 +97,11 @@ func (i *rbacInterceptor) WrapStreamingClient(next connect.StreamingClientFunc) 
 
 func (i *rbacInterceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
 	return func(ctx context.Context, conn connect.StreamingHandlerConn) error {
-		if ownerOnlyProcedures[conn.Spec().Procedure] {
+		proc := conn.Spec().Procedure
+		if IsPinPending(ctx) && !pinPendingAllowedProcedures[proc] {
+			return connect.NewError(connect.CodePermissionDenied, errors.New("verifikasi PIN diperlukan sebelum melanjutkan"))
+		}
+		if ownerOnlyProcedures[proc] {
 			if err := RequireOwner(ctx); err != nil {
 				return err
 			}

@@ -16,12 +16,38 @@ import (
 )
 
 type contextKey struct{}
+type sessionMetaKey struct{}
 
 var employeeKey contextKey
+
+type sessionMeta struct {
+	tokenHash  string
+	pinPending bool
+}
 
 // WithEmployee menaruh karyawan di context (dipakai middleware dan test).
 func WithEmployee(ctx context.Context, emp db.Employee) context.Context {
 	return context.WithValue(ctx, employeeKey, emp)
+}
+
+// WithSessionMeta menaruh hash token sesi dan status verifikasi PIN di context.
+func WithSessionMeta(ctx context.Context, tokenHash string, pinPending bool) context.Context {
+	return context.WithValue(ctx, sessionMetaKey{}, sessionMeta{
+		tokenHash:  tokenHash,
+		pinPending: pinPending,
+	})
+}
+
+// SessionTokenHashFromContext mengembalikan hash token sesi aktif di context.
+func SessionTokenHashFromContext(ctx context.Context) string {
+	meta, _ := ctx.Value(sessionMetaKey{}).(sessionMeta)
+	return meta.tokenHash
+}
+
+// IsPinPending mengembalikan true apabila sesi masih menunggu verifikasi PIN.
+func IsPinPending(ctx context.Context) bool {
+	meta, _ := ctx.Value(sessionMetaKey{}).(sessionMeta)
+	return meta.pinPending
 }
 
 // FromContext mengembalikan karyawan pemilik sesi yang sedang login.
@@ -59,7 +85,8 @@ func RequireSession(store Store, sessions SessionManager, next http.Handler) htt
 			unauthenticated(w)
 			return
 		}
-		empID, err := sessions.GetSessionEmployeeID(r.Context(), hashToken(c.Value))
+		tokenHash := hashToken(c.Value)
+		empID, err := sessions.GetSessionEmployeeID(r.Context(), tokenHash)
 		if err != nil {
 			unauthenticated(w)
 			return
@@ -70,7 +97,31 @@ func RequireSession(store Store, sessions SessionManager, next http.Handler) htt
 			return
 		}
 
-		next.ServeHTTP(w, r.WithContext(WithEmployee(r.Context(), emp)))
+		pinPending := false
+		if psm, ok := sessions.(PinSessionManager); ok {
+			pending, pErr := psm.IsSessionPinPending(r.Context(), tokenHash)
+			if pErr != nil {
+				// Fail closed bila Redis gagal dicek dan user memang punya PIN.
+				pinPending = emp.PinHash.Valid && emp.PinHash.String != ""
+			} else {
+				pinPending = pending && emp.PinHash.Valid && emp.PinHash.String != ""
+			}
+		}
+
+		ctx := WithEmployee(r.Context(), emp)
+		ctx = WithSessionMeta(ctx, tokenHash, pinPending)
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+// RequirePinVerifiedHTTP menolak endpoint HTTP terproteksi (mis. upload/attachment) bila sesi belum verifikasi PIN.
+func RequirePinVerifiedHTTP(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if IsPinPending(r.Context()) {
+			writeJSON(w, http.StatusForbidden, errorBody{Error: "Verifikasi PIN diperlukan sebelum melanjutkan."})
+			return
+		}
+		next.ServeHTTP(w, r)
 	})
 }
 

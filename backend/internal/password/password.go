@@ -15,8 +15,9 @@ import (
 )
 
 const (
-	MinLength = 10
-	MaxLength = 128
+	MinLength        = 10
+	InitialMinLength = 8
+	MaxLength        = 128
 
 	DefaultMemory      uint32 = 64 * 1024 // 64 MiB
 	DefaultIterations  uint32 = 2
@@ -81,9 +82,18 @@ var commonPasswords = map[string]struct{}{
 // Validate memeriksa panjang minimal/maksimal password serta daftar password umum.
 // Sengaja tidak mewajibkan simbol agar tetap ramah pengguna (sesuai panduan NIST SP 800-63B).
 func Validate(pw string) error {
+	return validateWithMin(pw, MinLength)
+}
+
+// ValidateInitial memeriksa password awal yang dibuatkan owner untuk karyawan (minimal 8 karakter).
+func ValidateInitial(pw string) error {
+	return validateWithMin(pw, InitialMinLength)
+}
+
+func validateWithMin(pw string, minLen int) error {
 	n := utf8.RuneCountInString(pw)
-	if n < MinLength {
-		return fmt.Errorf("Password minimal %d karakter.", MinLength)
+	if n < minLen {
+		return fmt.Errorf("Password minimal %d karakter.", minLen)
 	}
 	if n > MaxLength {
 		return fmt.Errorf("Password maksimal %d karakter.", MaxLength)

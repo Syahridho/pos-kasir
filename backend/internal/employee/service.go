@@ -21,6 +21,7 @@ import (
 	"github.com/syahridho/pos/internal/auth"
 	"github.com/syahridho/pos/internal/db"
 	"github.com/syahridho/pos/internal/mailer"
+	"github.com/syahridho/pos/internal/password"
 )
 
 const (
@@ -70,16 +71,27 @@ func WithInviteMail(cfg InviteMailConfig) ServiceOption {
 }
 
 type Service struct {
-	q         Store
-	sessions  SessionRevoker
-	limiter   auth.RateLimiter
-	inviteCfg InviteMailConfig
+	q          Store
+	sessions   SessionRevoker
+	limiter    auth.RateLimiter
+	inviteCfg  InviteMailConfig
+	pinCfg     PinConfig
+	pwResetCfg PasswordResetConfig
 }
 
 func NewService(q Store, sessions SessionRevoker, limiter auth.RateLimiter, opts ...ServiceOption) *Service {
 	s := &Service{q: q, sessions: sessions, limiter: limiter}
 	if ts, ok := q.(InviteTokenStore); ok {
 		s.inviteCfg.TokenStore = ts
+	}
+	if ps, ok := q.(PinStore); ok {
+		s.pinCfg.Store = ps
+	}
+	if pwr, ok := q.(PasswordResetStore); ok {
+		s.pwResetCfg.Store = pwr
+	}
+	if psm, ok := sessions.(auth.PinSessionManager); ok {
+		s.pinCfg.PinSessions = psm
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -153,6 +165,41 @@ func (s *Service) CreateEmployee(
 		return nil, invalid("role harus owner atau cashier")
 	}
 
+	loginMethod := strings.ToLower(strings.TrimSpace(req.Msg.LoginMethod))
+	if loginMethod == "" {
+		loginMethod = "google"
+	}
+	if loginMethod != "google" && loginMethod != "email" {
+		return nil, invalid("metode login harus google atau email")
+	}
+
+	var (
+		pwHash             pgtype.Text
+		status             = "pending"
+		mustChangePassword = false
+	)
+	if loginMethod == "email" {
+		if err := password.ValidateInitial(req.Msg.Password); err != nil {
+			return nil, invalid(err.Error())
+		}
+		hasher := s.effectiveHasher()
+		if hasher == nil {
+			return nil, connect.NewError(connect.CodeInternal, errors.New("layanan password belum tersedia"))
+		}
+		hashed, hErr := hasher.Hash(ctx, req.Msg.Password)
+		if errors.Is(hErr, password.ErrBusy) {
+			return nil, connect.NewError(connect.CodeUnavailable, errors.New("layanan sedang sibuk, coba lagi sebentar"))
+		}
+		if hErr != nil {
+			return nil, connect.NewError(connect.CodeInternal, errors.New("gagal memproses password"))
+		}
+		pwHash = pgtype.Text{String: hashed, Valid: true}
+		status = "active"
+		mustChangePassword = true
+	} else if req.Msg.Password != "" {
+		return nil, invalid("password hanya digunakan untuk metode login email")
+	}
+
 	// Cek keunikan email lintas toko tanpa membocorkan nama toko lain.
 	if existing, gErr := s.q.GetEmployeeByEmail(ctx, email); gErr == nil {
 		if existing.StoreID != storeID {
@@ -164,14 +211,17 @@ func (s *Service) CreateEmployee(
 	}
 
 	emp, err := s.q.CreateEmployee(ctx, db.CreateEmployeeParams{
-		StoreID:   storeID,
-		Name:      strings.TrimSpace(req.Msg.Name),
-		Email:     email,
-		Phone:     strings.TrimSpace(req.Msg.Phone),
-		Role:      role,
-		Status:    "pending",
-		IsActive:  true,
-		InvitedBy: pgtype.UUID{Bytes: caller.ID, Valid: caller.ID != uuid.Nil},
+		StoreID:            storeID,
+		Name:               strings.TrimSpace(req.Msg.Name),
+		Email:              email,
+		Phone:              strings.TrimSpace(req.Msg.Phone),
+		Role:               role,
+		Status:             status,
+		IsActive:           true,
+		InvitedBy:          pgtype.UUID{Bytes: caller.ID, Valid: caller.ID != uuid.Nil},
+		InviteMethod:       loginMethod,
+		PasswordHash:       pwHash,
+		MustChangePassword: mustChangePassword,
 	})
 	if isUniqueViolation(err) {
 		if existing, gErr := s.q.GetEmployeeByEmail(ctx, email); gErr == nil && existing.StoreID != storeID {
@@ -183,14 +233,24 @@ func (s *Service) CreateEmployee(
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
-	// K9: Kirim email undangan (token 72 jam) secara asinkron tanpa membocorkan tautan ke owner.
-	s.enqueueInviteEmail(ctx, emp, "")
+	if loginMethod == "google" {
+		// Metode Google tetap mengirim pemberitahuan tanpa tautan password;
+		// karyawan akan aktif saat login Google pertama kali.
+		s.enqueueInviteEmail(ctx, emp, "")
+	} else {
+		log.Printf("security event=employee_created_with_password employee_id=%s store_id=%d actor_id=%s",
+			emp.ID, storeID, caller.ID)
+	}
 
 	return connect.NewResponse(&posv1.CreateEmployeeResponse{Employee: toProto(emp)}), nil
 }
 
 func (s *Service) enqueueInviteEmail(ctx context.Context, emp db.Employee, clientIP string) {
-	if s.inviteCfg.Mailer == nil || s.inviteCfg.TokenStore == nil {
+	if s.inviteCfg.Mailer == nil {
+		return
+	}
+	method := auth.NormalizeInviteMethod(emp.InviteMethod)
+	if method == "email" && s.inviteCfg.TokenStore == nil {
 		return
 	}
 	if !auth.CheckEmailSendRateLimit(
@@ -203,6 +263,10 @@ func (s *Service) enqueueInviteEmail(ctx context.Context, emp db.Employee, clien
 		s.inviteCfg.MailLimitPerIPHour,
 	) {
 		log.Printf("security event=mail_rate_limited kind=invite employee_id=%s store_id=%d", emp.ID, emp.StoreID)
+		return
+	}
+	if method == "google" {
+		_ = s.inviteCfg.Mailer.Enqueue(mailer.BuildGoogleInviteEmail(s.inviteCfg.AppBaseURL, emp.Email))
 		return
 	}
 	empUUID := pgtype.UUID{Bytes: emp.ID, Valid: true}
@@ -423,14 +487,18 @@ func toProto(e db.Employee) *posv1.Employee {
 		createdAt = e.CreatedAt.Time.Format(time.RFC3339)
 	}
 	return &posv1.Employee{
-		Id:        e.ID.String(),
-		Name:      e.Name,
-		Email:     e.Email,
-		Phone:     e.Phone,
-		Role:      e.Role,
-		IsActive:  e.IsActive,
-		Status:    e.Status,
-		AvatarUrl: e.AvatarUrl,
-		CreatedAt: createdAt,
+		Id:                 e.ID.String(),
+		Name:               e.Name,
+		Email:              e.Email,
+		Phone:              e.Phone,
+		Role:               e.Role,
+		IsActive:           e.IsActive,
+		Status:             e.Status,
+		AvatarUrl:          e.AvatarUrl,
+		CreatedAt:          createdAt,
+		HasPin:             e.PinHash.Valid && e.PinHash.String != "",
+		LoginMethods:       auth.ComputeLoginMethods(e),
+		InviteMethod:       auth.NormalizeInviteMethod(e.InviteMethod),
+		MustChangePassword: e.MustChangePassword,
 	}
 }

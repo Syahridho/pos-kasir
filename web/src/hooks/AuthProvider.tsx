@@ -220,7 +220,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const markPasswordConfigured = useCallback(() => {
-    setEmployee((prev) => (prev ? { ...prev, hasPassword: true } : prev));
+    setEmployee((prev) =>
+      prev ? { ...prev, hasPassword: true, mustChangePassword: false } : prev,
+    );
+  }, []);
+
+  const markPinCreated = useCallback(() => {
+    setEmployee((prev) =>
+      prev ? { ...prev, hasPin: true, pinVerified: true } : prev,
+    );
+  }, []);
+
+  const markPinVerified = useCallback(() => {
+    setEmployee((prev) => (prev ? { ...prev, pinVerified: true } : prev));
   }, []);
 
   const completeRegistration = useCallback(
@@ -346,6 +358,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signOut,
         setEmailPendingRegistration,
         markPasswordConfigured,
+        markPinCreated,
+        markPinVerified,
         completeRegistration,
         cancelRegistration,
         dismissOnboarding,

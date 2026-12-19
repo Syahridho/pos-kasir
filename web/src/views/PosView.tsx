@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { ShoppingCart } from "lucide-react";
+import { KeyRound, ShoppingCart } from "lucide-react";
 
 import { CartBadge } from "@/components/atoms/CartBadge";
 import { CartPanel } from "@/components/organisms/CartPanel";
+import { CreatePinDialog } from "@/components/organisms/CreatePinDialog";
 import { PaymentMethodDialog } from "@/components/organisms/PaymentMethodDialog";
 import type { PrintReceiptProps } from "@/components/organisms/PrintReceiptSection";
 import {
@@ -126,6 +127,10 @@ type PosViewProps = {
   onCreateQris: () => Promise<DynamicQrisSession>;
   onConfirmQris: (transactionId: string, proofId?: string) => void;
   onClearCart: () => void;
+  showCreatePinAlert?: boolean;
+  createPinDialogOpen?: boolean;
+  onCreatePinDialogChange?: (open: boolean) => void;
+  onCreatePin?: (pin: string) => Promise<void>;
 };
 
 export function PosView({
@@ -209,6 +214,10 @@ export function PosView({
   onCreateQris,
   onConfirmQris,
   onClearCart,
+  showCreatePinAlert = false,
+  createPinDialogOpen = false,
+  onCreatePinDialogChange,
+  onCreatePin,
 }: PosViewProps) {
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const [cartOpen, setCartOpen] = useState(false);
@@ -398,6 +407,32 @@ export function PosView({
             {isShiftLoading && (
               <div className="flex justify-end">{cartButton}</div>
             )}
+            {showCreatePinAlert && onCreatePinDialogChange && (
+              <div
+                role="alert"
+                className="flex min-w-0 flex-col items-stretch gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-950 dark:border-amber-400/35 dark:bg-amber-500/15 dark:text-amber-100 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="flex min-w-0 items-start gap-2.5 sm:items-center">
+                  <KeyRound
+                    aria-hidden="true"
+                    className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-300 sm:mt-0"
+                  />
+                  <span className="min-w-0 leading-relaxed">
+                    Anda belum membuat PIN keamanan 6 angka. Buat PIN untuk
+                    melindungi akun Anda saat masuk.
+                  </span>
+                </div>
+                <Button
+                  type="button"
+                  disabled={isOffline}
+                  title={isOffline ? "Butuh internet" : undefined}
+                  onClick={() => onCreatePinDialogChange(true)}
+                  className="h-9 w-full shrink-0 px-4 sm:w-auto"
+                >
+                  Buat PIN
+                </Button>
+              </div>
+            )}
           {staleProductsWarning && (
             <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
               {staleProductsWarning}
@@ -554,6 +589,13 @@ export function PosView({
         onPrint={onReprint}
         onClose={onCloseSuccessDialog}
       />
+      {onCreatePinDialogChange && onCreatePin && (
+        <CreatePinDialog
+          open={createPinDialogOpen}
+          onOpenChange={onCreatePinDialogChange}
+          onSubmit={onCreatePin}
+        />
+      )}
     </>
   );
 }

@@ -22,18 +22,22 @@ const (
 )
 
 type Employee struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Email         string                 `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
-	Phone         string                 `protobuf:"bytes,4,opt,name=phone,proto3" json:"phone,omitempty"`
-	Role          string                 `protobuf:"bytes,5,opt,name=role,proto3" json:"role,omitempty"` // "owner" atau "cashier"
-	IsActive      bool                   `protobuf:"varint,6,opt,name=is_active,json=isActive,proto3" json:"is_active,omitempty"`
-	Status        string                 `protobuf:"bytes,7,opt,name=status,proto3" json:"status,omitempty"` // "pending", "active", atau "inactive"
-	AvatarUrl     string                 `protobuf:"bytes,8,opt,name=avatar_url,json=avatarUrl,proto3" json:"avatar_url,omitempty"`
-	CreatedAt     string                 `protobuf:"bytes,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Id                 string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name               string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Email              string                 `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
+	Phone              string                 `protobuf:"bytes,4,opt,name=phone,proto3" json:"phone,omitempty"`
+	Role               string                 `protobuf:"bytes,5,opt,name=role,proto3" json:"role,omitempty"` // "owner" atau "cashier"
+	IsActive           bool                   `protobuf:"varint,6,opt,name=is_active,json=isActive,proto3" json:"is_active,omitempty"`
+	Status             string                 `protobuf:"bytes,7,opt,name=status,proto3" json:"status,omitempty"` // "pending", "active", atau "inactive"
+	AvatarUrl          string                 `protobuf:"bytes,8,opt,name=avatar_url,json=avatarUrl,proto3" json:"avatar_url,omitempty"`
+	CreatedAt          string                 `protobuf:"bytes,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	HasPin             bool                   `protobuf:"varint,10,opt,name=has_pin,json=hasPin,proto3" json:"has_pin,omitempty"`
+	LoginMethods       []string               `protobuf:"bytes,11,rep,name=login_methods,json=loginMethods,proto3" json:"login_methods,omitempty"`                      // metode login aktif yang terhubung ("email", "google")
+	InviteMethod       string                 `protobuf:"bytes,12,opt,name=invite_method,json=inviteMethod,proto3" json:"invite_method,omitempty"`                      // metode pilihan saat undangan ("google" atau "email")
+	MustChangePassword bool                   `protobuf:"varint,13,opt,name=must_change_password,json=mustChangePassword,proto3" json:"must_change_password,omitempty"` // wajib ganti password saat login pertama
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *Employee) Reset() {
@@ -127,6 +131,34 @@ func (x *Employee) GetCreatedAt() string {
 		return x.CreatedAt
 	}
 	return ""
+}
+
+func (x *Employee) GetHasPin() bool {
+	if x != nil {
+		return x.HasPin
+	}
+	return false
+}
+
+func (x *Employee) GetLoginMethods() []string {
+	if x != nil {
+		return x.LoginMethods
+	}
+	return nil
+}
+
+func (x *Employee) GetInviteMethod() string {
+	if x != nil {
+		return x.InviteMethod
+	}
+	return ""
+}
+
+func (x *Employee) GetMustChangePassword() bool {
+	if x != nil {
+		return x.MustChangePassword
+	}
+	return false
 }
 
 type GetMeRequest struct {
@@ -295,6 +327,8 @@ type CreateEmployeeRequest struct {
 	Email         string                 `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
 	Phone         string                 `protobuf:"bytes,3,opt,name=phone,proto3" json:"phone,omitempty"`
 	Role          string                 `protobuf:"bytes,4,opt,name=role,proto3" json:"role,omitempty"`
+	LoginMethod   string                 `protobuf:"bytes,5,opt,name=login_method,json=loginMethod,proto3" json:"login_method,omitempty"` // "google" (default) atau "email"
+	Password      string                 `protobuf:"bytes,6,opt,name=password,proto3" json:"password,omitempty"`                          // wajib saat login_method == "email"
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -353,6 +387,20 @@ func (x *CreateEmployeeRequest) GetPhone() string {
 func (x *CreateEmployeeRequest) GetRole() string {
 	if x != nil {
 		return x.Role
+	}
+	return ""
+}
+
+func (x *CreateEmployeeRequest) GetLoginMethod() string {
+	if x != nil {
+		return x.LoginMethod
+	}
+	return ""
+}
+
+func (x *CreateEmployeeRequest) GetPassword() string {
+	if x != nil {
+		return x.Password
 	}
 	return ""
 }
@@ -609,11 +657,475 @@ func (x *RemoveEmployeeResponse) GetEmployee() *Employee {
 	return nil
 }
 
+type CreatePinRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Pin           string                 `protobuf:"bytes,1,opt,name=pin,proto3" json:"pin,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreatePinRequest) Reset() {
+	*x = CreatePinRequest{}
+	mi := &file_pos_v1_employee_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreatePinRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreatePinRequest) ProtoMessage() {}
+
+func (x *CreatePinRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_employee_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreatePinRequest.ProtoReflect.Descriptor instead.
+func (*CreatePinRequest) Descriptor() ([]byte, []int) {
+	return file_pos_v1_employee_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *CreatePinRequest) GetPin() string {
+	if x != nil {
+		return x.Pin
+	}
+	return ""
+}
+
+type CreatePinResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ok            bool                   `protobuf:"varint,1,opt,name=ok,proto3" json:"ok,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreatePinResponse) Reset() {
+	*x = CreatePinResponse{}
+	mi := &file_pos_v1_employee_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreatePinResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreatePinResponse) ProtoMessage() {}
+
+func (x *CreatePinResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_employee_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreatePinResponse.ProtoReflect.Descriptor instead.
+func (*CreatePinResponse) Descriptor() ([]byte, []int) {
+	return file_pos_v1_employee_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *CreatePinResponse) GetOk() bool {
+	if x != nil {
+		return x.Ok
+	}
+	return false
+}
+
+type VerifyPinRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Pin           string                 `protobuf:"bytes,1,opt,name=pin,proto3" json:"pin,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VerifyPinRequest) Reset() {
+	*x = VerifyPinRequest{}
+	mi := &file_pos_v1_employee_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VerifyPinRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VerifyPinRequest) ProtoMessage() {}
+
+func (x *VerifyPinRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_employee_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VerifyPinRequest.ProtoReflect.Descriptor instead.
+func (*VerifyPinRequest) Descriptor() ([]byte, []int) {
+	return file_pos_v1_employee_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *VerifyPinRequest) GetPin() string {
+	if x != nil {
+		return x.Pin
+	}
+	return ""
+}
+
+type VerifyPinResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Verified      bool                   `protobuf:"varint,1,opt,name=verified,proto3" json:"verified,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VerifyPinResponse) Reset() {
+	*x = VerifyPinResponse{}
+	mi := &file_pos_v1_employee_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VerifyPinResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VerifyPinResponse) ProtoMessage() {}
+
+func (x *VerifyPinResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_employee_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VerifyPinResponse.ProtoReflect.Descriptor instead.
+func (*VerifyPinResponse) Descriptor() ([]byte, []int) {
+	return file_pos_v1_employee_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *VerifyPinResponse) GetVerified() bool {
+	if x != nil {
+		return x.Verified
+	}
+	return false
+}
+
+type ResetEmployeePinRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	EmployeeId    string                 `protobuf:"bytes,1,opt,name=employee_id,json=employeeId,proto3" json:"employee_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResetEmployeePinRequest) Reset() {
+	*x = ResetEmployeePinRequest{}
+	mi := &file_pos_v1_employee_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResetEmployeePinRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResetEmployeePinRequest) ProtoMessage() {}
+
+func (x *ResetEmployeePinRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_employee_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResetEmployeePinRequest.ProtoReflect.Descriptor instead.
+func (*ResetEmployeePinRequest) Descriptor() ([]byte, []int) {
+	return file_pos_v1_employee_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ResetEmployeePinRequest) GetEmployeeId() string {
+	if x != nil {
+		return x.EmployeeId
+	}
+	return ""
+}
+
+type ResetEmployeePinResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ok            bool                   `protobuf:"varint,1,opt,name=ok,proto3" json:"ok,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResetEmployeePinResponse) Reset() {
+	*x = ResetEmployeePinResponse{}
+	mi := &file_pos_v1_employee_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResetEmployeePinResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResetEmployeePinResponse) ProtoMessage() {}
+
+func (x *ResetEmployeePinResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_employee_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResetEmployeePinResponse.ProtoReflect.Descriptor instead.
+func (*ResetEmployeePinResponse) Descriptor() ([]byte, []int) {
+	return file_pos_v1_employee_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ResetEmployeePinResponse) GetOk() bool {
+	if x != nil {
+		return x.Ok
+	}
+	return false
+}
+
+type ResetOwnPinRequest struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	CurrentPassword  string                 `protobuf:"bytes,1,opt,name=current_password,json=currentPassword,proto3" json:"current_password,omitempty"`
+	GoogleCredential string                 `protobuf:"bytes,2,opt,name=google_credential,json=googleCredential,proto3" json:"google_credential,omitempty"`
+	NewPin           string                 `protobuf:"bytes,3,opt,name=new_pin,json=newPin,proto3" json:"new_pin,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *ResetOwnPinRequest) Reset() {
+	*x = ResetOwnPinRequest{}
+	mi := &file_pos_v1_employee_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResetOwnPinRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResetOwnPinRequest) ProtoMessage() {}
+
+func (x *ResetOwnPinRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_employee_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResetOwnPinRequest.ProtoReflect.Descriptor instead.
+func (*ResetOwnPinRequest) Descriptor() ([]byte, []int) {
+	return file_pos_v1_employee_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *ResetOwnPinRequest) GetCurrentPassword() string {
+	if x != nil {
+		return x.CurrentPassword
+	}
+	return ""
+}
+
+func (x *ResetOwnPinRequest) GetGoogleCredential() string {
+	if x != nil {
+		return x.GoogleCredential
+	}
+	return ""
+}
+
+func (x *ResetOwnPinRequest) GetNewPin() string {
+	if x != nil {
+		return x.NewPin
+	}
+	return ""
+}
+
+type ResetOwnPinResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ok            bool                   `protobuf:"varint,1,opt,name=ok,proto3" json:"ok,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResetOwnPinResponse) Reset() {
+	*x = ResetOwnPinResponse{}
+	mi := &file_pos_v1_employee_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResetOwnPinResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResetOwnPinResponse) ProtoMessage() {}
+
+func (x *ResetOwnPinResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_employee_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResetOwnPinResponse.ProtoReflect.Descriptor instead.
+func (*ResetOwnPinResponse) Descriptor() ([]byte, []int) {
+	return file_pos_v1_employee_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *ResetOwnPinResponse) GetOk() bool {
+	if x != nil {
+		return x.Ok
+	}
+	return false
+}
+
+type ResetEmployeePasswordRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	EmployeeId    string                 `protobuf:"bytes,1,opt,name=employee_id,json=employeeId,proto3" json:"employee_id,omitempty"`
+	NewPassword   string                 `protobuf:"bytes,2,opt,name=new_password,json=newPassword,proto3" json:"new_password,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResetEmployeePasswordRequest) Reset() {
+	*x = ResetEmployeePasswordRequest{}
+	mi := &file_pos_v1_employee_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResetEmployeePasswordRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResetEmployeePasswordRequest) ProtoMessage() {}
+
+func (x *ResetEmployeePasswordRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_employee_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResetEmployeePasswordRequest.ProtoReflect.Descriptor instead.
+func (*ResetEmployeePasswordRequest) Descriptor() ([]byte, []int) {
+	return file_pos_v1_employee_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ResetEmployeePasswordRequest) GetEmployeeId() string {
+	if x != nil {
+		return x.EmployeeId
+	}
+	return ""
+}
+
+func (x *ResetEmployeePasswordRequest) GetNewPassword() string {
+	if x != nil {
+		return x.NewPassword
+	}
+	return ""
+}
+
+type ResetEmployeePasswordResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Employee      *Employee              `protobuf:"bytes,1,opt,name=employee,proto3" json:"employee,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResetEmployeePasswordResponse) Reset() {
+	*x = ResetEmployeePasswordResponse{}
+	mi := &file_pos_v1_employee_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResetEmployeePasswordResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResetEmployeePasswordResponse) ProtoMessage() {}
+
+func (x *ResetEmployeePasswordResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_v1_employee_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResetEmployeePasswordResponse.ProtoReflect.Descriptor instead.
+func (*ResetEmployeePasswordResponse) Descriptor() ([]byte, []int) {
+	return file_pos_v1_employee_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ResetEmployeePasswordResponse) GetEmployee() *Employee {
+	if x != nil {
+		return x.Employee
+	}
+	return nil
+}
+
 var File_pos_v1_employee_proto protoreflect.FileDescriptor
 
 const file_pos_v1_employee_proto_rawDesc = "" +
 	"\n" +
-	"\x15pos/v1/employee.proto\x12\x06pos.v1\"\xe1\x01\n" +
+	"\x15pos/v1/employee.proto\x12\x06pos.v1\"\xf6\x02\n" +
 	"\bEmployee\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -625,18 +1137,25 @@ const file_pos_v1_employee_proto_rawDesc = "" +
 	"\n" +
 	"avatar_url\x18\b \x01(\tR\tavatarUrl\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\t \x01(\tR\tcreatedAt\"\x0e\n" +
+	"created_at\x18\t \x01(\tR\tcreatedAt\x12\x17\n" +
+	"\ahas_pin\x18\n" +
+	" \x01(\bR\x06hasPin\x12#\n" +
+	"\rlogin_methods\x18\v \x03(\tR\floginMethods\x12#\n" +
+	"\rinvite_method\x18\f \x01(\tR\finviteMethod\x120\n" +
+	"\x14must_change_password\x18\r \x01(\bR\x12mustChangePassword\"\x0e\n" +
 	"\fGetMeRequest\"=\n" +
 	"\rGetMeResponse\x12,\n" +
 	"\bemployee\x18\x01 \x01(\v2\x10.pos.v1.EmployeeR\bemployee\"\x16\n" +
 	"\x14ListEmployeesRequest\"G\n" +
 	"\x15ListEmployeesResponse\x12.\n" +
-	"\temployees\x18\x01 \x03(\v2\x10.pos.v1.EmployeeR\temployees\"k\n" +
+	"\temployees\x18\x01 \x03(\v2\x10.pos.v1.EmployeeR\temployees\"\xaa\x01\n" +
 	"\x15CreateEmployeeRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\x12\x14\n" +
 	"\x05phone\x18\x03 \x01(\tR\x05phone\x12\x12\n" +
-	"\x04role\x18\x04 \x01(\tR\x04role\"F\n" +
+	"\x04role\x18\x04 \x01(\tR\x04role\x12!\n" +
+	"\flogin_method\x18\x05 \x01(\tR\vloginMethod\x12\x1a\n" +
+	"\bpassword\x18\x06 \x01(\tR\bpassword\"F\n" +
 	"\x16CreateEmployeeResponse\x12,\n" +
 	"\bemployee\x18\x01 \x01(\v2\x10.pos.v1.EmployeeR\bemployee\"\x82\x01\n" +
 	"\x15UpdateEmployeeRequest\x12\x0e\n" +
@@ -650,13 +1169,43 @@ const file_pos_v1_employee_proto_rawDesc = "" +
 	"\x15RemoveEmployeeRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"F\n" +
 	"\x16RemoveEmployeeResponse\x12,\n" +
-	"\bemployee\x18\x01 \x01(\v2\x10.pos.v1.EmployeeR\bemployee2\x88\x03\n" +
+	"\bemployee\x18\x01 \x01(\v2\x10.pos.v1.EmployeeR\bemployee\"$\n" +
+	"\x10CreatePinRequest\x12\x10\n" +
+	"\x03pin\x18\x01 \x01(\tR\x03pin\"#\n" +
+	"\x11CreatePinResponse\x12\x0e\n" +
+	"\x02ok\x18\x01 \x01(\bR\x02ok\"$\n" +
+	"\x10VerifyPinRequest\x12\x10\n" +
+	"\x03pin\x18\x01 \x01(\tR\x03pin\"/\n" +
+	"\x11VerifyPinResponse\x12\x1a\n" +
+	"\bverified\x18\x01 \x01(\bR\bverified\":\n" +
+	"\x17ResetEmployeePinRequest\x12\x1f\n" +
+	"\vemployee_id\x18\x01 \x01(\tR\n" +
+	"employeeId\"*\n" +
+	"\x18ResetEmployeePinResponse\x12\x0e\n" +
+	"\x02ok\x18\x01 \x01(\bR\x02ok\"\x85\x01\n" +
+	"\x12ResetOwnPinRequest\x12)\n" +
+	"\x10current_password\x18\x01 \x01(\tR\x0fcurrentPassword\x12+\n" +
+	"\x11google_credential\x18\x02 \x01(\tR\x10googleCredential\x12\x17\n" +
+	"\anew_pin\x18\x03 \x01(\tR\x06newPin\"%\n" +
+	"\x13ResetOwnPinResponse\x12\x0e\n" +
+	"\x02ok\x18\x01 \x01(\bR\x02ok\"b\n" +
+	"\x1cResetEmployeePasswordRequest\x12\x1f\n" +
+	"\vemployee_id\x18\x01 \x01(\tR\n" +
+	"employeeId\x12!\n" +
+	"\fnew_password\x18\x02 \x01(\tR\vnewPassword\"M\n" +
+	"\x1dResetEmployeePasswordResponse\x12,\n" +
+	"\bemployee\x18\x01 \x01(\v2\x10.pos.v1.EmployeeR\bemployee2\x91\x06\n" +
 	"\x0fEmployeeService\x124\n" +
 	"\x05GetMe\x12\x14.pos.v1.GetMeRequest\x1a\x15.pos.v1.GetMeResponse\x12L\n" +
 	"\rListEmployees\x12\x1c.pos.v1.ListEmployeesRequest\x1a\x1d.pos.v1.ListEmployeesResponse\x12O\n" +
 	"\x0eCreateEmployee\x12\x1d.pos.v1.CreateEmployeeRequest\x1a\x1e.pos.v1.CreateEmployeeResponse\x12O\n" +
 	"\x0eUpdateEmployee\x12\x1d.pos.v1.UpdateEmployeeRequest\x1a\x1e.pos.v1.UpdateEmployeeResponse\x12O\n" +
-	"\x0eRemoveEmployee\x12\x1d.pos.v1.RemoveEmployeeRequest\x1a\x1e.pos.v1.RemoveEmployeeResponseB\x7f\n" +
+	"\x0eRemoveEmployee\x12\x1d.pos.v1.RemoveEmployeeRequest\x1a\x1e.pos.v1.RemoveEmployeeResponse\x12@\n" +
+	"\tCreatePin\x12\x18.pos.v1.CreatePinRequest\x1a\x19.pos.v1.CreatePinResponse\x12@\n" +
+	"\tVerifyPin\x12\x18.pos.v1.VerifyPinRequest\x1a\x19.pos.v1.VerifyPinResponse\x12U\n" +
+	"\x10ResetEmployeePin\x12\x1f.pos.v1.ResetEmployeePinRequest\x1a .pos.v1.ResetEmployeePinResponse\x12F\n" +
+	"\vResetOwnPin\x12\x1a.pos.v1.ResetOwnPinRequest\x1a\x1b.pos.v1.ResetOwnPinResponse\x12d\n" +
+	"\x15ResetEmployeePassword\x12$.pos.v1.ResetEmployeePasswordRequest\x1a%.pos.v1.ResetEmployeePasswordResponseB\x7f\n" +
 	"\n" +
 	"com.pos.v1B\rEmployeeProtoP\x01Z)github.com/syahridho/pos/gen/pos/v1;posv1\xa2\x02\x03PXX\xaa\x02\x06Pos.V1\xca\x02\x06Pos\\V1\xe2\x02\x12Pos\\V1\\GPBMetadata\xea\x02\aPos::V1b\x06proto3"
 
@@ -672,19 +1221,29 @@ func file_pos_v1_employee_proto_rawDescGZIP() []byte {
 	return file_pos_v1_employee_proto_rawDescData
 }
 
-var file_pos_v1_employee_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_pos_v1_employee_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_pos_v1_employee_proto_goTypes = []any{
-	(*Employee)(nil),               // 0: pos.v1.Employee
-	(*GetMeRequest)(nil),           // 1: pos.v1.GetMeRequest
-	(*GetMeResponse)(nil),          // 2: pos.v1.GetMeResponse
-	(*ListEmployeesRequest)(nil),   // 3: pos.v1.ListEmployeesRequest
-	(*ListEmployeesResponse)(nil),  // 4: pos.v1.ListEmployeesResponse
-	(*CreateEmployeeRequest)(nil),  // 5: pos.v1.CreateEmployeeRequest
-	(*CreateEmployeeResponse)(nil), // 6: pos.v1.CreateEmployeeResponse
-	(*UpdateEmployeeRequest)(nil),  // 7: pos.v1.UpdateEmployeeRequest
-	(*UpdateEmployeeResponse)(nil), // 8: pos.v1.UpdateEmployeeResponse
-	(*RemoveEmployeeRequest)(nil),  // 9: pos.v1.RemoveEmployeeRequest
-	(*RemoveEmployeeResponse)(nil), // 10: pos.v1.RemoveEmployeeResponse
+	(*Employee)(nil),                      // 0: pos.v1.Employee
+	(*GetMeRequest)(nil),                  // 1: pos.v1.GetMeRequest
+	(*GetMeResponse)(nil),                 // 2: pos.v1.GetMeResponse
+	(*ListEmployeesRequest)(nil),          // 3: pos.v1.ListEmployeesRequest
+	(*ListEmployeesResponse)(nil),         // 4: pos.v1.ListEmployeesResponse
+	(*CreateEmployeeRequest)(nil),         // 5: pos.v1.CreateEmployeeRequest
+	(*CreateEmployeeResponse)(nil),        // 6: pos.v1.CreateEmployeeResponse
+	(*UpdateEmployeeRequest)(nil),         // 7: pos.v1.UpdateEmployeeRequest
+	(*UpdateEmployeeResponse)(nil),        // 8: pos.v1.UpdateEmployeeResponse
+	(*RemoveEmployeeRequest)(nil),         // 9: pos.v1.RemoveEmployeeRequest
+	(*RemoveEmployeeResponse)(nil),        // 10: pos.v1.RemoveEmployeeResponse
+	(*CreatePinRequest)(nil),              // 11: pos.v1.CreatePinRequest
+	(*CreatePinResponse)(nil),             // 12: pos.v1.CreatePinResponse
+	(*VerifyPinRequest)(nil),              // 13: pos.v1.VerifyPinRequest
+	(*VerifyPinResponse)(nil),             // 14: pos.v1.VerifyPinResponse
+	(*ResetEmployeePinRequest)(nil),       // 15: pos.v1.ResetEmployeePinRequest
+	(*ResetEmployeePinResponse)(nil),      // 16: pos.v1.ResetEmployeePinResponse
+	(*ResetOwnPinRequest)(nil),            // 17: pos.v1.ResetOwnPinRequest
+	(*ResetOwnPinResponse)(nil),           // 18: pos.v1.ResetOwnPinResponse
+	(*ResetEmployeePasswordRequest)(nil),  // 19: pos.v1.ResetEmployeePasswordRequest
+	(*ResetEmployeePasswordResponse)(nil), // 20: pos.v1.ResetEmployeePasswordResponse
 }
 var file_pos_v1_employee_proto_depIdxs = []int32{
 	0,  // 0: pos.v1.GetMeResponse.employee:type_name -> pos.v1.Employee
@@ -692,21 +1251,32 @@ var file_pos_v1_employee_proto_depIdxs = []int32{
 	0,  // 2: pos.v1.CreateEmployeeResponse.employee:type_name -> pos.v1.Employee
 	0,  // 3: pos.v1.UpdateEmployeeResponse.employee:type_name -> pos.v1.Employee
 	0,  // 4: pos.v1.RemoveEmployeeResponse.employee:type_name -> pos.v1.Employee
-	1,  // 5: pos.v1.EmployeeService.GetMe:input_type -> pos.v1.GetMeRequest
-	3,  // 6: pos.v1.EmployeeService.ListEmployees:input_type -> pos.v1.ListEmployeesRequest
-	5,  // 7: pos.v1.EmployeeService.CreateEmployee:input_type -> pos.v1.CreateEmployeeRequest
-	7,  // 8: pos.v1.EmployeeService.UpdateEmployee:input_type -> pos.v1.UpdateEmployeeRequest
-	9,  // 9: pos.v1.EmployeeService.RemoveEmployee:input_type -> pos.v1.RemoveEmployeeRequest
-	2,  // 10: pos.v1.EmployeeService.GetMe:output_type -> pos.v1.GetMeResponse
-	4,  // 11: pos.v1.EmployeeService.ListEmployees:output_type -> pos.v1.ListEmployeesResponse
-	6,  // 12: pos.v1.EmployeeService.CreateEmployee:output_type -> pos.v1.CreateEmployeeResponse
-	8,  // 13: pos.v1.EmployeeService.UpdateEmployee:output_type -> pos.v1.UpdateEmployeeResponse
-	10, // 14: pos.v1.EmployeeService.RemoveEmployee:output_type -> pos.v1.RemoveEmployeeResponse
-	10, // [10:15] is the sub-list for method output_type
-	5,  // [5:10] is the sub-list for method input_type
-	5,  // [5:5] is the sub-list for extension type_name
-	5,  // [5:5] is the sub-list for extension extendee
-	0,  // [0:5] is the sub-list for field type_name
+	0,  // 5: pos.v1.ResetEmployeePasswordResponse.employee:type_name -> pos.v1.Employee
+	1,  // 6: pos.v1.EmployeeService.GetMe:input_type -> pos.v1.GetMeRequest
+	3,  // 7: pos.v1.EmployeeService.ListEmployees:input_type -> pos.v1.ListEmployeesRequest
+	5,  // 8: pos.v1.EmployeeService.CreateEmployee:input_type -> pos.v1.CreateEmployeeRequest
+	7,  // 9: pos.v1.EmployeeService.UpdateEmployee:input_type -> pos.v1.UpdateEmployeeRequest
+	9,  // 10: pos.v1.EmployeeService.RemoveEmployee:input_type -> pos.v1.RemoveEmployeeRequest
+	11, // 11: pos.v1.EmployeeService.CreatePin:input_type -> pos.v1.CreatePinRequest
+	13, // 12: pos.v1.EmployeeService.VerifyPin:input_type -> pos.v1.VerifyPinRequest
+	15, // 13: pos.v1.EmployeeService.ResetEmployeePin:input_type -> pos.v1.ResetEmployeePinRequest
+	17, // 14: pos.v1.EmployeeService.ResetOwnPin:input_type -> pos.v1.ResetOwnPinRequest
+	19, // 15: pos.v1.EmployeeService.ResetEmployeePassword:input_type -> pos.v1.ResetEmployeePasswordRequest
+	2,  // 16: pos.v1.EmployeeService.GetMe:output_type -> pos.v1.GetMeResponse
+	4,  // 17: pos.v1.EmployeeService.ListEmployees:output_type -> pos.v1.ListEmployeesResponse
+	6,  // 18: pos.v1.EmployeeService.CreateEmployee:output_type -> pos.v1.CreateEmployeeResponse
+	8,  // 19: pos.v1.EmployeeService.UpdateEmployee:output_type -> pos.v1.UpdateEmployeeResponse
+	10, // 20: pos.v1.EmployeeService.RemoveEmployee:output_type -> pos.v1.RemoveEmployeeResponse
+	12, // 21: pos.v1.EmployeeService.CreatePin:output_type -> pos.v1.CreatePinResponse
+	14, // 22: pos.v1.EmployeeService.VerifyPin:output_type -> pos.v1.VerifyPinResponse
+	16, // 23: pos.v1.EmployeeService.ResetEmployeePin:output_type -> pos.v1.ResetEmployeePinResponse
+	18, // 24: pos.v1.EmployeeService.ResetOwnPin:output_type -> pos.v1.ResetOwnPinResponse
+	20, // 25: pos.v1.EmployeeService.ResetEmployeePassword:output_type -> pos.v1.ResetEmployeePasswordResponse
+	16, // [16:26] is the sub-list for method output_type
+	6,  // [6:16] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_pos_v1_employee_proto_init() }
@@ -720,7 +1290,7 @@ func file_pos_v1_employee_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_pos_v1_employee_proto_rawDesc), len(file_pos_v1_employee_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

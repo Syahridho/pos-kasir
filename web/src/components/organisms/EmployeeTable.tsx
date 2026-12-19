@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { Mail, Trash2 } from "lucide-react";
+import { KeyRound, LockKeyhole, Mail, Trash2 } from "lucide-react";
 
+import { LoginMethodIcons } from "@/components/molecules/LoginMethodIcons";
+import { ResetEmployeePasswordDialog } from "@/components/organisms/ResetEmployeePasswordDialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -50,8 +52,11 @@ type EmployeeTableProps = {
   currentEmployeeId: string;
   removingId: string | null;
   resendingId?: string | null;
+  resettingPinId?: string | null;
   onRemove: (employee: Employee) => void;
   onResendInvite?: (employee: Employee) => void;
+  onResetPin?: (employee: Employee) => void;
+  onResetPassword?: (employee: Employee, newPassword: string) => Promise<void>;
 };
 
 export function EmployeeTable({
@@ -59,10 +64,15 @@ export function EmployeeTable({
   currentEmployeeId,
   removingId,
   resendingId = null,
+  resettingPinId = null,
   onRemove,
   onResendInvite,
+  onResetPin,
+  onResetPassword,
 }: EmployeeTableProps) {
   const [target, setTarget] = useState<Employee | null>(null);
+  const [resetPinTarget, setResetPinTarget] = useState<Employee | null>(null);
+  const [resetPwTarget, setResetPwTarget] = useState<Employee | null>(null);
 
   return (
     <>
@@ -74,6 +84,7 @@ export function EmployeeTable({
               <TableHead>Email</TableHead>
               <TableHead>Peran</TableHead>
               <TableHead>Status</TableHead>
+              <TableHead>Login</TableHead>
               <TableHead>Ditambahkan</TableHead>
               <TableHead className="text-right">Aksi</TableHead>
             </TableRow>
@@ -82,7 +93,7 @@ export function EmployeeTable({
             {employees.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={6}
+                  colSpan={7}
                   className="py-8 text-center text-sm text-muted-foreground"
                 >
                   Belum ada karyawan terdaftar.
@@ -120,29 +131,66 @@ export function EmployeeTable({
                     <TableCell>
                       <Badge variant={st.variant}>{st.label}</Badge>
                     </TableCell>
+                    <TableCell>
+                      <LoginMethodIcons
+                        status={emp.status}
+                        loginMethods={emp.loginMethods}
+                        inviteMethod={emp.inviteMethod}
+                      />
+                    </TableCell>
                     <TableCell className="text-muted-foreground">
                       {formatDate(emp.createdAt)}
                     </TableCell>
                     <TableCell className="text-right">
                       {!isSelf && emp.status !== "inactive" ? (
                         <div className="inline-flex items-center justify-end gap-1">
-                          {emp.status === "pending" && onResendInvite && (
+                          {emp.status === "pending" &&
+                            emp.inviteMethod !== "email" &&
+                            onResendInvite && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={resendingId === emp.id || isRemoving}
+                                onClick={() => onResendInvite(emp)}
+                              >
+                                <Mail className="size-4" />
+                                {resendingId === emp.id
+                                  ? "Mengirim..."
+                                  : "Kirim ulang"}
+                              </Button>
+                            )}
+                          {(emp.inviteMethod === "email" ||
+                            emp.loginMethods?.includes("email")) &&
+                            onResetPassword && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={isRemoving}
+                                onClick={() => setResetPwTarget(emp)}
+                              >
+                                <LockKeyhole className="size-4" />
+                                Reset password
+                              </Button>
+                            )}
+                          {emp.hasPin && onResetPin && (
                             <Button
                               variant="ghost"
                               size="sm"
-                              disabled={resendingId === emp.id || isRemoving}
-                              onClick={() => onResendInvite(emp)}
+                              disabled={
+                                resettingPinId === emp.id || isRemoving
+                              }
+                              onClick={() => setResetPinTarget(emp)}
                             >
-                              <Mail className="size-4" />
-                              {resendingId === emp.id
-                                ? "Mengirim..."
-                                : "Kirim ulang"}
+                              <KeyRound className="size-4" />
+                              {resettingPinId === emp.id
+                                ? "Mereset..."
+                                : "Reset PIN"}
                             </Button>
                           )}
                           <Button
                             variant="ghost"
                             size="sm"
-                            disabled={isRemoving}
+                            disabled={isRemoving || resettingPinId === emp.id}
                             onClick={() => setTarget(emp)}
                             className="text-destructive hover:text-destructive"
                           >
@@ -193,6 +241,46 @@ export function EmployeeTable({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <AlertDialog
+        open={resetPinTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setResetPinTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Reset PIN karyawan?</AlertDialogTitle>
+            <AlertDialogDescription>
+              PIN milik{" "}
+              <span className="font-medium text-foreground">
+                {resetPinTarget?.name || resetPinTarget?.email}
+              </span>{" "}
+              akan dihapus dan sesi aktifnya langsung dicabut. Karyawan perlu
+              masuk kembali lalu membuat PIN baru.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (resetPinTarget && onResetPin) onResetPin(resetPinTarget);
+                setResetPinTarget(null);
+              }}
+            >
+              Ya, reset PIN
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {onResetPassword && (
+        <ResetEmployeePasswordDialog
+          target={resetPwTarget}
+          onClose={() => setResetPwTarget(null)}
+          onConfirm={onResetPassword}
+        />
+      )}
     </>
   );
 }

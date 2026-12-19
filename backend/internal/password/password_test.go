@@ -38,6 +38,15 @@ func TestValidatePassword(t *testing.T) {
 	}
 }
 
+func TestValidateInitialPassword(t *testing.T) {
+	if err := ValidateInitial("pendek7"); err == nil {
+		t.Fatalf("7 karakter harus ditolak")
+	}
+	if err := ValidateInitial("Kopi88ab"); err != nil {
+		t.Fatalf("8 karakter valid seharusnya diterima: %v", err)
+	}
+}
+
 func TestHasherHashAndVerify(t *testing.T) {
 	h := NewHasher(2, DefaultParams())
 	ctx := context.Background()

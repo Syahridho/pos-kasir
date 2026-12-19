@@ -12,6 +12,10 @@ message Employee {
   string status = 7; // "pending", "active", atau "inactive"
   string avatar_url = 8;
   string created_at = 9;
+  bool has_pin = 10;
+  repeated string login_methods = 11; // metode login aktif yang terhubung ("email", "google")
+  string invite_method = 12;          // metode pilihan saat undangan ("google" atau "email")
+  bool must_change_password = 13;     // wajib ganti password saat login pertama
 }
 
 message GetMeRequest {}
@@ -29,6 +33,8 @@ message CreateEmployeeRequest {
   string email = 2;
   string phone = 3;
   string role = 4;
+  string login_method = 5; // "google" (default) atau "email"
+  string password = 6;     // wajib saat login_method == "email"
 }
 message CreateEmployeeResponse {
   Employee employee = 1;
@@ -52,10 +58,53 @@ message RemoveEmployeeResponse {
   Employee employee = 1;
 }
 
+message CreatePinRequest {
+  string pin = 1;
+}
+message CreatePinResponse {
+  bool ok = 1;
+}
+
+message VerifyPinRequest {
+  string pin = 1;
+}
+message VerifyPinResponse {
+  bool verified = 1;
+}
+
+message ResetEmployeePinRequest {
+  string employee_id = 1;
+}
+message ResetEmployeePinResponse {
+  bool ok = 1;
+}
+
+message ResetOwnPinRequest {
+  string current_password = 1;
+  string google_credential = 2;
+  string new_pin = 3;
+}
+message ResetOwnPinResponse {
+  bool ok = 1;
+}
+
+message ResetEmployeePasswordRequest {
+  string employee_id = 1;
+  string new_password = 2;
+}
+message ResetEmployeePasswordResponse {
+  Employee employee = 1;
+}
+
 service EmployeeService {
   rpc GetMe(GetMeRequest) returns (GetMeResponse);
   rpc ListEmployees(ListEmployeesRequest) returns (ListEmployeesResponse);
   rpc CreateEmployee(CreateEmployeeRequest) returns (CreateEmployeeResponse);
   rpc UpdateEmployee(UpdateEmployeeRequest) returns (UpdateEmployeeResponse);
   rpc RemoveEmployee(RemoveEmployeeRequest) returns (RemoveEmployeeResponse);
+  rpc CreatePin(CreatePinRequest) returns (CreatePinResponse);
+  rpc VerifyPin(VerifyPinRequest) returns (VerifyPinResponse);
+  rpc ResetEmployeePin(ResetEmployeePinRequest) returns (ResetEmployeePinResponse);
+  rpc ResetOwnPin(ResetOwnPinRequest) returns (ResetOwnPinResponse);
+  rpc ResetEmployeePassword(ResetEmployeePasswordRequest) returns (ResetEmployeePasswordResponse);
 }

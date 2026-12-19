@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
-import { getQrisProofPolicy, getReceipt, imageSrc } from "@/api";
+import { createPin, getQrisProofPolicy, getReceipt, imageSrc } from "@/api";
 import { useAppShell } from "@/hooks/useAppShell";
 import { useAuth } from "@/hooks/useAuth";
 import { useAvailableDiscounts } from "@/hooks/useAvailableDiscounts";
@@ -33,7 +33,8 @@ import type { TransactionSuccessData } from "@/lib/transactionSuccess";
 import { PosView } from "@/views/PosView";
 
 export function PosPage() {
-  const { employee, showOnboarding, dismissOnboarding } = useAuth();
+  const { employee, showOnboarding, dismissOnboarding, markPinCreated } =
+    useAuth();
   const navigate = useNavigate();
   const { isOffline, storeSettings, enqueueSale, setReceiptSettingsOpen } =
     useAppShell();
@@ -45,6 +46,7 @@ export function PosPage() {
   const [openShiftDialogOpen, setOpenShiftDialogOpen] = useState(false);
   const [cashMovementDialogOpen, setCashMovementDialogOpen] = useState(false);
   const [closeShiftDialogOpen, setCloseShiftDialogOpen] = useState(false);
+  const [createPinDialogOpen, setCreatePinDialogOpen] = useState(false);
   const autoPromptedShiftRef = useRef(false);
   const [lastSaleId, setLastSaleId] = useState<string | null>(null);
   const [lastLocalReceipt, setLastLocalReceipt] = useState<ReceiptData | null>(
@@ -499,6 +501,14 @@ export function PosPage() {
         clearCart();
         setCouponCode("");
         setSelectedDiscountId("");
+      }}
+      showCreatePinAlert={Boolean(employee && !employee.hasPin)}
+      createPinDialogOpen={createPinDialogOpen}
+      onCreatePinDialogChange={setCreatePinDialogOpen}
+      onCreatePin={async (pin) => {
+        await createPin(pin);
+        markPinCreated();
+        toast.success("PIN keamanan berhasil dibuat.");
       }}
     />
   );

@@ -55,7 +55,20 @@ WHERE lower(e.email) = lower($1)
   AND e.deleted_at IS NULL;
 
 -- name: CreateStoreOwner :one
-INSERT INTO employees (store_id, name, email, avatar_url, role, status, is_active, password_hash, password_updated_at)
+INSERT INTO employees (
+    store_id,
+    name,
+    email,
+    avatar_url,
+    role,
+    status,
+    is_active,
+    password_hash,
+    password_updated_at,
+    google_id,
+    google_linked_at,
+    invite_method
+)
 VALUES (
     $1,
     $2,
@@ -65,7 +78,10 @@ VALUES (
     'active',
     true,
     sqlc.narg(password_hash),
-    CASE WHEN sqlc.narg(password_hash)::text IS NOT NULL THEN now() ELSE NULL END
+    CASE WHEN sqlc.narg(password_hash)::text IS NOT NULL THEN now() ELSE NULL END,
+    sqlc.narg(google_id),
+    CASE WHEN sqlc.narg(google_id)::text IS NOT NULL THEN now() ELSE NULL END,
+    CASE WHEN sqlc.narg(password_hash)::text IS NOT NULL AND sqlc.narg(google_id)::text IS NULL THEN 'email' ELSE 'google' END
 )
 RETURNING *;
 
@@ -73,6 +89,7 @@ RETURNING *;
 UPDATE employees
 SET password_hash = $3,
     password_updated_at = now(),
+    must_change_password = false,
     status = CASE WHEN status = 'pending' THEN 'active' ELSE status END,
     is_active = CASE WHEN status = 'pending' THEN true ELSE is_active END
 WHERE id = $1
@@ -84,12 +101,26 @@ RETURNING *;
 -- name: UpdateEmployeePassword :one
 UPDATE employees
 SET password_hash = $3,
-    password_updated_at = now()
+    password_updated_at = now(),
+    must_change_password = false
 WHERE id = $1
   AND store_id = $2
   AND deleted_at IS NULL
   AND status = 'active'
   AND is_active = true
+RETURNING *;
+
+-- name: ResetEmployeePassword :one
+UPDATE employees
+SET password_hash = $3,
+    password_updated_at = now(),
+    must_change_password = true,
+    status = 'active',
+    is_active = true
+WHERE id = $1
+  AND store_id = $2
+  AND deleted_at IS NULL
+  AND status <> 'inactive'
 RETURNING *;
 
 -- name: ListEmployees :many
@@ -99,8 +130,17 @@ WHERE store_id = $1 AND deleted_at IS NULL
 ORDER BY created_at DESC, name;
 
 -- name: CreateEmployee :one
-INSERT INTO employees (store_id, name, email, phone, role, status, is_active, invited_by)
-VALUES ($1, $2, lower(sqlc.arg(email)), $3, $4, $5, $6, $7)
+INSERT INTO employees (
+    store_id, name, email, phone, role, status, is_active, invited_by, invite_method,
+    password_hash, password_updated_at, must_change_password
+)
+VALUES (
+    $1, $2, lower(sqlc.arg(email)), $3, $4, $5, $6, $7,
+    COALESCE(NULLIF(sqlc.arg(invite_method)::text, ''), 'google'),
+    sqlc.narg(password_hash),
+    CASE WHEN sqlc.narg(password_hash)::text IS NOT NULL THEN now() ELSE NULL END,
+    sqlc.arg(must_change_password)
+)
 RETURNING *;
 
 -- name: CreateOwner :exec
@@ -112,6 +152,11 @@ ON CONFLICT DO NOTHING;
 UPDATE employees
 SET name = CASE WHEN btrim(name) = '' THEN $3 ELSE name END,
     avatar_url = CASE WHEN sqlc.arg(avatar_url)::text <> '' THEN sqlc.arg(avatar_url)::text ELSE avatar_url END,
+    google_id = COALESCE(NULLIF(google_id, ''), NULLIF(sqlc.arg(google_id)::text, '')),
+    google_linked_at = CASE
+        WHEN google_linked_at IS NULL AND NULLIF(sqlc.arg(google_id)::text, '') IS NOT NULL THEN now()
+        ELSE google_linked_at
+    END,
     status = 'active',
     is_active = true
 WHERE id = $1 AND store_id = $2 AND deleted_at IS NULL AND status <> 'inactive'
@@ -147,4 +192,26 @@ WHERE e.id = $1
     NOT (e.role = 'owner' AND e.is_active)
     OR (SELECT count(*) FROM employees o WHERE o.store_id = e.store_id AND o.role = 'owner' AND o.is_active AND o.deleted_at IS NULL) > 1
   )
+RETURNING *;
+
+-- name: SetEmployeePin :one
+UPDATE employees
+SET pin_hash = $3,
+    pin_updated_at = now()
+WHERE id = $1
+  AND store_id = $2
+  AND deleted_at IS NULL
+  AND is_active = true
+  AND status = 'active'
+RETURNING *;
+
+-- name: ResetEmployeePin :one
+UPDATE employees
+SET pin_hash = NULL,
+    pin_updated_at = NULL,
+    pin_reset_at = now(),
+    pin_reset_by = $3
+WHERE id = $1
+  AND store_id = $2
+  AND deleted_at IS NULL
 RETURNING *;

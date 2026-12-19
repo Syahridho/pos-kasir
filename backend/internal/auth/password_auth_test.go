@@ -57,6 +57,9 @@ func (m *memPasswordStore) GetEmployee(_ context.Context, id uuid.UUID) (db.Empl
 		ID: r.ID, StoreID: r.StoreID, Name: r.Name, Email: r.Email, Phone: r.Phone,
 		Role: r.Role, IsActive: r.IsActive, Status: r.Status, AvatarUrl: r.AvatarUrl,
 		PasswordHash: r.PasswordHash, PasswordUpdatedAt: r.PasswordUpdatedAt,
+		PinHash: r.PinHash, PinUpdatedAt: r.PinUpdatedAt,
+		GoogleID: r.GoogleID, GoogleLinkedAt: r.GoogleLinkedAt, InviteMethod: r.InviteMethod,
+		MustChangePassword: r.MustChangePassword,
 	}, nil
 }
 
@@ -85,10 +88,15 @@ func (m *memPasswordStore) ActivateEmployeeFromGoogle(_ context.Context, arg db.
 	if arg.AvatarUrl != "" {
 		r.AvatarUrl = arg.AvatarUrl
 	}
+	if arg.GoogleID != "" && (!r.GoogleID.Valid || r.GoogleID.String == "") {
+		r.GoogleID = pgtype.Text{String: arg.GoogleID, Valid: true}
+		r.GoogleLinkedAt = pgtype.Timestamptz{Time: time.Now(), Valid: true}
+	}
 	return db.Employee{
 		ID: r.ID, StoreID: r.StoreID, Name: r.Name, Email: r.Email,
 		Role: r.Role, IsActive: r.IsActive, Status: r.Status, AvatarUrl: r.AvatarUrl,
-		PasswordHash: r.PasswordHash,
+		PasswordHash: r.PasswordHash, PinHash: r.PinHash,
+		GoogleID: r.GoogleID, GoogleLinkedAt: r.GoogleLinkedAt, InviteMethod: r.InviteMethod,
 	}, nil
 }
 
@@ -101,6 +109,7 @@ func (m *memPasswordStore) SetEmployeePassword(_ context.Context, arg db.SetEmpl
 	}
 	r.PasswordHash = arg.PasswordHash
 	r.PasswordUpdatedAt = pgtype.Timestamptz{Time: time.Now(), Valid: true}
+	r.MustChangePassword = false
 	if r.Status == "pending" {
 		r.Status = "active"
 		r.IsActive = true
@@ -120,6 +129,7 @@ func (m *memPasswordStore) UpdateEmployeePassword(_ context.Context, arg db.Upda
 	}
 	r.PasswordHash = arg.PasswordHash
 	r.PasswordUpdatedAt = pgtype.Timestamptz{Time: time.Now(), Valid: true}
+	r.MustChangePassword = false
 	return db.Employee{
 		ID: r.ID, StoreID: r.StoreID, Name: r.Name, Email: r.Email,
 		Role: r.Role, IsActive: r.IsActive, Status: r.Status, PasswordHash: r.PasswordHash,

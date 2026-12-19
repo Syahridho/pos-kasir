@@ -1,13 +1,17 @@
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { resendEmployeeInvite } from "@/api";
+import {
+  resendEmployeeInvite,
+  resetEmployeePassword,
+  resetEmployeePin,
+} from "@/api";
 import { useAppShell } from "@/hooks/useAppShell";
 import { useAuth } from "@/hooks/useAuth";
 import { useEmployees } from "@/hooks/useEmployees";
 import { useWorkSchedule } from "@/hooks/useWorkSchedule";
 import { useWorkScheduleSettings } from "@/hooks/useWorkScheduleSettings";
-import type { Employee } from "@/lib/auth";
+import type { Employee, LoginMethod } from "@/lib/auth";
 import { errorText } from "@/lib/pos";
 import { EmployeesView } from "@/views/EmployeesView";
 
@@ -17,6 +21,7 @@ export function EmployeesPage() {
   const isOwner = employee?.role === "owner";
   const [dialogOpen, setDialogOpen] = useState(false);
   const [resendingId, setResendingId] = useState<string | null>(null);
+  const [resettingPinId, setResettingPinId] = useState<string | null>(null);
 
   const empState = useEmployees();
   const {
@@ -27,11 +32,20 @@ export function EmployeesPage() {
   } = useWorkScheduleSettings();
   const sched = useWorkSchedule(workSettings.scheduleEnabled, isOffline);
 
-  const handleAddEmployee = async (email: string, name?: string) => {
+  const handleAddEmployee = async (
+    email: string,
+    name?: string,
+    loginMethod: LoginMethod = "google",
+    password?: string,
+  ) => {
     try {
-      await empState.addEmployee(email, name);
+      await empState.addEmployee(email, name, loginMethod, password);
       setDialogOpen(false);
-      toast.success(`Karyawan ${email} berhasil ditambahkan.`);
+      toast.success(
+        loginMethod === "email"
+          ? `Karyawan ${email} ditambahkan dan langsung aktif.`
+          : `Karyawan ${email} berhasil ditambahkan.`,
+      );
     } catch (e) {
       const msg = errorText(e);
       toast.error(msg);
@@ -60,6 +74,29 @@ export function EmployeesPage() {
     }
   };
 
+  const handleResetPin = async (target: Employee) => {
+    setResettingPinId(target.id);
+    try {
+      await resetEmployeePin(target.id);
+      toast.success(
+        `PIN ${target.name || target.email} direset. Karyawan harus masuk lagi dan membuat PIN baru.`,
+      );
+      void empState.retryLoad();
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setResettingPinId(null);
+    }
+  };
+
+  const handleResetPassword = async (target: Employee, newPassword: string) => {
+    await resetEmployeePassword(target.id, newPassword);
+    toast.success(
+      `Password ${target.name || target.email} berhasil direset. Sesi aktif karyawan dicabut.`,
+    );
+    void empState.retryLoad();
+  };
+
   return (
     <EmployeesView
       isOwner={isOwner}
@@ -72,6 +109,7 @@ export function EmployeesPage() {
       isSubmitting={empState.isSubmitting}
       removingId={empState.removingId}
       resendingId={resendingId}
+      resettingPinId={resettingPinId}
       onDialogOpenChange={setDialogOpen}
       onAddEmployee={handleAddEmployee}
       onRemoveEmployee={(target) => {
@@ -80,6 +118,10 @@ export function EmployeesPage() {
       onResendInvite={(target) => {
         void handleResendInvite(target);
       }}
+      onResetPin={(target) => {
+        void handleResetPin(target);
+      }}
+      onResetPassword={handleResetPassword}
       onRetryLoad={() => {
         void empState.retryLoad();
       }}

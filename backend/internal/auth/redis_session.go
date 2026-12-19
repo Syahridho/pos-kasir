@@ -64,6 +64,7 @@ func (m *RedisSessionManager) DeleteSession(ctx context.Context, tokenHash strin
 	}
 	pipe := m.client.TxPipeline()
 	pipe.Del(ctx, sessionKey(tokenHash))
+	pipe.Del(ctx, pinPendingKey(tokenHash))
 	if empID, parseErr := uuid.Parse(empIDStr); parseErr == nil {
 		pipe.SRem(ctx, employeeSessionsKey(empID), tokenHash)
 	}
@@ -80,6 +81,7 @@ func (m *RedisSessionManager) DeleteSessionsByEmployee(ctx context.Context, empl
 	pipe := m.client.TxPipeline()
 	for _, h := range hashes {
 		pipe.Del(ctx, sessionKey(h))
+		pipe.Del(ctx, pinPendingKey(h))
 	}
 	pipe.Del(ctx, empKey)
 	_, err = pipe.Exec(ctx)

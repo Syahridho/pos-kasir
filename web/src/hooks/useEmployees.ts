@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { createEmployee, listEmployees, removeEmployee } from "@/api";
-import type { Employee } from "@/lib/auth";
+import type { Employee, LoginMethod } from "@/lib/auth";
 import { errorText } from "@/lib/pos";
 
 const EMP_STALE_MS = 60_000;
@@ -27,7 +27,9 @@ export function useEmployees() {
   const [employees, setEmployees] = useState<Employee[]>(
     () => memEmployees ?? [],
   );
-  const [isLoading, setIsLoading] = useState(() => memEmployees === null);
+  const [isLoading, setIsLoading] = useState(
+    () => !(memEmployees !== null && Date.now() - memEmployeesAt < EMP_STALE_MS),
+  );
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [removingId, setRemovingId] = useState<string | null>(null);
@@ -41,7 +43,6 @@ export function useEmployees() {
   useEffect(() => {
     let active = true;
     if (memEmployees !== null && Date.now() - memEmployeesAt < EMP_STALE_MS) {
-      setIsLoading(false);
       return () => {
         active = false;
       };
@@ -65,10 +66,21 @@ export function useEmployees() {
   }, []);
 
   const addEmployee = useCallback(
-    async (email: string, name?: string) => {
+    async (
+      email: string,
+      name?: string,
+      loginMethod: LoginMethod = "google",
+      password?: string,
+    ) => {
       setIsSubmitting(true);
       try {
-        const created = await createEmployee({ email, name, role: "cashier" });
+        const created = await createEmployee({
+          email,
+          name,
+          role: "cashier",
+          loginMethod,
+          password,
+        });
         await load();
         return created;
       } finally {

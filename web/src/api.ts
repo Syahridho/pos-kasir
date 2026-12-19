@@ -92,6 +92,21 @@ function normalizeStatus(status?: string): Employee["status"] {
   return "active";
 }
 
+function normalizeLoginMethods(methods?: string[]): Employee["loginMethods"] {
+  if (!methods || methods.length === 0) return [];
+  const out: NonNullable<Employee["loginMethods"]> = [];
+  for (const m of methods) {
+    if (m === "email" || m === "google") {
+      if (!out.includes(m)) out.push(m);
+    }
+  }
+  return out;
+}
+
+function normalizeInviteMethod(method?: string): Employee["inviteMethod"] {
+  return method === "email" ? "email" : "google";
+}
+
 function toEmployee(message: EmployeeMessage): Employee {
   return {
     id: message.id,
@@ -102,6 +117,10 @@ function toEmployee(message: EmployeeMessage): Employee {
     role: message.role === "owner" ? "owner" : "cashier",
     status: normalizeStatus(message.status),
     avatarUrl: message.avatarUrl,
+    hasPin: Boolean(message.hasPin),
+    mustChangePassword: Boolean(message.mustChangePassword),
+    loginMethods: normalizeLoginMethods(message.loginMethods),
+    inviteMethod: normalizeInviteMethod(message.inviteMethod),
     createdAt: message.createdAt,
   };
 }
@@ -109,6 +128,11 @@ function toEmployee(message: EmployeeMessage): Employee {
 type RawAuthEmployee = Partial<Employee> & {
   storeId?: number;
   hasPassword?: boolean;
+  hasPin?: boolean;
+  pinVerified?: boolean;
+  mustChangePassword?: boolean;
+  loginMethods?: string[];
+  inviteMethod?: string;
   alreadyRegistered?: boolean;
   error?: string;
 };
@@ -120,6 +144,7 @@ function parseAuthEmployee(
   if (!data.id) {
     throw new ApiError(httpStatus, "Respons autentikasi tidak valid.");
   }
+  const hasPin = Boolean(data.hasPin);
   return {
     id: data.id,
     storeId: Number(data.storeId) || 1,
@@ -130,6 +155,12 @@ function parseAuthEmployee(
     status: normalizeStatus(data.status),
     avatarUrl: data.avatarUrl ?? "",
     hasPassword: Boolean(data.hasPassword),
+    hasPin,
+    pinVerified:
+      typeof data.pinVerified === "boolean" ? data.pinVerified : !hasPin,
+    mustChangePassword: Boolean(data.mustChangePassword),
+    loginMethods: normalizeLoginMethods(data.loginMethods),
+    inviteMethod: normalizeInviteMethod(data.inviteMethod),
   };
 }
 
@@ -163,12 +194,28 @@ export async function createEmployee(input: {
   email: string;
   name?: string;
   role?: Employee["role"];
+  loginMethod?: Employee["inviteMethod"];
+  password?: string;
 }): Promise<Employee> {
   const response = await employeeClient.createEmployee({
     email: input.email,
     name: input.name ?? "",
     phone: "",
     role: input.role ?? "cashier",
+    loginMethod: input.loginMethod ?? "google",
+    password: input.password ?? "",
+  });
+  if (!response.employee) throw new Error("Data karyawan kosong.");
+  return toEmployee(response.employee);
+}
+
+export async function resetEmployeePassword(
+  employeeId: string,
+  newPassword: string,
+): Promise<Employee> {
+  const response = await employeeClient.resetEmployeePassword({
+    employeeId,
+    newPassword,
   });
   if (!response.employee) throw new Error("Data karyawan kosong.");
   return toEmployee(response.employee);
@@ -178,6 +225,30 @@ export async function removeEmployee(id: string): Promise<Employee> {
   const response = await employeeClient.removeEmployee({ id });
   if (!response.employee) throw new Error("Data karyawan kosong.");
   return toEmployee(response.employee);
+}
+
+export async function createPin(pin: string): Promise<void> {
+  await employeeClient.createPin({ pin });
+}
+
+export async function verifyPin(pin: string): Promise<void> {
+  await employeeClient.verifyPin({ pin });
+}
+
+export async function resetEmployeePin(employeeId: string): Promise<void> {
+  await employeeClient.resetEmployeePin({ employeeId });
+}
+
+export async function resetOwnPin(input: {
+  currentPassword?: string;
+  googleCredential?: string;
+  newPin: string;
+}): Promise<void> {
+  await employeeClient.resetOwnPin({
+    currentPassword: input.currentPassword ?? "",
+    googleCredential: input.googleCredential ?? "",
+    newPin: input.newPin,
+  });
 }
 
 export async function getReceipt(transactionId: string): Promise<ReceiptData> {

@@ -10,6 +10,7 @@ import (
 
 // GoogleProfile berisi identitas terverifikasi dari ID token Google.
 type GoogleProfile struct {
+	Subject   string
 	Email     string
 	Name      string
 	AvatarURL string
@@ -38,7 +39,17 @@ func (g *GoogleVerifier) Verify(ctx context.Context, credential string) (GoogleP
 	if err != nil {
 		return GoogleProfile{}, err
 	}
-	return profileFromClaims(payload.Claims)
+	prof, err := profileFromClaims(payload.Claims)
+	if err != nil {
+		return GoogleProfile{}, err
+	}
+	if prof.Subject == "" {
+		prof.Subject = strings.TrimSpace(payload.Subject)
+	}
+	if prof.Subject == "" {
+		return GoogleProfile{}, errors.New("identitas Google (sub) kosong")
+	}
+	return prof, nil
 }
 
 func profileFromClaims(claims map[string]any) (GoogleProfile, error) {
@@ -51,9 +62,11 @@ func profileFromClaims(claims map[string]any) (GoogleProfile, error) {
 	if email == "" {
 		return GoogleProfile{}, errors.New("email kosong")
 	}
+	sub, _ := claims["sub"].(string)
 	name, _ := claims["name"].(string)
 	picture, _ := claims["picture"].(string)
 	return GoogleProfile{
+		Subject:   strings.TrimSpace(sub),
 		Email:     email,
 		Name:      strings.TrimSpace(name),
 		AvatarURL: strings.TrimSpace(picture),

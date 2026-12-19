@@ -170,29 +170,69 @@ func NewHandlers(cfg Config, store Store, sessions SessionManager, verifier Toke
 }
 
 type employeeResponse struct {
-	ID                string `json:"id"`
-	StoreID           int32  `json:"storeId"`
-	Name              string `json:"name"`
-	Email             string `json:"email"`
-	Phone             string `json:"phone"`
-	Role              string `json:"role"`
-	Status            string `json:"status"`
-	AvatarURL         string `json:"avatarUrl"`
-	HasPassword       bool   `json:"hasPassword"`
-	AlreadyRegistered bool   `json:"alreadyRegistered,omitempty"`
+	ID                 string   `json:"id"`
+	StoreID            int32    `json:"storeId"`
+	Name               string   `json:"name"`
+	Email              string   `json:"email"`
+	Phone              string   `json:"phone"`
+	Role               string   `json:"role"`
+	Status             string   `json:"status"`
+	AvatarURL          string   `json:"avatarUrl"`
+	HasPassword        bool     `json:"hasPassword"`
+	HasPin             bool     `json:"hasPin"`
+	PinVerified        bool     `json:"pinVerified"`
+	MustChangePassword bool     `json:"mustChangePassword"`
+	LoginMethods       []string `json:"loginMethods"`
+	InviteMethod       string   `json:"inviteMethod"`
+	AlreadyRegistered  bool     `json:"alreadyRegistered,omitempty"`
+}
+
+// ComputeLoginMethods menurunkan daftar metode login aktif dari kolom nyata pada employees
+// tanpa pernah membocorkan hash password ataupun Google ID mentah.
+func ComputeLoginMethods(emp db.Employee) []string {
+	hasPassword := emp.PasswordHash.Valid && emp.PasswordHash.String != ""
+	hasGoogle := (emp.GoogleID.Valid && emp.GoogleID.String != "") ||
+		(emp.Status == "active" && !hasPassword && NormalizeInviteMethod(emp.InviteMethod) == "google")
+
+	methods := make([]string, 0, 2)
+	if hasPassword {
+		methods = append(methods, "email")
+	}
+	if hasGoogle {
+		methods = append(methods, "google")
+	}
+	return methods
+}
+
+// NormalizeInviteMethod menormalkan nilai invite_method ke "google" (default) atau "email".
+func NormalizeInviteMethod(raw string) string {
+	if strings.EqualFold(strings.TrimSpace(raw), "email") {
+		return "email"
+	}
+	return "google"
 }
 
 func toEmployeeResponse(emp db.Employee) employeeResponse {
+	return toEmployeeResponseWithPin(emp, false)
+}
+
+func toEmployeeResponseWithPin(emp db.Employee, pinPending bool) employeeResponse {
+	hasPin := emp.PinHash.Valid && emp.PinHash.String != ""
 	return employeeResponse{
-		ID:          emp.ID.String(),
-		StoreID:     emp.StoreID,
-		Name:        emp.Name,
-		Email:       emp.Email,
-		Phone:       emp.Phone,
-		Role:        emp.Role,
-		Status:      emp.Status,
-		AvatarURL:   emp.AvatarUrl,
-		HasPassword: emp.PasswordHash.Valid && emp.PasswordHash.String != "",
+		ID:                 emp.ID.String(),
+		StoreID:            emp.StoreID,
+		Name:               emp.Name,
+		Email:              emp.Email,
+		Phone:              emp.Phone,
+		Role:               emp.Role,
+		Status:             emp.Status,
+		AvatarURL:          emp.AvatarUrl,
+		HasPassword:        emp.PasswordHash.Valid && emp.PasswordHash.String != "",
+		HasPin:             hasPin,
+		PinVerified:        !hasPin || !pinPending,
+		MustChangePassword: emp.MustChangePassword,
+		LoginMethods:       ComputeLoginMethods(emp),
+		InviteMethod:       NormalizeInviteMethod(emp.InviteMethod),
 	}
 }
 
@@ -265,6 +305,7 @@ func (h *Handlers) Google(w http.ResponseWriter, r *http.Request) {
 			Email:      profile.Email,
 			Name:       profile.Name,
 			AvatarURL:  profile.AvatarURL,
+			Subject:    profile.Subject,
 			AuthMethod: "google",
 		}, RegTokenTTL); saveErr != nil {
 			writeJSON(w, http.StatusInternalServerError, errorBody{Error: "Gagal menyimpan sesi pendaftaran."})
@@ -291,13 +332,26 @@ func (h *Handlers) Google(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Saat login pertama kali (atau memperbarui foto), ubah status pending -> active dan isi profil Google.
-	if emp.Status == "pending" || (profile.AvatarURL != "" && emp.AvatarUrl != profile.AvatarURL) || (emp.Name == "" && profile.Name != "") {
+	// Tolak bila akun sudah tertaut ke identitas Google (sub) yang berbeda.
+	if profile.Subject != "" && emp.GoogleID.Valid && emp.GoogleID.String != "" && emp.GoogleID.String != profile.Subject {
+		log.Printf("security event=auth_login_failed method=google reason=google_sub_mismatch employee_id=%s store_id=%d ip=%s", emp.ID, emp.StoreID, clientIP)
+		writeJSON(w, http.StatusForbidden, errorBody{Error: "Akun Google tidak cocok dengan akun yang sudah terhubung."})
+		return
+	}
+
+	// Saat login pertama kali, menautkan metode Google ke akun email-saja, atau memperbarui profil Google,
+	// pastikan tetap memperbarui baris karyawan yang sama tanpa duplikasi.
+	needsGoogleUpdate := emp.Status == "pending" ||
+		(profile.Subject != "" && (!emp.GoogleID.Valid || emp.GoogleID.String == "")) ||
+		(profile.AvatarURL != "" && emp.AvatarUrl != profile.AvatarURL) ||
+		(emp.Name == "" && profile.Name != "")
+	if needsGoogleUpdate {
 		activated, actErr := h.store.ActivateEmployeeFromGoogle(r.Context(), db.ActivateEmployeeFromGoogleParams{
 			ID:        emp.ID,
 			StoreID:   emp.StoreID,
 			Name:      profile.Name,
 			AvatarUrl: profile.AvatarURL,
+			GoogleID:  profile.Subject,
 		})
 		if actErr != nil {
 			writeJSON(w, http.StatusInternalServerError, errorBody{Error: "Gagal mengaktifkan akun karyawan."})
@@ -350,6 +404,14 @@ func (h *Handlers) validateLoginStatus(w http.ResponseWriter, row db.GetEmployee
 		DeletedAt:         row.DeletedAt,
 		PasswordHash:      row.PasswordHash,
 		PasswordUpdatedAt: row.PasswordUpdatedAt,
+		PinHash:           row.PinHash,
+		PinUpdatedAt:      row.PinUpdatedAt,
+		PinResetAt:        row.PinResetAt,
+		PinResetBy:        row.PinResetBy,
+		GoogleID:           row.GoogleID,
+		GoogleLinkedAt:     row.GoogleLinkedAt,
+		InviteMethod:       row.InviteMethod,
+		MustChangePassword: row.MustChangePassword,
 	}, true
 }
 
@@ -360,13 +422,25 @@ func (h *Handlers) completeEmployeeLogin(w http.ResponseWriter, r *http.Request,
 	if oldCookie, err := r.Cookie(CookieName); err == nil && oldCookie.Value != "" {
 		_ = h.sessions.DeleteSession(r.Context(), hashToken(oldCookie.Value))
 	}
-	if err := h.issueSessionCookie(w, r, emp.ID); err != nil {
+	tokenHash, err := h.issueSessionCookieHash(w, r, emp.ID)
+	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, errorBody{Error: "Gagal menyimpan sesi."})
 		return
 	}
-	log.Printf("security event=auth_login_success method=%s employee_id=%s store_id=%d role=%s ip=%s",
-		method, emp.ID, emp.StoreID, emp.Role, clientIP)
-	resp := toEmployeeResponse(emp)
+	hasPin := emp.PinHash.Valid && emp.PinHash.String != ""
+	pinPending := false
+	if hasPin {
+		pinPending = true
+		if psm, ok := h.sessions.(PinSessionManager); ok {
+			if err := psm.MarkSessionPinPending(r.Context(), tokenHash, h.cfg.SessionTTL); err != nil {
+				writeJSON(w, http.StatusInternalServerError, errorBody{Error: "Gagal menyiapkan verifikasi PIN."})
+				return
+			}
+		}
+	}
+	log.Printf("security event=auth_login_success method=%s employee_id=%s store_id=%d role=%s pin_required=%v ip=%s",
+		method, emp.ID, emp.StoreID, emp.Role, pinPending, clientIP)
+	resp := toEmployeeResponseWithPin(emp, pinPending)
 	resp.AlreadyRegistered = alreadyRegistered
 	writeJSON(w, http.StatusOK, resp)
 }
@@ -398,17 +472,23 @@ func (h *Handlers) Me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, toEmployeeResponse(emp))
+	writeJSON(w, http.StatusOK, toEmployeeResponseWithPin(emp, IsPinPending(r.Context())))
 }
 
 func (h *Handlers) issueSessionCookie(w http.ResponseWriter, r *http.Request, empID uuid.UUID) error {
+	_, err := h.issueSessionCookieHash(w, r, empID)
+	return err
+}
+
+func (h *Handlers) issueSessionCookieHash(w http.ResponseWriter, r *http.Request, empID uuid.UUID) (string, error) {
 	token, err := newToken()
 	if err != nil {
-		return err
+		return "", err
 	}
+	tokenHash := hashToken(token)
 	expires := time.Now().Add(h.cfg.SessionTTL)
-	if err := h.sessions.SaveSession(r.Context(), hashToken(token), empID, h.cfg.SessionTTL); err != nil {
-		return err
+	if err := h.sessions.SaveSession(r.Context(), tokenHash, empID, h.cfg.SessionTTL); err != nil {
+		return "", err
 	}
 	http.SetCookie(w, &http.Cookie{
 		Name:     CookieName,
@@ -420,7 +500,7 @@ func (h *Handlers) issueSessionCookie(w http.ResponseWriter, r *http.Request, em
 		MaxAge:   int(h.cfg.SessionTTL.Seconds()),
 		Expires:  expires,
 	})
-	return nil
+	return tokenHash, nil
 }
 
 // Logout menghapus sesi di Redis dan cookie di klien. POST /auth/logout.

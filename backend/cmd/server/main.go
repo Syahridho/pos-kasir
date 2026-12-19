@@ -183,11 +183,13 @@ func main() {
 	} else if removed > 0 {
 		log.Printf("cleanup redis: menghapus %d key ringkasan lama tanpa store_id", removed)
 	}
+	googleVerifier := auth.NewGoogleVerifier(clientID)
+	pinRateLimiter := auth.NewRedisPinRateLimiter(redisClient)
 	authHandlers := auth.NewHandlers(
 		authCfg,
 		queries,
 		sessions,
-		auth.NewGoogleVerifier(clientID),
+		googleVerifier,
 		auth.WithRegTokenStore(auth.NewRedisRegTokenStore(redisClient)),
 		auth.WithStoreRegistrar(auth.NewPGStoreRegistrar(pool, queries)),
 		auth.WithRateLimiter(rateLimiter),
@@ -282,7 +284,7 @@ func main() {
 	// Gambar produk publik (lama /uploads/<uuid>.ext dan baru /uploads/{store_id}/<uuid>.ext).
 	// Folder sensitif (/uploads/attachments/ dan /uploads/proofs/) diblokir dari handler publik.
 	open.Handle("/uploads/", upload.NewPublicProductImageHandler(uploadDir))
-	open.Handle("/uploads/attachments/", auth.RequireSession(queries, sessions, upload.NewAttachmentServeHandler(uploadDir, queries)))
+	open.Handle("/uploads/attachments/", auth.RequireSession(queries, sessions, auth.RequirePinVerifiedHTTP(upload.NewAttachmentServeHandler(uploadDir, queries))))
 	open.Handle("/proofs/", paymentproof.NewHTTPHandler(queries, proofStorage, proofTokens))
 
 	// Semua RPC dan POST /upload wajib sesi valid + RBAC interceptor.
@@ -292,15 +294,31 @@ func main() {
 	protected.Handle(path, handler)
 	path, handler = posv1connect.NewSaleServiceHandler(sale.NewService(pool, queries, sale.WithPublisher(salesBus), sale.WithRateLimiter(rateLimiter)), interceptors)
 	protected.Handle(path, handler)
-	empSvc := employee.NewService(queries, sessions, rateLimiter, employee.WithInviteMail(employee.InviteMailConfig{
-		Mailer:                asyncMailer,
-		TokenStore:            queries,
-		AppBaseURL:            appBaseURL,
-		TrustedProxies:        trustedProxies,
-		MailLimitPerEmailHour: authCfg.MailLimitPerEmailHour,
-		MailCooldownSec:       authCfg.MailCooldownSec,
-		MailLimitPerIPHour:    authCfg.MailLimitPerIPHour,
-	}))
+	empSvc := employee.NewService(
+		queries,
+		sessions,
+		rateLimiter,
+		employee.WithInviteMail(employee.InviteMailConfig{
+			Mailer:                asyncMailer,
+			TokenStore:            queries,
+			AppBaseURL:            appBaseURL,
+			TrustedProxies:        trustedProxies,
+			MailLimitPerEmailHour: authCfg.MailLimitPerEmailHour,
+			MailCooldownSec:       authCfg.MailCooldownSec,
+			MailLimitPerIPHour:    authCfg.MailLimitPerIPHour,
+		}),
+		employee.WithPinConfig(employee.PinConfig{
+			Store:       queries,
+			Hasher:      pwHasher,
+			PinLimiter:  pinRateLimiter,
+			PinSessions: sessions,
+			Verifier:    googleVerifier,
+		}),
+		employee.WithPasswordResetConfig(employee.PasswordResetConfig{
+			Store:  queries,
+			Hasher: pwHasher,
+		}),
+	)
 	path, handler = posv1connect.NewEmployeeServiceHandler(empSvc, interceptors)
 	protected.Handle(path, handler)
 	path, handler = posv1connect.NewSalesMonitorServiceHandler(salesmonitor.NewService(queries, salesBus), interceptors)
@@ -315,11 +333,11 @@ func main() {
 	protected.Handle(path, handler)
 	path, handler = posv1connect.NewPaymentProofServiceHandler(proofSvc, interceptors, connect.WithReadMaxBytes(2<<20))
 	protected.Handle(path, handler)
-	protected.Handle("POST /upload", upload.NewHandler(uploadDir))
-	protected.Handle("POST /work/upload-attachment", upload.NewAttachmentHandler(uploadDir))
+	protected.Handle("POST /upload", auth.RequirePinVerifiedHTTP(upload.NewHandler(uploadDir)))
+	protected.Handle("POST /work/upload-attachment", auth.RequirePinVerifiedHTTP(upload.NewAttachmentHandler(uploadDir)))
 	protected.Handle("/auth/logout", auth.CheckAuthCSRF(origins, http.HandlerFunc(authHandlers.Logout)))
-	protected.Handle("POST /auth/change-password", auth.CheckAuthCSRF(origins, http.HandlerFunc(authHandlers.ChangePassword)))
-	protected.Handle("POST /auth/employees/{id}/resend-invite", auth.CheckAuthCSRF(origins, http.HandlerFunc(empSvc.ResendInviteHandler)))
+	protected.Handle("POST /auth/change-password", auth.CheckAuthCSRF(origins, auth.RequirePinVerifiedHTTP(http.HandlerFunc(authHandlers.ChangePassword))))
+	protected.Handle("POST /auth/employees/{id}/resend-invite", auth.CheckAuthCSRF(origins, auth.RequirePinVerifiedHTTP(http.HandlerFunc(empSvc.ResendInviteHandler))))
 
 	open.Handle("/", auth.RequireSession(queries, sessions, protected))
 

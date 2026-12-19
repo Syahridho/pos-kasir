@@ -16,10 +16,15 @@ const activateEmployeeFromGoogle = `-- name: ActivateEmployeeFromGoogle :one
 UPDATE employees
 SET name = CASE WHEN btrim(name) = '' THEN $3 ELSE name END,
     avatar_url = CASE WHEN $4::text <> '' THEN $4::text ELSE avatar_url END,
+    google_id = COALESCE(NULLIF(google_id, ''), NULLIF($5::text, '')),
+    google_linked_at = CASE
+        WHEN google_linked_at IS NULL AND NULLIF($5::text, '') IS NOT NULL THEN now()
+        ELSE google_linked_at
+    END,
     status = 'active',
     is_active = true
 WHERE id = $1 AND store_id = $2 AND deleted_at IS NULL AND status <> 'inactive'
-RETURNING id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at
+RETURNING id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at, pin_hash, pin_updated_at, pin_reset_at, pin_reset_by, google_id, google_linked_at, invite_method, must_change_password
 `
 
 type ActivateEmployeeFromGoogleParams struct {
@@ -27,6 +32,7 @@ type ActivateEmployeeFromGoogleParams struct {
 	StoreID   int32
 	Name      string
 	AvatarUrl string
+	GoogleID  string
 }
 
 func (q *Queries) ActivateEmployeeFromGoogle(ctx context.Context, arg ActivateEmployeeFromGoogleParams) (Employee, error) {
@@ -35,6 +41,7 @@ func (q *Queries) ActivateEmployeeFromGoogle(ctx context.Context, arg ActivateEm
 		arg.StoreID,
 		arg.Name,
 		arg.AvatarUrl,
+		arg.GoogleID,
 	)
 	var i Employee
 	err := row.Scan(
@@ -52,6 +59,14 @@ func (q *Queries) ActivateEmployeeFromGoogle(ctx context.Context, arg ActivateEm
 		&i.StoreID,
 		&i.PasswordHash,
 		&i.PasswordUpdatedAt,
+		&i.PinHash,
+		&i.PinUpdatedAt,
+		&i.PinResetAt,
+		&i.PinResetBy,
+		&i.GoogleID,
+		&i.GoogleLinkedAt,
+		&i.InviteMethod,
+		&i.MustChangePassword,
 	)
 	return i, err
 }
@@ -79,20 +94,32 @@ func (q *Queries) CountStores(ctx context.Context) (int64, error) {
 }
 
 const createEmployee = `-- name: CreateEmployee :one
-INSERT INTO employees (store_id, name, email, phone, role, status, is_active, invited_by)
-VALUES ($1, $2, lower($8), $3, $4, $5, $6, $7)
-RETURNING id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at
+INSERT INTO employees (
+    store_id, name, email, phone, role, status, is_active, invited_by, invite_method,
+    password_hash, password_updated_at, must_change_password
+)
+VALUES (
+    $1, $2, lower($8), $3, $4, $5, $6, $7,
+    COALESCE(NULLIF($9::text, ''), 'google'),
+    $10,
+    CASE WHEN $10::text IS NOT NULL THEN now() ELSE NULL END,
+    $11
+)
+RETURNING id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at, pin_hash, pin_updated_at, pin_reset_at, pin_reset_by, google_id, google_linked_at, invite_method, must_change_password
 `
 
 type CreateEmployeeParams struct {
-	StoreID   int32
-	Name      string
-	Phone     string
-	Role      string
-	Status    string
-	IsActive  bool
-	InvitedBy pgtype.UUID
-	Email     string
+	StoreID            int32
+	Name               string
+	Phone              string
+	Role               string
+	Status             string
+	IsActive           bool
+	InvitedBy          pgtype.UUID
+	Email              string
+	InviteMethod       string
+	PasswordHash       pgtype.Text
+	MustChangePassword bool
 }
 
 func (q *Queries) CreateEmployee(ctx context.Context, arg CreateEmployeeParams) (Employee, error) {
@@ -105,6 +132,9 @@ func (q *Queries) CreateEmployee(ctx context.Context, arg CreateEmployeeParams) 
 		arg.IsActive,
 		arg.InvitedBy,
 		arg.Email,
+		arg.InviteMethod,
+		arg.PasswordHash,
+		arg.MustChangePassword,
 	)
 	var i Employee
 	err := row.Scan(
@@ -122,6 +152,14 @@ func (q *Queries) CreateEmployee(ctx context.Context, arg CreateEmployeeParams) 
 		&i.StoreID,
 		&i.PasswordHash,
 		&i.PasswordUpdatedAt,
+		&i.PinHash,
+		&i.PinUpdatedAt,
+		&i.PinResetAt,
+		&i.PinResetBy,
+		&i.GoogleID,
+		&i.GoogleLinkedAt,
+		&i.InviteMethod,
+		&i.MustChangePassword,
 	)
 	return i, err
 }
@@ -157,7 +195,20 @@ func (q *Queries) CreateOwner(ctx context.Context, arg CreateOwnerParams) error 
 }
 
 const createStoreOwner = `-- name: CreateStoreOwner :one
-INSERT INTO employees (store_id, name, email, avatar_url, role, status, is_active, password_hash, password_updated_at)
+INSERT INTO employees (
+    store_id,
+    name,
+    email,
+    avatar_url,
+    role,
+    status,
+    is_active,
+    password_hash,
+    password_updated_at,
+    google_id,
+    google_linked_at,
+    invite_method
+)
 VALUES (
     $1,
     $2,
@@ -167,9 +218,12 @@ VALUES (
     'active',
     true,
     $5,
-    CASE WHEN $5::text IS NOT NULL THEN now() ELSE NULL END
+    CASE WHEN $5::text IS NOT NULL THEN now() ELSE NULL END,
+    $6,
+    CASE WHEN $6::text IS NOT NULL THEN now() ELSE NULL END,
+    CASE WHEN $5::text IS NOT NULL AND $6::text IS NULL THEN 'email' ELSE 'google' END
 )
-RETURNING id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at
+RETURNING id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at, pin_hash, pin_updated_at, pin_reset_at, pin_reset_by, google_id, google_linked_at, invite_method, must_change_password
 `
 
 type CreateStoreOwnerParams struct {
@@ -178,6 +232,7 @@ type CreateStoreOwnerParams struct {
 	AvatarUrl    string
 	Email        string
 	PasswordHash pgtype.Text
+	GoogleID     pgtype.Text
 }
 
 func (q *Queries) CreateStoreOwner(ctx context.Context, arg CreateStoreOwnerParams) (Employee, error) {
@@ -187,6 +242,7 @@ func (q *Queries) CreateStoreOwner(ctx context.Context, arg CreateStoreOwnerPara
 		arg.AvatarUrl,
 		arg.Email,
 		arg.PasswordHash,
+		arg.GoogleID,
 	)
 	var i Employee
 	err := row.Scan(
@@ -204,12 +260,20 @@ func (q *Queries) CreateStoreOwner(ctx context.Context, arg CreateStoreOwnerPara
 		&i.StoreID,
 		&i.PasswordHash,
 		&i.PasswordUpdatedAt,
+		&i.PinHash,
+		&i.PinUpdatedAt,
+		&i.PinResetAt,
+		&i.PinResetBy,
+		&i.GoogleID,
+		&i.GoogleLinkedAt,
+		&i.InviteMethod,
+		&i.MustChangePassword,
 	)
 	return i, err
 }
 
 const getEmployee = `-- name: GetEmployee :one
-SELECT e.id, e.name, e.email, e.phone, e.role, e.is_active, e.created_at, e.status, e.avatar_url, e.invited_by, e.deleted_at, e.store_id, e.password_hash, e.password_updated_at
+SELECT e.id, e.name, e.email, e.phone, e.role, e.is_active, e.created_at, e.status, e.avatar_url, e.invited_by, e.deleted_at, e.store_id, e.password_hash, e.password_updated_at, e.pin_hash, e.pin_updated_at, e.pin_reset_at, e.pin_reset_by, e.google_id, e.google_linked_at, e.invite_method, e.must_change_password
 FROM employees e
 JOIN stores s ON s.id = e.store_id
 WHERE e.id = $1
@@ -236,12 +300,20 @@ func (q *Queries) GetEmployee(ctx context.Context, id uuid.UUID) (Employee, erro
 		&i.StoreID,
 		&i.PasswordHash,
 		&i.PasswordUpdatedAt,
+		&i.PinHash,
+		&i.PinUpdatedAt,
+		&i.PinResetAt,
+		&i.PinResetBy,
+		&i.GoogleID,
+		&i.GoogleLinkedAt,
+		&i.InviteMethod,
+		&i.MustChangePassword,
 	)
 	return i, err
 }
 
 const getEmployeeByEmail = `-- name: GetEmployeeByEmail :one
-SELECT id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at FROM employees WHERE lower(email) = lower($1) AND deleted_at IS NULL
+SELECT id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at, pin_hash, pin_updated_at, pin_reset_at, pin_reset_by, google_id, google_linked_at, invite_method, must_change_password FROM employees WHERE lower(email) = lower($1) AND deleted_at IS NULL
 `
 
 func (q *Queries) GetEmployeeByEmail(ctx context.Context, lower string) (Employee, error) {
@@ -262,12 +334,20 @@ func (q *Queries) GetEmployeeByEmail(ctx context.Context, lower string) (Employe
 		&i.StoreID,
 		&i.PasswordHash,
 		&i.PasswordUpdatedAt,
+		&i.PinHash,
+		&i.PinUpdatedAt,
+		&i.PinResetAt,
+		&i.PinResetBy,
+		&i.GoogleID,
+		&i.GoogleLinkedAt,
+		&i.InviteMethod,
+		&i.MustChangePassword,
 	)
 	return i, err
 }
 
 const getEmployeeByIDInStore = `-- name: GetEmployeeByIDInStore :one
-SELECT id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at
+SELECT id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at, pin_hash, pin_updated_at, pin_reset_at, pin_reset_by, google_id, google_linked_at, invite_method, must_change_password
 FROM employees
 WHERE id = $1
   AND store_id = $2
@@ -297,12 +377,20 @@ func (q *Queries) GetEmployeeByIDInStore(ctx context.Context, arg GetEmployeeByI
 		&i.StoreID,
 		&i.PasswordHash,
 		&i.PasswordUpdatedAt,
+		&i.PinHash,
+		&i.PinUpdatedAt,
+		&i.PinResetAt,
+		&i.PinResetBy,
+		&i.GoogleID,
+		&i.GoogleLinkedAt,
+		&i.InviteMethod,
+		&i.MustChangePassword,
 	)
 	return i, err
 }
 
 const getEmployeeWithStoreByEmail = `-- name: GetEmployeeWithStoreByEmail :one
-SELECT e.id, e.name, e.email, e.phone, e.role, e.is_active, e.created_at, e.status, e.avatar_url, e.invited_by, e.deleted_at, e.store_id, e.password_hash, e.password_updated_at, s.status AS store_status, s.deleted_at AS store_deleted_at
+SELECT e.id, e.name, e.email, e.phone, e.role, e.is_active, e.created_at, e.status, e.avatar_url, e.invited_by, e.deleted_at, e.store_id, e.password_hash, e.password_updated_at, e.pin_hash, e.pin_updated_at, e.pin_reset_at, e.pin_reset_by, e.google_id, e.google_linked_at, e.invite_method, e.must_change_password, s.status AS store_status, s.deleted_at AS store_deleted_at
 FROM employees e
 JOIN stores s ON s.id = e.store_id
 WHERE lower(e.email) = lower($1)
@@ -310,22 +398,30 @@ WHERE lower(e.email) = lower($1)
 `
 
 type GetEmployeeWithStoreByEmailRow struct {
-	ID                uuid.UUID
-	Name              string
-	Email             string
-	Phone             string
-	Role              string
-	IsActive          bool
-	CreatedAt         pgtype.Timestamptz
-	Status            string
-	AvatarUrl         string
-	InvitedBy         pgtype.UUID
-	DeletedAt         pgtype.Timestamptz
-	StoreID           int32
-	PasswordHash      pgtype.Text
-	PasswordUpdatedAt pgtype.Timestamptz
-	StoreStatus       string
-	StoreDeletedAt    pgtype.Timestamptz
+	ID                 uuid.UUID
+	Name               string
+	Email              string
+	Phone              string
+	Role               string
+	IsActive           bool
+	CreatedAt          pgtype.Timestamptz
+	Status             string
+	AvatarUrl          string
+	InvitedBy          pgtype.UUID
+	DeletedAt          pgtype.Timestamptz
+	StoreID            int32
+	PasswordHash       pgtype.Text
+	PasswordUpdatedAt  pgtype.Timestamptz
+	PinHash            pgtype.Text
+	PinUpdatedAt       pgtype.Timestamptz
+	PinResetAt         pgtype.Timestamptz
+	PinResetBy         pgtype.UUID
+	GoogleID           pgtype.Text
+	GoogleLinkedAt     pgtype.Timestamptz
+	InviteMethod       string
+	MustChangePassword bool
+	StoreStatus        string
+	StoreDeletedAt     pgtype.Timestamptz
 }
 
 func (q *Queries) GetEmployeeWithStoreByEmail(ctx context.Context, lower string) (GetEmployeeWithStoreByEmailRow, error) {
@@ -346,6 +442,14 @@ func (q *Queries) GetEmployeeWithStoreByEmail(ctx context.Context, lower string)
 		&i.StoreID,
 		&i.PasswordHash,
 		&i.PasswordUpdatedAt,
+		&i.PinHash,
+		&i.PinUpdatedAt,
+		&i.PinResetAt,
+		&i.PinResetBy,
+		&i.GoogleID,
+		&i.GoogleLinkedAt,
+		&i.InviteMethod,
+		&i.MustChangePassword,
 		&i.StoreStatus,
 		&i.StoreDeletedAt,
 	)
@@ -395,7 +499,7 @@ func (q *Queries) ListActiveStoreIDs(ctx context.Context) ([]int32, error) {
 }
 
 const listEmployees = `-- name: ListEmployees :many
-SELECT id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at
+SELECT id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at, pin_hash, pin_updated_at, pin_reset_at, pin_reset_by, google_id, google_linked_at, invite_method, must_change_password
 FROM employees
 WHERE store_id = $1 AND deleted_at IS NULL
 ORDER BY created_at DESC, name
@@ -425,6 +529,14 @@ func (q *Queries) ListEmployees(ctx context.Context, storeID int32) ([]Employee,
 			&i.StoreID,
 			&i.PasswordHash,
 			&i.PasswordUpdatedAt,
+			&i.PinHash,
+			&i.PinUpdatedAt,
+			&i.PinResetAt,
+			&i.PinResetBy,
+			&i.GoogleID,
+			&i.GoogleLinkedAt,
+			&i.InviteMethod,
+			&i.MustChangePassword,
 		); err != nil {
 			return nil, err
 		}
@@ -449,7 +561,7 @@ WHERE e.id = $1
     NOT (e.role = 'owner' AND e.is_active)
     OR (SELECT count(*) FROM employees o WHERE o.store_id = e.store_id AND o.role = 'owner' AND o.is_active AND o.deleted_at IS NULL) > 1
   )
-RETURNING id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at
+RETURNING id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at, pin_hash, pin_updated_at, pin_reset_at, pin_reset_by, google_id, google_linked_at, invite_method, must_change_password
 `
 
 type RemoveEmployeeParams struct {
@@ -476,6 +588,112 @@ func (q *Queries) RemoveEmployee(ctx context.Context, arg RemoveEmployeeParams) 
 		&i.StoreID,
 		&i.PasswordHash,
 		&i.PasswordUpdatedAt,
+		&i.PinHash,
+		&i.PinUpdatedAt,
+		&i.PinResetAt,
+		&i.PinResetBy,
+		&i.GoogleID,
+		&i.GoogleLinkedAt,
+		&i.InviteMethod,
+		&i.MustChangePassword,
+	)
+	return i, err
+}
+
+const resetEmployeePassword = `-- name: ResetEmployeePassword :one
+UPDATE employees
+SET password_hash = $3,
+    password_updated_at = now(),
+    must_change_password = true,
+    status = 'active',
+    is_active = true
+WHERE id = $1
+  AND store_id = $2
+  AND deleted_at IS NULL
+  AND status <> 'inactive'
+RETURNING id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at, pin_hash, pin_updated_at, pin_reset_at, pin_reset_by, google_id, google_linked_at, invite_method, must_change_password
+`
+
+type ResetEmployeePasswordParams struct {
+	ID           uuid.UUID
+	StoreID      int32
+	PasswordHash pgtype.Text
+}
+
+func (q *Queries) ResetEmployeePassword(ctx context.Context, arg ResetEmployeePasswordParams) (Employee, error) {
+	row := q.db.QueryRow(ctx, resetEmployeePassword, arg.ID, arg.StoreID, arg.PasswordHash)
+	var i Employee
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Email,
+		&i.Phone,
+		&i.Role,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.Status,
+		&i.AvatarUrl,
+		&i.InvitedBy,
+		&i.DeletedAt,
+		&i.StoreID,
+		&i.PasswordHash,
+		&i.PasswordUpdatedAt,
+		&i.PinHash,
+		&i.PinUpdatedAt,
+		&i.PinResetAt,
+		&i.PinResetBy,
+		&i.GoogleID,
+		&i.GoogleLinkedAt,
+		&i.InviteMethod,
+		&i.MustChangePassword,
+	)
+	return i, err
+}
+
+const resetEmployeePin = `-- name: ResetEmployeePin :one
+UPDATE employees
+SET pin_hash = NULL,
+    pin_updated_at = NULL,
+    pin_reset_at = now(),
+    pin_reset_by = $3
+WHERE id = $1
+  AND store_id = $2
+  AND deleted_at IS NULL
+RETURNING id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at, pin_hash, pin_updated_at, pin_reset_at, pin_reset_by, google_id, google_linked_at, invite_method, must_change_password
+`
+
+type ResetEmployeePinParams struct {
+	ID         uuid.UUID
+	StoreID    int32
+	PinResetBy pgtype.UUID
+}
+
+func (q *Queries) ResetEmployeePin(ctx context.Context, arg ResetEmployeePinParams) (Employee, error) {
+	row := q.db.QueryRow(ctx, resetEmployeePin, arg.ID, arg.StoreID, arg.PinResetBy)
+	var i Employee
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Email,
+		&i.Phone,
+		&i.Role,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.Status,
+		&i.AvatarUrl,
+		&i.InvitedBy,
+		&i.DeletedAt,
+		&i.StoreID,
+		&i.PasswordHash,
+		&i.PasswordUpdatedAt,
+		&i.PinHash,
+		&i.PinUpdatedAt,
+		&i.PinResetAt,
+		&i.PinResetBy,
+		&i.GoogleID,
+		&i.GoogleLinkedAt,
+		&i.InviteMethod,
+		&i.MustChangePassword,
 	)
 	return i, err
 }
@@ -484,13 +702,14 @@ const setEmployeePassword = `-- name: SetEmployeePassword :one
 UPDATE employees
 SET password_hash = $3,
     password_updated_at = now(),
+    must_change_password = false,
     status = CASE WHEN status = 'pending' THEN 'active' ELSE status END,
     is_active = CASE WHEN status = 'pending' THEN true ELSE is_active END
 WHERE id = $1
   AND store_id = $2
   AND deleted_at IS NULL
   AND status <> 'inactive'
-RETURNING id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at
+RETURNING id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at, pin_hash, pin_updated_at, pin_reset_at, pin_reset_by, google_id, google_linked_at, invite_method, must_change_password
 `
 
 type SetEmployeePasswordParams struct {
@@ -517,6 +736,62 @@ func (q *Queries) SetEmployeePassword(ctx context.Context, arg SetEmployeePasswo
 		&i.StoreID,
 		&i.PasswordHash,
 		&i.PasswordUpdatedAt,
+		&i.PinHash,
+		&i.PinUpdatedAt,
+		&i.PinResetAt,
+		&i.PinResetBy,
+		&i.GoogleID,
+		&i.GoogleLinkedAt,
+		&i.InviteMethod,
+		&i.MustChangePassword,
+	)
+	return i, err
+}
+
+const setEmployeePin = `-- name: SetEmployeePin :one
+UPDATE employees
+SET pin_hash = $3,
+    pin_updated_at = now()
+WHERE id = $1
+  AND store_id = $2
+  AND deleted_at IS NULL
+  AND is_active = true
+  AND status = 'active'
+RETURNING id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at, pin_hash, pin_updated_at, pin_reset_at, pin_reset_by, google_id, google_linked_at, invite_method, must_change_password
+`
+
+type SetEmployeePinParams struct {
+	ID      uuid.UUID
+	StoreID int32
+	PinHash pgtype.Text
+}
+
+func (q *Queries) SetEmployeePin(ctx context.Context, arg SetEmployeePinParams) (Employee, error) {
+	row := q.db.QueryRow(ctx, setEmployeePin, arg.ID, arg.StoreID, arg.PinHash)
+	var i Employee
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Email,
+		&i.Phone,
+		&i.Role,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.Status,
+		&i.AvatarUrl,
+		&i.InvitedBy,
+		&i.DeletedAt,
+		&i.StoreID,
+		&i.PasswordHash,
+		&i.PasswordUpdatedAt,
+		&i.PinHash,
+		&i.PinUpdatedAt,
+		&i.PinResetAt,
+		&i.PinResetBy,
+		&i.GoogleID,
+		&i.GoogleLinkedAt,
+		&i.InviteMethod,
+		&i.MustChangePassword,
 	)
 	return i, err
 }
@@ -553,7 +828,7 @@ WHERE e.id = $1
     OR ($4 = 'owner' AND $5)
     OR (SELECT count(*) FROM employees o WHERE o.store_id = e.store_id AND o.role = 'owner' AND o.is_active AND o.deleted_at IS NULL) > 1
   )
-RETURNING id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at
+RETURNING id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at, pin_hash, pin_updated_at, pin_reset_at, pin_reset_by, google_id, google_linked_at, invite_method, must_change_password
 `
 
 type UpdateEmployeeParams struct {
@@ -590,6 +865,14 @@ func (q *Queries) UpdateEmployee(ctx context.Context, arg UpdateEmployeeParams) 
 		&i.StoreID,
 		&i.PasswordHash,
 		&i.PasswordUpdatedAt,
+		&i.PinHash,
+		&i.PinUpdatedAt,
+		&i.PinResetAt,
+		&i.PinResetBy,
+		&i.GoogleID,
+		&i.GoogleLinkedAt,
+		&i.InviteMethod,
+		&i.MustChangePassword,
 	)
 	return i, err
 }
@@ -597,13 +880,14 @@ func (q *Queries) UpdateEmployee(ctx context.Context, arg UpdateEmployeeParams) 
 const updateEmployeePassword = `-- name: UpdateEmployeePassword :one
 UPDATE employees
 SET password_hash = $3,
-    password_updated_at = now()
+    password_updated_at = now(),
+    must_change_password = false
 WHERE id = $1
   AND store_id = $2
   AND deleted_at IS NULL
   AND status = 'active'
   AND is_active = true
-RETURNING id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at
+RETURNING id, name, email, phone, role, is_active, created_at, status, avatar_url, invited_by, deleted_at, store_id, password_hash, password_updated_at, pin_hash, pin_updated_at, pin_reset_at, pin_reset_by, google_id, google_linked_at, invite_method, must_change_password
 `
 
 type UpdateEmployeePasswordParams struct {
@@ -630,6 +914,14 @@ func (q *Queries) UpdateEmployeePassword(ctx context.Context, arg UpdateEmployee
 		&i.StoreID,
 		&i.PasswordHash,
 		&i.PasswordUpdatedAt,
+		&i.PinHash,
+		&i.PinUpdatedAt,
+		&i.PinResetAt,
+		&i.PinResetBy,
+		&i.GoogleID,
+		&i.GoogleLinkedAt,
+		&i.InviteMethod,
+		&i.MustChangePassword,
 	)
 	return i, err
 }

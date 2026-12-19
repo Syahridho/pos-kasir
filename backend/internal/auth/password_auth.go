@@ -536,6 +536,21 @@ func (h *Handlers) ChangePassword(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusUnauthorized, errorBody{Error: "Verifikasi Google tidak cocok dengan akun Anda."})
 			return
 		}
+		if profile.Subject != "" && emp.GoogleID.Valid && emp.GoogleID.String != "" && emp.GoogleID.String != profile.Subject {
+			writeJSON(w, http.StatusForbidden, errorBody{Error: "Akun Google tidak cocok dengan akun yang sudah terhubung."})
+			return
+		}
+		if profile.Subject != "" && (!emp.GoogleID.Valid || emp.GoogleID.String == "") {
+			if updated, gErr := h.store.ActivateEmployeeFromGoogle(r.Context(), db.ActivateEmployeeFromGoogleParams{
+				ID:        emp.ID,
+				StoreID:   emp.StoreID,
+				Name:      profile.Name,
+				AvatarUrl: profile.AvatarURL,
+				GoogleID:  profile.Subject,
+			}); gErr == nil {
+				emp = updated
+			}
+		}
 	}
 
 	hashed, hErr := h.hasher.Hash(r.Context(), body.NewPassword)

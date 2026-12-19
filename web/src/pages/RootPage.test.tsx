@@ -81,6 +81,8 @@ function baseAuth(overrides: Partial<AuthContextValue> = {}): AuthContextValue {
     signOut: vi.fn(),
     setEmailPendingRegistration: vi.fn(),
     markPasswordConfigured: vi.fn(),
+    markPinCreated: vi.fn(),
+    markPinVerified: vi.fn(),
     completeRegistration: vi.fn(),
     cancelRegistration: vi.fn(),
     dismissOnboarding: vi.fn(),
@@ -159,5 +161,53 @@ describe("RootPage routing guards", () => {
       expect(screen.getByTestId("pos-page")).toBeTruthy();
       cleanup();
     }
+  });
+
+  it("blocks app routes and shows PIN verification when employee has PIN and pinVerified is false", () => {
+    mockAuth = baseAuth({
+      status: "siap",
+      employee: {
+        id: "emp-pin",
+        storeId: 1,
+        name: "Kasir Budi",
+        email: "budi@toko.test",
+        phone: "",
+        role: "cashier",
+        status: "active",
+        avatarUrl: "",
+        hasPin: true,
+        pinVerified: false,
+      },
+    });
+
+    for (const route of ["/", "/produk", "/laporan"]) {
+      renderAt(route);
+      expect(screen.getByRole("heading", { name: "Masukkan PIN" })).toBeTruthy();
+      expect(screen.queryByTestId("pos-page")).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("forces password change on first login when mustChangePassword is true", () => {
+    mockAuth = baseAuth({
+      status: "siap",
+      employee: {
+        id: "emp-chpw",
+        storeId: 1,
+        name: "Kasir Baru",
+        email: "baru@toko.test",
+        phone: "",
+        role: "cashier",
+        status: "active",
+        avatarUrl: "",
+        hasPin: false,
+        pinVerified: true,
+        mustChangePassword: true,
+      },
+    });
+
+    renderAt("/");
+    expect(screen.getByRole("heading", { name: "Ganti Password" })).toBeTruthy();
+    expect(screen.queryByTestId("pos-page")).toBeNull();
   });
 });

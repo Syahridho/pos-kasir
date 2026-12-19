@@ -36,6 +36,8 @@ export type AuthContextValue = {
   signOut: () => Promise<void>;
   setEmailPendingRegistration: (profile: PendingRegistrationProfile) => void;
   markPasswordConfigured: () => void;
+  markPinCreated: () => void;
+  markPinVerified: () => void;
   completeRegistration: (input: {
     storeName: string;
     ownerName: string;
